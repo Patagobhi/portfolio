@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { settings } from './settings.js';
 import { projects } from '../data/projects.js';
 
 /**
@@ -11,7 +12,7 @@ export const useStore = create((set, get) => ({
   worldReady: false,
   loadProgress: 0,
   loadError: null,
-  sound: false,
+  sound: !settings().muted, // heard only after the first gesture
   panel: null, // { type: 'about' | 'skills' | 'project' | 'achievement' | 'climb' | 'reel' | 'contact', id? }
   menu: null, // 'map' | 'pause' | 'settings' | 'help' | null
   prompt: null, // { label, id }

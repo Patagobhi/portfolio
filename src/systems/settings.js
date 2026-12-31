@@ -1,7 +1,7 @@
 // Player preferences, remembered between visits. Read them anywhere with settings(); React components use useSettings.
 import { create } from 'zustand';
 
-const KEY = 'simant.settings', defaults = { quality: 'auto', look: 1, invert: false, calm: null, scooterKey: 'KeyR', blur: true, lean: false }; // calm: null = follow the device; lean: skip the optional effects
+const KEY = 'simant.settings', defaults = { quality: 'auto', look: 1, invert: false, calm: null, scooterKey: 'KeyR', blur: true, muted: false, music: 0.7, world: 0.8, lean: false }; // calm: null = follow the device; lean: skip the optional effects
 const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)) ?? {}; return Object.fromEntries(Object.keys(defaults).map((k) => [k, v[k] ?? defaults[k]])); } catch { return { ...defaults }; } };
 const media = matchMedia('(prefers-reduced-motion: reduce)');
 

@@ -10,9 +10,10 @@ import { roomAt } from './rooms.js';
 import { run } from '../climb/run.js';
 import { ride } from '../wheel/ride.js';
 import * as climb from '../data/climb.js';
+import { audioState, songElement } from './audio.js';
 import { cull } from '../scenes/visibility.js';
 
-window.__sim = { ...runtime, store: useStore, ...collision, placeAt, travelTo, points, interact, doors, toggleDoor, scooter, toggleScooter, roomAt, run, ride, climb, cull };
+window.__sim = { ...runtime, store: useStore, ...collision, placeAt, travelTo, points, interact, doors, toggleDoor, scooter, toggleScooter, roomAt, run, ride, climb, cull, audioState, songElement };
 
 // Contact sheet for reviewing poses and places: snap() photographs the player from beside him, shoot() any view, show() lays the pictures over the page.
 const S = window.__sim, wait = (ms) => new Promise((r) => setTimeout(r, ms)), frame = () => new Promise((r) => requestAnimationFrame(r)); let sheet = null, cell = 0;

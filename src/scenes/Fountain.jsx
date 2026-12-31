@@ -1,5 +1,6 @@
 // The living part of the fountain: three rippling surfaces, two falling curtains, and jets, spray and splashes.
 // Every drop is placed by the GPU from a seed and the clock, so the whole thing costs six draw calls and no per-frame work.
+import { byId } from '../data/locations.js';
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, LatheGeometry, ShaderMaterial, Vector2 } from 'three';
@@ -56,7 +57,7 @@ export default function Fountain() {
   const discs = useMemo(() => [[m.disc(F.basin.r - 0.02), m.a, F.basin.y], [m.disc(F.mid.r - 0.02), m.b, F.mid.y + 0.035], [m.disc(F.top.r - 0.01), m.c, F.top.y + 0.03]], [m]);
   useFrame(({ camera, size }, dt) => {
     dropMaterial.uniforms.uPx.value = (size.height * gl.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    if ((acc.current += dt) > 0.15) { acc.current = 0; ambience(Math.hypot(player.x, player.z), !!player.room); }
+    if ((acc.current += dt) > 0.15) { acc.current = 0; ambience(Math.hypot(player.x, player.z), !!player.room, Math.hypot(player.x - byId.wheel.x, player.z - byId.wheel.z), player.y - 2); }
   });
   return (
     <>
