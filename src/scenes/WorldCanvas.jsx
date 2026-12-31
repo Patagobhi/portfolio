@@ -51,14 +51,16 @@ function Ready({ onReady }) {
 }
 /** Watches real frame times and trades resolution for smoothness when a machine struggles. */
 function Governor({ max, name }) {
-  const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ t: 0, n: 0, dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90, slow: 0 }), [max]);
+  const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ t: 0, n: 0, dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90, slow: 0, good: 0, wait: 4 }), [max]);
   useFrame((_, dt) => {
     if (q.skip-- > 0 || dt > 0.25 || (import.meta.env.DEV && window.__hold)) return;
     q.t += dt; if (++q.n < 60) return;
     const fps = q.n / q.t; q.t = q.n = 0;
     if (fps < 26 && q.dpr <= 0.61 && name !== 'low' && settings().quality === 'auto' && ++q.slow === 4) { settings().change({ fit: name === 'high' ? 'medium' : 'low' }); useStore.getState().set({ toast: { text: 'Lighter graphics will be used next time. You can change this in Settings' } }); }
-    const next = fps < 48 ? Math.max(0.6, q.dpr * 0.86) : fps > 57 ? Math.min(max, window.devicePixelRatio || 1, q.dpr * 1.06) : q.dpr;
-    if (Math.abs(next - q.dpr) > 0.02) { q.dpr = next; setDpr(next); q.skip = 30; }
+    // Every change rebuilds the screen buffers, which costs a stutter: go up only after a long good spell, and wait longer after each drop.
+    q.good = fps > 57 ? q.good + 1 : 0;
+    const top = Math.min(max, window.devicePixelRatio || 1), next = fps < 48 ? Math.max(0.6, q.dpr * 0.86) : q.good >= q.wait ? Math.min(top, q.dpr * 1.12) : q.dpr;
+    if (Math.abs(next - q.dpr) > 0.02) { if (next < q.dpr) q.wait = Math.min(30, q.wait * 2); q.good = 0; q.dpr = next; setDpr(next); q.skip = 30; }
   });
   return null;
 }
