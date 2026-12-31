@@ -15,6 +15,7 @@ import PostFX, { PlainTone } from './PostFX.jsx';
 import ReelCinema from './ReelCinema.jsx';
 import Doors from './Doors.jsx';
 import Scooter from './Scooter.jsx';
+import Arrival from './Arrival.jsx';
 import Fountain from './Fountain.jsx';
 import Lab from '../lab/Lab.jsx';
 import Player from '../player/Player.jsx';
@@ -50,7 +51,7 @@ function Governor({ max }) {
 }
 function DevCamera() { // look-dev only: window.__cam([x,y,z],[x,y,z],fov)
   const camera = useThree((s) => s.camera);
-  useEffect(() => { window.__cam = (p, t, fov = 45) => { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...t); }; window.__cam(ENTRY.camera, ENTRY.target, ENTRY.fov); }, [camera]);
+  useEffect(() => { window.__cam = (p, t, fov = 45) => { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...t); }; window.__cam(ENTRY.camera, ENTRY.target, ENTRY.fov); window.__shot = (w, h) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.createElement('canvas'), src = document.querySelector('.stage canvas'); c.width = w; c.height = h; requestAnimationFrame(() => { c.getContext('2d').drawImage(src, 0, 0, w, h); c.toBlob(done, 'image/webp', 0.86); }); }))); }, [camera]);
   return null;
 }
 
@@ -91,6 +92,7 @@ export default function WorldCanvas({ onReady }) {
           <Doors />
           <Fountain />
           <Scooter />
+          <Arrival />
           <ReelCinema />
           <Lab />
           <Player />

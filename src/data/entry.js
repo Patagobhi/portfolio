@@ -1,10 +1,2 @@
-// Shared by the entry artwork, the capture mode and the live camera so all three line up.
-export const ENTRY = {
-  art: true, // plates rendered from the Blender scene: tools/blender/03_render_plates.py
-  aspect: 16 / 9,
-  focalX: 0.66, // where the figure stands across the 16:9 plate
-  fov: 42,
-  camera: [0.4, 1.9, 21.5],
-  target: [0.4, 5.2, 0],
-  figure: [1.42, 0.34, 17.9],
-};
+// The opening shot. The still behind the portal and the live camera share this pose, so one dissolves into the other.
+export const ENTRY = { fov: 46, camera: [0.6, 4.4, 18.6], target: [0.3, 3.3, 0], drop: [0.35, 9, 6.4] };

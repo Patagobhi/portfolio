@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { AnimationMixer, LoopOnce } from 'three';
 import { assets } from '../scenes/assets.js';
 import { solidMaterial, glowMaterial } from '../scenes/materials.js';
-import { player, view, input, world } from '../systems/runtime.js';
+import { player, view, input, world, fx } from '../systems/runtime.js';
 import { useStore, isBlocked } from '../systems/store.js';
 import { floorAt, resolve } from '../systems/collision.js';
 import { attachInput } from '../systems/input.js';
@@ -78,7 +78,7 @@ export default function Player() {
     const floor = floorAt(player.x, player.z, player.y), ride = floorAt.ride;
     if (player.grounded && player.y - floor < 0.42) { player.y = player.y > floor ? floor : damp(player.y, floor, 22, dt); player.vy = 0; player.ride = ride; } else {
       const fall = player.vy; player.grounded = false; player.ride = null; player.vy -= GRAVITY * dt; player.y += player.vy * dt;
-      if (player.y <= floor && player.vy <= 0) { player.y = floor; player.vy = 0; player.grounded = true; player.ride = ride; if (fall < -4) { player.land = clamp(-fall / 13, 0.35, 1); act.Land.reset().play(); emit('land'); } }
+      if (player.y <= floor && player.vy <= 0) { player.y = floor; player.vy = 0; player.grounded = true; player.ride = ride; if (fall < -4) { player.land = clamp(-fall / 13, 0.35, 1); act.Land.reset().play(); emit('land'); if (fx.intro < 1) fx.landed = world.time; } }
     }
     player.land = damp(player.land, 0, 5.5, dt); player.speed = Math.hypot(player.vx, player.vz);
 
@@ -98,7 +98,7 @@ export default function Player() {
     const room = roomAt(player.x, player.z, player.y); if (room !== player.room) { player.room = room; store.set({ room }); if (room && scooter.riding) leaveAtDoor(room); }
     scooter.pop = Math.min(1, scooter.pop + dt * 3.2); lean.current.position.y = scooter.riding ? Math.sin(scooter.pop * Math.PI) * 0.16 : 0;
     if (scooter.riding) Object.assign(scooter, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
-    else if (scooter.follow && player.grounded) { scooter.follow = false; park(); }
+    else if (scooter.follow && player.grounded) { scooter.follow = false; park(player.x - Math.cos(player.yaw) * 1.7, player.z + Math.sin(player.yaw) * 1.7); } // close by, but not in the way of the door
     lean.current.rotation.z = damp(lean.current.rotation.z, scooter.riding ? scooter.lean : 0, 12, dt);
     if (free) scan();
     if ((s.place += dt) > 0.3) { s.place = 0; let id = null; for (const l of locations) if (Math.hypot(player.x - l.x, player.z - l.z) < l.radius + 1.5) id = l.id; if (id && id !== store.location) store.set({ location: id }); }

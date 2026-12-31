@@ -48,7 +48,8 @@ export function scan(reach = 0) {
   for (const q of points) {
     if (q.off || (q.room && q.room !== player.room)) continue; // no reading exhibits through walls
     const d = Math.hypot(q.p[0] - player.x, q.p[2] - player.z);
-    if (d < q.r + reach && d < bd && Math.abs(q.p[1] - player.y) < 3.2) { bd = d; best = q; }
+    const rank = q === ride ? d + 2 : d; // anything else in reach comes before the scooter (R always works)
+    if (d < q.r + reach && rank < bd && Math.abs(q.p[1] - player.y) < 3.2) { bd = rank; best = q; }
   }
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : '';
   if (best !== current || label !== shown) { current = best; shown = label; useStore.getState().set({ prompt: best && { id: best.id, label } }); }

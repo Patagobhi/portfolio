@@ -28,13 +28,13 @@ export default function App() {
     import('./scenes/assets.js').then((m) => m.loadAssets((p) => set({ loadProgress: p }))).catch(() => {});
   }, [phase, set]);
 
-  // The live camera begins in the exact pose of the artwork, then he runs in and it swings round behind him.
+  // The live camera starts in the exact pose of the still, he drops out of the light onto the plaza, and it glides in behind him.
   const onReady = useCallback(() => {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, [x, , z] = ENTRY.figure;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, [x, y, z] = ENTRY.drop;
     if (reduced || useStore.getState().phase !== 'entering') fx.intro = 1;
     else {
-      Object.assign(player, { x, z, y: 0.36, yaw: Math.PI - 0.3, auto: { x: 0.5, z: 5.9, speed: 6.2 }, teleport: player.teleport + 1 }); view.yaw = 0; view.pitch = 0.16; fx.intro = 0;
-      gsap.to(fx, { intro: 1, duration: 2.7, ease: 'none', delay: 0.25 });
+      Object.assign(player, { x, y, z, vy: 0, grounded: false, yaw: Math.PI, auto: null, teleport: player.teleport + 1 }); view.yaw = 0; view.pitch = 0.16; fx.intro = 0;
+      gsap.to(fx, { intro: 1, duration: 2.9, ease: 'none', delay: 0.35 });
     }
     const go = useStore.getState().phase === 'entering';
     set({ worldReady: true, ...(go ? { phase: 'world', location: 'plaza' } : {}) });

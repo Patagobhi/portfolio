@@ -50,15 +50,17 @@ export default function Minimap() {
       }
       if (!scooter.riding) { const [x, y] = at(scooter.x, scooter.z); if (Math.hypot(x, y) < c - 6) { g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#17143a'; g.fillRect(-4, -4, 8, 8); g.fillStyle = '#ffb04d'; g.fillRect(-2.5, -2.5, 5, 5); g.restore(); } }
       g.save(); g.rotate(yaw + Math.PI - player.yaw); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 26, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.beginPath(); g.moveTo(0, -8.5); g.lineTo(6, 6); g.lineTo(0, 2.8); g.lineTo(-6, 6); g.closePath(); g.fillStyle = '#ff5a2c'; g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.lineJoin = 'round'; g.stroke(); g.fill(); g.restore();
+      const n = [Math.sin(yaw) * (c - 8), -Math.cos(yaw) * (c - 8)]; let north = true; // the N gives way to any marker sitting on it
       for (const l of poi) {
         let [x, y] = at(l.x, l.z); const d = Math.hypot(x, y), rim = c - 15, far = d > rim, metres = d / s; if (far) { x *= rim / d; y *= rim / d; } else if (metres < 6 && l.id !== 'plaza') continue;
+        if (Math.hypot(x - n[0], y - n[1]) < 17) north = false;
         const near = metres < 15, r = far ? 8.5 : near ? 12 : 10.5;
         if (near) { const q = (t * 0.7) % 1; g.beginPath(); g.arc(x, y, r + q * 9, 0, 7); g.strokeStyle = l.color; g.globalAlpha = 1 - q; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1; }
         if (l.id === 'plaza' && metres < 6) continue;
         g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = l.color; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke();
         const q = (r * 1.25) / 24; g.save(); g.translate(x - 12 * q, y - 12 * q); g.scale(q, q); g.fillStyle = '#17143a'; g.fill(icons[l.icon], 'evenodd'); g.restore();
       }
-      const n = [Math.sin(yaw) * (c - 7), -Math.cos(yaw) * (c - 7)]; g.font = '700 10px "Plus Jakarta Sans Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#17143a'; g.fillText('N', n[0], n[1]);
+      if (north) { g.font = '700 10px "Plus Jakarta Sans Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#17143a'; g.fillText('N', n[0], n[1]); }
       g.restore();
     };
     raf = requestAnimationFrame(draw); return () => { cancelAnimationFrame(raf); ro.disconnect(); };
