@@ -31,6 +31,7 @@ export default function EntryScreen({ onRevealed, leaving }) {
   useEffect(() => {
     if (phase !== 'entering') return;
     const tl = gsap.timeline();
+    gsap.killTweensOf('.entry__fade');
     tl.to('.entry__fade', { autoAlpha: 0, y: 18, duration: 0.45, ease: 'power2.in', stagger: 0.03 }, 0)
       .to('.entry__name span:first-child', { xPercent: -60, autoAlpha: 0, duration: 1, ease: 'power3.in' }, 0.1).to('.entry__name span:last-child', { xPercent: 60, autoAlpha: 0, duration: 1, ease: 'power3.in' }, 0.1)
       .to(control, { fly: 1, duration: calm ? 0.2 : 1.75, ease: 'power1.in' }, 0.1).to(control, { reveal: 1, duration: calm ? 0.4 : 1.7, ease: 'power2.inOut' }, calm ? 0.1 : 0.65)

@@ -49,13 +49,13 @@ function TouchControls() {
 const HALF = 70, pct = (v) => `${((v + HALF) / (HALF * 2)) * 100}%`;
 /** The full map: the minimap, opened out. Choosing a place takes you there. */
 function MapMenu() {
-  const close = useStore((s) => s.toggleMenu), here = useStore((s) => s.location);
+  const set = useStore((s) => s.set), here = useStore((s) => s.location);
   const { shore, roads } = useMemo(() => ({
     shore: `M${Array.from({ length: 140 }, (_, i) => { const a = (i / 140) * Math.PI * 2, r = coast(a); return `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join('L')}Z`,
     roads: pathLines.map((l) => `M${l.pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}`).join(''),
   }), []);
   return (
-    <Dialog label="Map" className="map" onClose={() => close('map')}>
+    <Dialog label="Map" className="map" onClose={() => set({ menu: null })}>
       <h2>Where to?</h2>
       <div className="map__board">
         <svg viewBox={`${-HALF} ${-HALF} ${HALF * 2} ${HALF * 2}`} aria-hidden="true"><path d={shore} className="map__cliff" transform="translate(0 3.500)" /><path d={shore} className="map__land" /><path d={roads} className="map__road" />
@@ -69,10 +69,10 @@ function MapMenu() {
 function PauseMenu() {
   const s = useStore.getState(), touch = isTouch();
   return (
-    <Dialog label="Paused" className="pause" onClose={() => s.toggleMenu('pause')}>
+    <Dialog label="Paused" className="pause" onClose={() => s.set({ menu: null })}>
       <h2>Paused</h2>
       {touch ? <p>Tap the ground to walk there, tap an object to walk up to it, and drag to look around.</p> : <KeyList />}
-      <div className="row"><button className="button button--big" onClick={() => s.toggleMenu('pause')}><span>Keep exploring</span><Arrow /></button><SoundToggle /></div>
+      <div className="row"><button className="button button--big" onClick={() => s.set({ menu: null })}><span>Keep exploring</span><Arrow /></button><SoundToggle /></div>
     </Dialog>
   );
 }

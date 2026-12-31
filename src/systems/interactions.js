@@ -52,6 +52,6 @@ export function scan(reach = 0) {
     if (d < q.r + reach && rank < bd && Math.abs(q.p[1] - player.y) < 3.2) { bd = rank; best = q; }
   }
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : '';
-  if (best !== current || label !== shown) { current = best; shown = label; useStore.getState().set({ prompt: best && { id: best.id, label } }); }
+  if (best !== current || label !== shown || (best && !useStore.getState().prompt)) { current = best; shown = label; useStore.getState().set({ prompt: best && { id: best.id, label } }); }
 }
 export function interact() { if (!current) return; if (!current.door) emit('interact'); current.act(); }

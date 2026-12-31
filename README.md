@@ -4,7 +4,7 @@
 
 **Live: https://patagobhi.github.io/portfolio/**
 
-An explorable 3D portfolio for **Simant Pandit**, gameplay programmer. Walk around a small floating island, or skip straight to a normal portfolio page.
+An explorable 3D portfolio for **Simant Pandit**, gameplay programmer. The island is the navigation: walk or ride a kick scooter to each building, open its door, and press E on what is inside.
 
 ![The Devgrounds](docs/renders/hero.webp)
 
@@ -25,12 +25,13 @@ Requires Node 20.19 or newer.
 | Mouse (click the world first) | Look, scroll to zoom |
 | Shift / Space | Sprint / jump |
 | E | Interact |
-| M / Esc | Quick travel / menu |
-| Touch | Tap to walk, drag to look, tap a place name to travel |
+| R | Get on or off the scooter |
+| M / Esc | Map / menu |
+| Touch | Tap to walk, drag to look, tap the prompt to interact, tap the minimap to travel |
 
 ## Add your links
 
-Open [`src/data/config.js`](src/data/config.js) and paste each address between the quotes. Empty values show "Link coming soon", never a dead link.
+Open [`src/data/config.js`](src/data/config.js) and paste each address between the quotes. Empty values are marked "coming soon" in the Contact building, never a dead link.
 
 ## Add the gameplay reel
 
@@ -40,7 +41,7 @@ Set `GAMEPLAY_TRAILER_URL` in the same file to any of these:
 - a Vimeo link
 - a file you put in `public/video/`, written as `/video/reel.mp4`
 
-It then plays in the reel section, the in-world cinema and the project panels. Nothing loads until someone presses play. To change the poster, replace `public/images/reel/poster.webp` (16:9).
+It then plays at the open-air cinema. Nothing loads until someone presses play. To change the poster, replace `public/images/reel/poster.webp` (16:9).
 
 ## Edit the content
 
@@ -49,14 +50,15 @@ It then plays in the reel section, the in-world cinema and the project panels. N
 | Name, about, education, skills | `src/data/profile.js` |
 | Games: text, role, tech, screenshots, play links | `src/data/projects.js` |
 | Achievements | `src/data/achievements.js` |
+| Places, map colours and names | `src/data/locations.js` |
 
 Put project screenshots in `public/images/projects/`.
 
 ## 3D assets
 
 - `blender-projects/simant-exe.blend`: the full scene, character rig and animations.
-- `tools/models/`: buildings, plants and props, built with `npm run assets`.
-- `tools/blender/`: scripts for the character, the cinema and the rendered images. After re-exporting from Blender, run `node tools/blender/finish-export.mjs character reel` to compress the results into `public/models/`.
+- `tools/models/`: buildings with their interiors, doors, the fountain, the scooter, plants and props, built with `npm run assets`.
+- `tools/blender/`: scripts for the character, the cinema, the entry controller and its floating objects. After re-exporting from Blender, run `node tools/blender/finish-export.mjs character reel entry` to compress the results into `public/models/`.
 
 ## Publish on GitHub Pages
 
