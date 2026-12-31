@@ -1,0 +1,43 @@
+// The Gameplay Reel. Nothing is requested from YouTube, Vimeo or the video file until someone presses play.
+import { useState } from 'react';
+import { GAMEPLAY_TRAILER_URL, TRAILER_POSTER } from '../data/config.js';
+import { linkById } from '../data/links.js';
+import { profile } from '../data/profile.js';
+import { ArrowOut } from '../components/Icons.jsx';
+
+export function parseVideo(url) {
+  if (!url) return null;
+  const yt = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/);
+  if (yt) return { kind: 'frame', src: `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&rel=0&modestbranding=1&playsinline=1` };
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vm) return { kind: 'frame', src: `https://player.vimeo.com/video/${vm[1]}?autoplay=1&title=0&byline=0&portrait=0` };
+  return /\.(mp4|webm)(\?|$)/i.test(url) ? { kind: 'file', src: url } : null;
+}
+const video = parseVideo(GAMEPLAY_TRAILER_URL);
+
+export default function Reel() {
+  const [state, setState] = useState('idle'); // idle | playing | ended
+  return (
+    <div className="reel">
+      <div className="reel__screen">
+        {state === 'playing' && video?.kind === 'frame' && <iframe src={video.src} title="Gameplay reel" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen />}
+        {state === 'playing' && video?.kind === 'file' && <video src={video.src} poster={TRAILER_POSTER} controls autoPlay playsInline onEnded={() => setState('ended')} />}
+        {state === 'idle' && (
+          <>
+            <img src={TRAILER_POSTER} alt="" loading="lazy" />
+            {video
+              ? <button className="reel__play" onClick={() => setState('playing')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.200v13.600L19 12Z" fill="currentColor" /></svg><span>Play the reel</span></button>
+              : <p className="reel__soon"><b>Premiering soon</b><span>Gameplay footage will play here.</span></p>}
+          </>
+        )}
+        {state === 'ended' && (
+          <div className="reel__end">
+            <strong>{profile.name}</strong><span>{profile.role}</span>
+            <div>{['itch', 'github', 'linkedin'].map((k) => linkById[k].url && <a key={k} href={linkById[k].url} target="_blank" rel="noreferrer">{linkById[k].label} <ArrowOut /></a>)}</div>
+            <button className="pill" onClick={() => setState('playing')}>Watch again</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

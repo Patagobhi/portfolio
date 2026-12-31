@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { solidMaterial, glowMaterial } from './materials.js';
-import { assets, flatten } from './assets.js';
+import { assets, flatten, model } from './assets.js';
 
 const LOW = { pineA: 'pineLo', pineB: 'pineLo', pineC: 'pineLo', crimson: 'crimsonLo', magenta: 'magentaLo', ember: 'emberLo' };
 const REACH = { flowersA: 48, flowersB: 48, flowersC: 48, mushrooms: 40, slabA: 70, slabB: 70, bushTeal: 90, bushRed: 90 };
@@ -13,7 +13,7 @@ export default function Flora({ lod }) {
   const camera = useThree((s) => s.camera);
   const group = useMemo(() => {
     const g = new Group(), solid = solidMaterial({ sway: 1, doubleSide: true, rim: 0.35 }), still = solidMaterial({ doubleSide: true, rim: 0.4 }), glow = glowMaterial({ boost: 1.5 });
-    const sets = [], q = new Quaternion(), byName = (n) => assets.flora.getObjectByName(n);
+    const sets = [], q = new Quaternion(), byName = (n) => model('flora', n);
     const pool = (name, cap) => {
       const list = []; byName(name).traverse((o) => {
         if (!o.isMesh) return;

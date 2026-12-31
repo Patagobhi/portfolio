@@ -1,10 +1,10 @@
 // Shared by the entry artwork, the capture mode and the live camera so all three line up.
 export const ENTRY = {
-  art: false, // becomes true once the plates have been rendered from the world
+  art: true, // plates rendered from the Blender scene: tools/blender/03_render_plates.py
   aspect: 16 / 9,
-  focalX: 0.6, // where the figure stands across the 16:9 plate
-  fov: 40,
-  camera: [0.4, 1.35, 21.5],
-  target: [0.4, 4.35, 0],
-  figure: [2.75, 1.7, 13.2],
+  focalX: 0.66, // where the figure stands across the 16:9 plate
+  fov: 42,
+  camera: [0.4, 1.9, 21.5],
+  target: [0.4, 5.2, 0],
+  figure: [1.42, 0.34, 17.9],
 };

@@ -11,11 +11,11 @@
     rgb(11 14 40 / .5) calc(var(--r) * .8), rgb(11 14 40 / .78) calc(var(--r) * 1.15), rgb(11 14 40 / .88) calc(var(--r) * 1.6));
 }
 
-/* The title sits behind the figure: the mask is the figure's silhouette, cut from the same render. */
-.title-mask { position: absolute; inset: 0; pointer-events: none; }
-.entry--art .title-mask {
-  -webkit-mask: url('/images/entry/title-mask.webp') var(--focal) 50% / cover no-repeat;
-  mask: url('/images/entry/title-mask.webp') var(--focal) 50% / cover no-repeat;
+/* The title hangs in the sky: masked by everything in the render that is not sky. */
+.title-sky, .title-mask { position: absolute; inset: 0; pointer-events: none; }
+.entry--art .title-sky {
+  -webkit-mask: url('/images/entry/sky-mask.webp') var(--focal) 50% / cover no-repeat;
+  mask: url('/images/entry/sky-mask.webp') var(--focal) 50% / cover no-repeat;
 }
 .title {
   position: absolute; left: 0; right: 0; top: 13.5vh;
@@ -33,7 +33,9 @@
 .corner--top { top: 0; } .corner--bottom { bottom: 0; }
 .corner__group { display: flex; align-items: center; gap: 22px; }
 .corner__rule { width: 1px; height: 20px; background: currentColor; opacity: .4; }
-.entry__mark { display: block; line-height: 0; }
+.entry__mark { display: flex; align-items: center; gap: 12px; } .entry__mark b { font: 400 1.2rem/1 var(--serif); letter-spacing: .01em; }
+.entry__hint { font-size: .92rem; font-weight: 520; } .entry__skip { margin-top: 12px; }
+.entry--leaving { opacity: 0; pointer-events: none; transition: opacity .7s; }
 .corner-link { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; font-size: .98rem; padding: 8px 0; position: relative; white-space: nowrap; }
 .corner-link::after { content: ''; position: absolute; left: 0; right: 0; bottom: 5px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .5s var(--ease); }
 .corner-link:hover::after { transform: scaleX(1); transform-origin: left; }
@@ -50,7 +52,7 @@
   position: absolute; left: 0; right: 0; bottom: clamp(56px, 7.5vh, 88px);
   display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 20px;
 }
-.entry__name { font-weight: 640; font-size: clamp(1.5rem, 2.35vw, 2.3rem); line-height: 1.15; letter-spacing: -.012em; }
+.entry__copy > * { flex: none; } .entry__name { font-weight: 640; font-size: clamp(1.5rem, 2.35vw, 2.3rem); line-height: 1.15; letter-spacing: -.012em; }
 .entry__role { font-weight: 500; font-size: clamp(1.02rem, 1.3vw, 1.25rem); color: var(--lamp); margin-top: 4px; }
 .entry__tag { font-size: clamp(.98rem, 1.15vw, 1.12rem); margin: 6px 0 22px; }
 .entry__copy p, .corner { text-shadow: 0 1px 14px rgb(8 10 34 / .65); }
@@ -79,8 +81,10 @@
   .entry__copyright { font-size: .74rem; }
   .corner-link { font-size: .9rem; }
   .corner__group { gap: 14px; }
-  .entry__copy { bottom: 84px; }
+  .entry__copy { bottom: 84px; isolation: isolate; }
+  .entry__copy::before { content: ''; position: absolute; inset: -90px -40vw -100px; z-index: -1; background: radial-gradient(closest-side, rgb(20 14 58 / .78), rgb(20 14 58 / .5) 55%, transparent); }
 }
 @media (max-height: 560px) {
   .entry__copy { bottom: 22px; } .entry__tag { margin-bottom: 10px; } .ember { padding: 11px 26px; font-size: .9rem; }
 }
+@media (max-width: 720px) { .corner-link--nav:not(:nth-child(2)):not(:nth-child(3)), .corner__rule, .entry__hint { display: none; } .entry__mark b { display: none; } }

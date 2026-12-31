@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { profile } from '../data/profile.js';
 import { projects } from '../data/projects.js';
 import { achievements } from '../data/achievements.js';
-import { links } from '../data/links.js';
+import { links, linkById } from '../data/links.js';
 import { experiments } from '../data/experiments.js';
 import { ArrowOut } from '../components/Icons.jsx';
 
@@ -21,11 +21,29 @@ export function About() {
           <p>{e.place}</p>
           <p>{e.degree}, {e.years}</p>
         </section>
-        <section>
-          <h3>Technical skills</h3>
-          <ul className="skills">{profile.skills.map((s) => <li key={s}>{s}</li>)}</ul>
-        </section>
       </div>
+    </div>
+  );
+}
+
+export function Skills() {
+  return <section className="skillset"><h3>Technical skills</h3><ul className="skills">{profile.skills.map((s) => <li key={s}>{s}</li>)}</ul></section>;
+}
+
+/** The one link that matters most. Becomes a live button the moment ITCH_IO_URL is set in data/config.js. */
+export function ItchButton() {
+  const { url } = linkById.itch;
+  return url
+    ? <a className="ember itch" href={url} target="_blank" rel="noreferrer"><span>Explore my games on itch.io</span><ArrowOut /></a>
+    : <span className="ember itch itch--soon" role="link" aria-disabled="true"><span>Explore my games on itch.io</span><small>Link coming soon</small></span>;
+}
+
+export function Contact({ focus }) {
+  return (
+    <div className="contact">
+      <p className="lead">{profile.contact.body}</p>
+      <div className="link-row link-row--top"><ItchButton />{linkById.email.url && <a className="link-pill" href={linkById.email.url}>Email me</a>}</div>
+      <LinkList focus={focus} />
     </div>
   );
 }
@@ -65,8 +83,8 @@ export function ProjectBody({ project }) {
         <div><dt>Built with</dt><dd>{project.technologies.length ? project.technologies.join(', ') : <em>To be added</em>}</dd></div>
       </dl>
       <div className="link-row">
-        <ProjectLink url={project.github} label="GitHub" />
-        <ProjectLink url={project.play} label="Play on itch.io" />
+        <ProjectLink url={project.play} label={project.playLabel ?? 'Play'} />
+        {project.github && <ProjectLink url={project.github} label="Source code" />}
       </div>
     </div>
   );
@@ -76,7 +94,7 @@ export function AchievementList() {
   return (
     <ul className="feats">
       {achievements.map((a) => (
-        <li key={a.id}><h3>{a.title}</h3><p>{a.summary}</p>{a.detail && <p>{a.detail}</p>}</li>
+        <li key={a.id}><p className="feats__sys">{a.kind}</p><h3>{a.title}</h3><p>{a.summary}</p>{a.detail && <p>{a.detail}</p>}</li>
       ))}
     </ul>
   );

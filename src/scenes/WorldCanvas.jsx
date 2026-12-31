@@ -12,6 +12,15 @@ import Flora from './Flora.jsx';
 import Lighting from './Lighting.jsx';
 import Place, { Machines, Scenery } from './Place.jsx';
 import PostFX, { PlainTone } from './PostFX.jsx';
+import ReelCinema from './ReelCinema.jsx';
+import Lab from '../lab/Lab.jsx';
+import Player from '../player/Player.jsx';
+import CameraRig from '../player/CameraRig.jsx';
+import { assets } from './assets.js';
+import { places } from '../world/generated/index.js';
+import { indexColliders } from '../systems/collision.js';
+import { world } from '../systems/runtime.js';
+import { placeAt } from '../systems/travel.js';
 
 function Clock() {
   useFrame((_, dt) => { shared.uTime.value += Math.min(dt, 0.1); });
@@ -22,27 +31,46 @@ function Ready({ onReady }) {
   useEffect(() => { let live = true; (async () => { await gl.compileAsync(scene, camera); if (live) requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, onReady]);
   return null;
 }
+/** Watches real frame times and trades resolution for smoothness when a machine struggles. */
+function Governor({ max }) {
+  const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ t: 0, n: 0, dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90 }), [max]);
+  useFrame((_, dt) => {
+    if (q.skip-- > 0 || dt > 0.25) return;
+    q.t += dt; if (++q.n < 60) return;
+    const fps = q.n / q.t; q.t = q.n = 0;
+    const next = fps < 42 ? Math.max(0.6, q.dpr * 0.86) : fps > 57 ? Math.min(max, window.devicePixelRatio || 1, q.dpr * 1.06) : q.dpr;
+    if (Math.abs(next - q.dpr) > 0.02) { q.dpr = next; setDpr(next); q.skip = 30; }
+  });
+  return null;
+}
 function DevCamera() { // look-dev only: window.__cam([x,y,z],[x,y,z],fov)
   const camera = useThree((s) => s.camera);
   useEffect(() => { window.__cam = (p, t, fov = 45) => { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...t); }; window.__cam(ENTRY.camera, ENTRY.target, ENTRY.fov); }, [camera]);
   return null;
 }
 
-export default function WorldCanvas({ onReady }) {
+const LOOK = import.meta.env.DEV && new URLSearchParams(location.search).has('look');
+
+export default function WorldCanvas({ onReady, paused }) {
   const quality = useMemo(detectQuality, []);
   const [assetsReady, setReady] = useState(false);
   const set = useStore((s) => s.set);
   useEffect(() => {
     let live = true;
+    if (import.meta.env.DEV) import('../systems/debug.js');
     set({ quality: quality.name, loadError: null });
     makeDetail();
     document.fonts.load('40px Gloock'); document.fonts.load('700 40px "Albert Sans Variable"');
-    Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => live && setReady(true)).catch((e) => { console.error(e); if (live) set({ loadError: 'The world could not be loaded.' }); });
+    Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => {
+      if (!live) return;
+      world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders)]; indexColliders(world.colliders);
+      placeAt('plaza'); setReady(true);
+    }).catch((e) => { console.error(e); if (live) set({ loadError: 'The world could not be loaded.' }); });
     return () => { live = false; };
   }, [quality, set]);
 
   return (
-    <Canvas shadows={quality.shadow ? 'soft' : false} dpr={[1, quality.dpr]} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
+    <Canvas frameloop={paused ? 'never' : 'always'} shadows={quality.shadow ? 'soft' : false} dpr={Math.min(quality.dpr, window.devicePixelRatio || 1)} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
       {assetsReady && (
         <>
           <fog attach="fog" args={['#8a6fc0', 14, 175]} />
@@ -55,8 +83,13 @@ export default function WorldCanvas({ onReady }) {
           <Scenery />
           {['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower'].map((id) => <Place key={id} id={id} />)}
           <Machines />
+          <ReelCinema />
+          <Lab />
+          <Player />
+          {!LOOK && <CameraRig />}
+          <Governor max={quality.dpr} />
           {quality.post ? <PostFX msaa={quality.msaa} /> : <PlainTone />}
-          {import.meta.env.DEV && <DevCamera />}
+          {LOOK && <DevCamera />}
           <Ready onReady={onReady} />
         </>
       )}

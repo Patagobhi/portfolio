@@ -1,10 +1,12 @@
-// Paste a URL between the quotes to switch a link on. Empty = shown as "Link coming soon".
-// email: use 'mailto:you@example.com'.  resume: put the PDF in public/ and use '/resume.pdf'.
+// Built from config.js. Edit the URLs there.
+import { EMAIL, GITHUB_URL, ITCH_IO_URL, LINKEDIN_URL, RESUME_URL, YOUTUBE_URL } from './config.js';
+
 export const links = [
-  { id: 'linkedin', label: 'LinkedIn', url: '', note: 'Work history and messages' },
-  { id: 'github', label: 'GitHub', url: 'https://github.com/Patagobhi', note: 'Source code' },
-  { id: 'youtube', label: 'YouTube', url: '', note: 'Gameplay videos' },
-  { id: 'itch', label: 'itch.io', url: '', note: 'Playable builds' },
-  { id: 'email', label: 'Email', url: '', note: 'Say hello' },
-  { id: 'resume', label: 'Resume', url: '', note: 'PDF' },
+  { id: 'itch', label: 'itch.io', url: ITCH_IO_URL, note: 'Playable builds' },
+  { id: 'email', label: 'Email', url: EMAIL && `mailto:${EMAIL}`, note: EMAIL || 'Say hello' },
+  { id: 'linkedin', label: 'LinkedIn', url: LINKEDIN_URL, note: 'Work history and messages' },
+  { id: 'github', label: 'GitHub', url: GITHUB_URL, note: 'Source code' },
+  { id: 'youtube', label: 'YouTube', url: YOUTUBE_URL, note: 'Gameplay videos' },
+  { id: 'resume', label: 'Resume', url: RESUME_URL, note: 'PDF' },
 ];
+export const linkById = Object.fromEntries(links.map((l) => [l.id, l]));

@@ -10,12 +10,11 @@ import '../styles/entry.css';
 
 const [left, right] = [profile.siteName.split('.')[0], `.${profile.siteName.split('.')[1]}`];
 
-export default function EntryScreen({ onRevealed }) {
+export default function EntryScreen({ onRevealed, leaving }) {
   const root = useRef();
   const world = useRef();
   const figure = useRef();
   const title = useRef();
-  const front = useRef();
   const phase = useStore((s) => s.phase);
   const enter = useStore((s) => s.enter);
   const openPortfolio = useStore((s) => s.openPortfolio);
@@ -45,37 +44,36 @@ export default function EntryScreen({ onRevealed }) {
 
   const onFrame = useCallback((x, y, t) => {
     const k = control.parallax;
-    const bob = Math.sin(t * 0.9) * 5 * k;
+    const bob = Math.sin(t * 0.9) * 3 * k + 6 * k;
     if (!world.current) return;
     world.current.style.transform = `translate3d(${-x * 16 * k}px, ${-y * 10 * k}px, 0) scale(${1 + 0.03 * k})`;
+    const w = world.current.style.transform;
     const f = `translate3d(${-x * 34 * k}px, ${-y * 18 * k + bob}px, 0)`;
     figure.current.style.transform = f;
-    title.current.style.transform = f;
-    title.current.firstChild.style.transform = `translate3d(${x * 24 * k}px, ${y * 14 * k - bob}px, 0)`;
-    front.current.style.transform = `translate3d(${-x * 70 * k}px, ${-y * 30 * k}px, 0) scale(${1 + 0.07 * k})`;
+    title.current.style.transform = w;
+    title.current.firstChild.firstChild.style.transform = `translate3d(${x * 26 * k}px, ${y * 14 * k}px, 0)`;
   }, [control]);
 
   return (
-    <main className={`entry${ENTRY.art ? ' entry--art' : ''}`} ref={root} style={{ '--focal': `${ENTRY.focalX * 100}%` }}>
+    <main className={`entry${ENTRY.art ? ' entry--art' : ''}${leaving ? ' entry--leaving' : ''}`} ref={root} style={{ '--focal': `${ENTRY.focalX * 100}%` }}>
       <div className="plate plate--world" ref={world}>{ENTRY.art && <img src="/images/entry/world.webp" alt="" fetchPriority="high" />}</div>
       <div className="plate" ref={figure}>{ENTRY.art && <img src="/images/entry/figure.webp" alt="" fetchPriority="high" />}</div>
-      <div className="plate" ref={front}>{ENTRY.art && <img src="/images/entry/front.webp" alt="" />}</div>
 
       <SpotlightVeil control={control} focalX={ENTRY.focalX} onFrame={onFrame} />
 
-      <div className="title-mask" ref={title}>
+      <div className="title-sky" ref={title}><div className="title-mask">
         <h1 className="title" aria-label={profile.siteName}>
           <span aria-hidden="true">{[...left].map((c, i) => <i key={i}>{c}</i>)}</span>
           <span aria-hidden="true">{[...right].map((c, i) => <i key={i}>{c}</i>)}</span>
         </h1>
-      </div>
+      </div></div>
 
       <header className="corner corner--top">
-        <span className="entry__fade entry__mark"><Mark /></span>
+        <span className="entry__fade entry__mark"><Mark /><b>{profile.siteName}</b></span>
         <nav className="entry__fade corner__group" aria-label="Main">
-          <SoundToggle />
+          {[['about', 'About'], ['projects', 'Projects'], ['reel', 'Trailer'], ['contact', 'Contact']].map(([id, label]) => <button key={id} className="corner-link corner-link--nav" onClick={() => openPortfolio(id)}>{label}</button>)}
           <span className="corner__rule" />
-          <button className="corner-link" onClick={() => openPortfolio('contact')}>Contact <ArrowOut /></button>
+          <SoundToggle />
         </nav>
       </header>
 
@@ -84,11 +82,12 @@ export default function EntryScreen({ onRevealed }) {
         <p className="entry__fade entry__role">{profile.role}</p>
         <p className="entry__fade entry__tag">{profile.tagline}</p>
         <div className="entry__fade"><button className="ember" onClick={enter}><span>Enter my world</span><Arrow /></button></div>
+        <button className="entry__fade corner-link entry__skip" onClick={() => openPortfolio('projects')}>Skip to projects <ArrowOut /></button>
       </section>
 
       <footer className="corner corner--bottom">
         <span className="entry__fade entry__copyright">{profile.copyright}</span>
-        <button className="entry__fade corner-link" onClick={() => openPortfolio('projects')}>Skip to Projects <ArrowOut /></button>
+        <span className="entry__fade entry__hint">Move your light around. This world is playable.</span>
       </footer>
     </main>
   );

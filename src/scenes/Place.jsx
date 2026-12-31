@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Group, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three';
 import { solidMaterial, glowMaterial } from './materials.js';
 import { signMaterial, screenMaterial } from './screens.js';
-import { assets } from './assets.js';
+import { model } from './assets.js';
 import { byId } from '../data/locations.js';
 import { places, machines } from '../world/generated/index.js';
 
@@ -40,7 +40,7 @@ export function Signs({ list }) {
 
 export default function Place({ id }) {
   const l = byId[id];
-  const object = useMemo(() => dress(assets[id].getObjectByName(id)), [id]);
+  const object = useMemo(() => dress(model(id, id)), [id]);
   return (
     <group position={[l.x, l.y, l.z]} rotation-y={l.yaw}>
       <primitive object={object} />
@@ -50,14 +50,14 @@ export default function Place({ id }) {
 }
 
 export function Machines() {
-  const items = useMemo(() => Object.keys(machines).map((id) => ({ id, a: places.arcade.anchors[`machine:${id}`], object: dress(assets.machines.getObjectByName(id)) })), []);
+  const items = useMemo(() => Object.keys(machines).map((id) => ({ id, a: places.arcade.anchors[`machine:${id}`], object: dress(model('machines', id)) })), []);
   return items.map(({ id, a, object }) => <group key={id} position={a.p} rotation-y={a.yaw}><primitive object={object} /><Signs list={machines[id].signs} /></group>);
 }
 
 export function Scenery() {
   const refs = useRef([]);
   const { fixed, islets } = useMemo(() => {
-    const s = assets.scenery, pick = (n, cast) => dress(s.getObjectByName(n), { cast });
+    const pick = (n, cast) => dress(model('scenery', n), { cast });
     return { fixed: [pick('keel', false), pick('mountains', false)], islets: [[pick('isletA', false), [-88, 9, -66], 0.7, 1.35], [pick('isletB', false), [62, 14, -92], 2.1, 1.35], [pick('isletC', false), [98, 5, -44], -0.6, 1.4]] };
   }, []);
   useFrame(({ clock }) => refs.current.forEach((g, i) => { if (g) g.position.y = islets[i][1][1] + Math.sin(clock.elapsedTime * 0.22 + i * 2) * 1.1; }));

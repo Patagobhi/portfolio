@@ -8,6 +8,7 @@ export const shared = {
   uLamp: { value: 1 },
   uDetail: { value: null },
   uPlayer: { value: [0, 0, 0] },
+  uFocus: { value: 0 }, // distance from camera to character; foliage inside it dissolves so he is never hidden
 };
 
 /** 256px tiling texture: R wood grain, G stone mottling, B brush strokes. Generated once, ~15 ms. */
@@ -40,7 +41,7 @@ const parsF = `varying vec4 vBaked; varying vec2 vDet; varying vec3 vWN; varying
 export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = null } = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, side: doubleSide ? DoubleSide : FrontSide });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: shared.uTime, uLamp: shared.uLamp, uDetail: shared.uDetail, uRim: { value: rim } });
+    Object.assign(s.uniforms, { uTime: shared.uTime, uLamp: shared.uLamp, uDetail: shared.uDetail, uRim: { value: rim }, uFocus: shared.uFocus });
     s.vertexShader = parsV + s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${sway ? `
@@ -59,8 +60,10 @@ export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = 
           wp0 = instanceMatrix * wp0; wn0 = mat3(instanceMatrix) * wn0;
         #endif
         vWP = (modelMatrix * wp0).xyz; vWN = normalize(mat3(modelMatrix) * wn0);`);
-    s.fragmentShader = parsF + s.fragmentShader
-      .replace('#include <color_fragment>', `
+    s.fragmentShader = parsF + (sway ? 'uniform float uFocus;\n' : '') + s.fragmentShader
+      .replace('#include <color_fragment>', `${sway ? `
+        float vz = max(vViewPosition.z, .01), off = length(vViewPosition.xy) / vz, reach = mix(uFocus - .5, 1.4, smoothstep(.5, 1.1, off));
+        if (smoothstep(reach - .9, reach + .5, vz) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;` : ''}
         vec3 alb = vColor.rgb * vColor.rgb; float id = vBaked.a, det;
         if (id < .12) { vec3 a = texture2D(uDetail, vDet * .31).rgb, b = texture2D(uDetail, vDet * 1.1 + .3).rgb; det = .58 + .52 * a.g + .32 * b.g; }
         else if (id < .37) det = .55 + .9 * texture2D(uDetail, vDet * vec2(.09, .75)).r;

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-const wantsPortfolio = () => /^#(projects|about|achievements|contact|portfolio)/.test(window.location.hash);
+const wantsPortfolio = () => /^#(projects|reel|about|skills|achievements|lab|contact|portfolio)/.test(window.location.hash);
 
 /**
  * phase: entry -> entering -> world,  or portfolio at any time.
