@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { asset } from '../systems/asset.js';
 import { calm } from '../systems/settings.js';
+import { HOVER } from '../data/entry.js';
 
 // x and y are fractions of the visible half-width and half-height at that depth, so the objects keep their places on any screen.
 // The band of the name, the controller and the copy stay clear. `tall` is the position on portrait screens (null hides it).
@@ -25,9 +26,10 @@ const THINGS = [
 ];
 const ease = (t) => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/** What the pointer is really touching. A cheap circle test first, then the mesh itself; one object at a time. Touch: a tap holds the focus for a while. */
+const RING = [[0, 0], [1, 0], [0.5, 0.866], [-0.5, 0.866], [-1, 0], [-0.5, -0.866], [0.5, -0.866]];
+/** The one object the pointer is really on: a ray against the meshes themselves, then a small ring of rays HOVER.distance pixels around it. The nearest to the camera wins. Touch: a tap holds the focus for a while. */
 function useFocus(control) {
-  const f = useMemo(() => ({ on: null, list: [], x: -9, y: -9, until: 0, ray: new Raycaster(), p: new Vector2(-9, -9), v: new Vector3() }), []);
+  const f = useMemo(() => ({ on: null, list: [], x: -9, y: -9, until: 0, ray: new Raycaster(), p: new Vector2(-9, -9), o: new Vector2(), v: new Vector3() }), []);
   useEffect(() => {
     const at = (e) => { f.x = e.clientX; f.y = e.clientY; f.blocked = !!e.target.closest?.('button, a'); }, move = (e) => { if (e.pointerType !== 'touch') { at(e); f.until = Infinity; } };
     const down = (e) => { if (e.pointerType === 'touch') { at(e); f.until = performance.now() + 2600; } }, out = () => { f.until = 0; };
@@ -37,11 +39,11 @@ function useFocus(control) {
   useFrame(({ camera, size }) => {
     const live = performance.now() < f.until && !f.blocked && control.fly === 0 && control.in > 0.9; let best = null, near = 1e9;
     if (live) {
-      f.p.set((f.x / size.width) * 2 - 1, 1 - (f.y / size.height) * 2); f.ray.setFromCamera(f.p, camera);
-      for (const t of f.list) {
-        const g = t.ref.current; if (!g?.visible) continue; const c = f.v.setFromMatrixPosition(g.matrixWorld), r = t.radius * g.scale.x, d = f.ray.ray.distanceToPoint(c), z = camera.position.distanceTo(c); if (d > r || z > near) continue;
-        if ((f.on === t && d < r * 0.8) || f.ray.intersectObject(g, true).length) { best = t; near = z; }
-      }
+      f.p.set((f.x / size.width) * 2 - 1, 1 - (f.y / size.height) * 2); f.ray.setFromCamera(f.p, camera); const px = (2 * Math.tan((camera.fov * Math.PI) / 360)) / size.height;
+      const close = f.list.filter((t) => { const g = t.ref.current; if (!g?.visible) return false; const c = f.v.setFromMatrixPosition(g.matrixWorld); return f.ray.ray.distanceToPoint(c) < t.radius * 1.25 * g.scale.x + (HOVER.distance + HOVER.release) * px * camera.position.distanceTo(c); });
+      const hit = (t, x, y) => { f.ray.setFromCamera(f.o.set(f.p.x + (x * 2) / size.width, f.p.y + (y * 2) / size.height), camera); const h = f.ray.intersectObject(t.ref.current, true); return h.length ? h[0].distance : 1e9; };
+      for (const [x, y] of RING) { for (const t of close) { const d = hit(t, x * HOVER.distance, y * HOVER.distance); if (d < near) { best = t; near = d; } } if (best || !close.length || !HOVER.distance) break; } // right under the pointer first
+      if (!best && close.includes(f.on) && RING.some(([x, y]) => hit(f.on, x * (HOVER.distance + HOVER.release), y * (HOVER.distance + HOVER.release)) < 1e9)) best = f.on;
     }
     if (best !== f.on) { f.on = best; const el = control.label; if (el) { el.classList.toggle('is-on', !!best?.d.name); if (best?.d.name) { const b = document.createElement('b'); b.textContent = best.d.name; el.replaceChildren(b, best.d.what); } } document.body.style.cursor = best ? 'pointer' : ''; }
     if (best && control.label) { const c = f.v.setFromMatrixPosition(best.ref.current.matrixWorld), r = best.radius * best.ref.current.scale.x; c.y -= r * 0.8; c.project(camera); const el = control.label, x = clamp((c.x + 1) / 2 * size.width - el.offsetWidth / 2, 12, size.width - el.offsetWidth - 12), y = clamp((1 - c.y) / 2 * size.height + 8, 12, size.height - el.offsetHeight - 12); el.style.transform = `translate(${x}px, ${y}px)`; }
@@ -56,7 +58,7 @@ function Thing({ node, d, i, control, still, focus }) {
   const ref = useRef(), { camera, size } = useThree();
   const [object, mats, self] = useMemo(() => {
     const object = node.clone(), mats = [], seen = new Map();
-    object.traverse((o) => { if (!o.isMesh) return; const name = o.material.name; if (!seen.has(name)) { const m = name === 'E_glass' ? new MeshPhysicalMaterial({ color: '#dffcff', roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.26, depthWrite: false }) : o.material.clone(); if (m.emissiveIntensity * m.emissive.getHex() === 0) { m.emissive = m.color.clone(); m.emissiveIntensity = 0; } seen.set(name, m); mats.push([m, m.emissiveIntensity, name === 'E_glass' ? 0 : 0.16]); } o.material = seen.get(name); if (name === 'E_glass') o.renderOrder = 2; });
+    object.traverse((o) => { if (!o.isMesh) return; const name = o.material.name; if (!seen.has(name)) { const m = name === 'E_glass' ? new MeshPhysicalMaterial({ color: '#dffcff', roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.26, depthWrite: false }) : o.material.clone(); if (m.emissiveIntensity * m.emissive.getHex() === 0) { m.emissive = m.color.clone(); m.emissiveIntensity = 0; } seen.set(name, m); mats.push([m, m.emissiveIntensity, name === 'E_glass' ? 0 : HOVER.light]); } o.material = seen.get(name); if (name === 'E_glass') o.renderOrder = 2; });
     return [object, mats, { d, radius: reach(object), h: 0, tx: 0, ty: 0 }];
   }, [node, d]);
   useEffect(() => { self.ref = ref; focus.list.push(self); return () => { focus.list.splice(focus.list.indexOf(self), 1); }; }, [self, focus]);
@@ -65,9 +67,9 @@ function Thing({ node, d, i, control, still, focus }) {
     const t = still ? i : clock.elapsedTime, hh = Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - at[2]), hw = hh * camera.aspect, f = control.fly, near = 1 / (1 + Math.max(0, -at[2]) * 0.22), a = Math.atan2(at[1], at[0]), k = 1 - Math.exp(-7 * Math.min(dt, 0.05)), on = focus.on === self;
     self.h += ((on ? 1 : 0) - self.h) * k; if (on) { const r = self.radius * g.scale.x, c = g.position; const px = (focus.p.x * hw - c.x) / r, py = (focus.p.y * hh - c.y) / r; self.tx += (clamp(px, -1, 1) - self.tx) * k; self.ty += (clamp(py, -1, 1) - self.ty) * k; } else { self.tx -= self.tx * k; self.ty -= self.ty * k; }
     const h = self.h, calmer = 1 - h * 0.85, inn = ease(clamp(control.in * 1.7 - i * 0.05, 0, 1)), out = f * f * (5 + (i % 4) * 2.2), q = 1.35 - inn * 0.35;
-    g.position.set(at[0] * hw * q + control.sx * 0.12 * near + Math.cos(a) * out, at[1] * hh * q - control.sy * 0.14 * near + Math.sin(t * (0.5 + (i % 5) * 0.07) + i * 1.9) * 0.07 + Math.sin(a) * out, at[2] + f * f * 5.5 + h * 0.25);
-    g.rotation.set(d.r[0] + Math.sin(t * 0.43 + i) * 0.08 * calmer - self.ty * 0.30 + f * 3, d.r[1] * (1 - h * 0.35) + Math.sin(t * 0.29 + i * 2) * 0.22 * calmer + self.tx * 0.42 + f * 4, d.r[2] * (1 - h * 0.5) + Math.sin(t * 0.31 + i) * 0.05 * calmer);
-    const wide = clamp(camera.aspect / 1.75, 0.62, 1); g.scale.setScalar(d.s * inn * (tall ? 0.60 : wide) * (1 + h * 0.10)); for (const [m, base, up] of mats) m.emissiveIntensity = base * (1 + h * 0.6) + up * h;
+    g.position.set(at[0] * hw * q + control.sx * 0.12 * near + Math.cos(a) * out, at[1] * hh * q - control.sy * 0.14 * near + Math.sin(t * (0.5 + (i % 5) * 0.07) + i * 1.9) * 0.07 + Math.sin(a) * out, at[2] + f * f * 5.5 + h * 0.12);
+    g.rotation.set(d.r[0] + Math.sin(t * 0.43 + i) * 0.08 * calmer - self.ty * HOVER.tilt * 0.7 + f * 3, d.r[1] * (1 - h * 0.35) + Math.sin(t * 0.29 + i * 2) * 0.22 * calmer + self.tx * HOVER.tilt + f * 4, d.r[2] * (1 - h * 0.5) + Math.sin(t * 0.31 + i) * 0.05 * calmer);
+    const wide = clamp(camera.aspect / 1.75, 0.62, 1); g.scale.setScalar(d.s * inn * (tall ? 0.60 : wide) * (1 + h * HOVER.scale)); for (const [m, base, up] of mats) m.emissiveIntensity = base * (1 + h * 0.35) + up * h;
   });
   return <group ref={ref}><primitive object={object} /></group>;
 }
