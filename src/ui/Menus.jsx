@@ -1,12 +1,12 @@
 // The menus: pause (with every section one press away), quick travel, settings and controls.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../systems/store.js';
 import { useSettings, keyName, calm } from '../systems/settings.js';
 import { travelTo } from '../systems/travel.js';
 import { player } from '../systems/runtime.js';
 import { locations, sections } from '../data/locations.js';
 import { useMusic } from '../systems/audio.js';
-import { coast, pathLines } from '../world/terrain.js';
+import { houses, line, roads, shoreAt, yard } from './chart.js';
 import { Arrow, Glyph, Prev } from '../components/Icons.jsx';
 import { Dialog } from './Panel.jsx';
 
@@ -23,7 +23,7 @@ export const controlsFor = (device, scooterKey) => ({
 export function PauseMenu() {
   const { leave, openPanel } = useStore.getState();
   return (
-    <Dialog label="Menu" className="pause" onClose={() => show(null)}>
+    <Dialog label="Menu" className="pause" quiet onClose={() => show(null)}>
       <h2>Paused</h2>
       <div className="pause__cols">
         <nav className="menu">
@@ -33,7 +33,7 @@ export function PauseMenu() {
           <button onClick={() => show('help')}>Controls</button>
           <button onClick={leave}>Title screen</button>
         </nav>
-        <div className="shelf"><h3>Open a section directly</h3><ul>{sections.map((l) => <li key={l.id}><button style={{ '--c': l.color }} onClick={() => openPanel(l.panel)}><i><Glyph name={l.icon} size={22} /></i>{l.name}</button></li>)}</ul></div>
+        <div className="shelf"><h3>Go straight to</h3><ul>{sections.map((l) => <li key={l.id}><button style={{ '--c': l.color }} onClick={() => openPanel(l.panel)}><i><Glyph name={l.icon} size={22} /></i>{l.name}</button></li>)}</ul></div>
       </div>
     </Dialog>
   );
@@ -52,7 +52,7 @@ export function SettingsMenu() {
     window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true);
   }, [asking, s]);
   return (
-    <Dialog label="Settings" className="settings" onClose={() => show(null)}>
+    <Dialog label="Settings" className="settings" quiet onClose={() => show(null)}>
       <h2>Settings</h2>
       <div className="settings__list">
         <Switch label="Sound" on={sound} onChange={toggleSound} />
@@ -75,7 +75,7 @@ const TABS = [['keys', 'Keyboard'], ['touch', 'Touch'], ['pad', 'Gamepad']];
 export function HelpMenu() {
   const [tab, setTab] = useState(useStore.getState().device), key = useSettings((s) => s.scooterKey);
   return (
-    <Dialog label="Controls" className="help" onClose={() => show(null)}>
+    <Dialog label="Controls" className="help" quiet onClose={() => show(null)}>
       <h2>Controls</h2>
       <div className="segments" role="radiogroup" aria-label="Device">{TABS.map(([id, name]) => <button key={id} role="radio" aria-checked={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
       <Keys list={controlsFor(tab, key)} />
@@ -84,28 +84,27 @@ export function HelpMenu() {
   );
 }
 
-const HALF = 70, pct = (v) => `${((v + HALF) / (HALF * 2)) * 100}%`;
+const HALF = 68, pct = (v) => `${((v + HALF) / (HALF * 2)) * 100}%`;
+const ROADS = roads.map((r) => line(r)).join(''), SHORE = [4.5, 1.6, 0, -7].map((grow) => line(Array.from({ length: 140 }, (_, i) => shoreAt(i, 140, grow)), true));
 /** Quick travel: the minimap, opened out into a chart of the island. Choosing a place takes you there. */
 export function MapMenu() {
   const here = useStore((s) => s.location), [hot, setHot] = useState(null);
-  const { shore, roads } = useMemo(() => ({
-    shore: `M${Array.from({ length: 140 }, (_, i) => { const a = (i / 140) * Math.PI * 2, r = coast(a); return `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join('L')}Z`,
-    roads: pathLines.map((l) => `M${l.pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}`).join(''),
-  }), []);
   const bind = (l) => ({ onClick: () => travelTo(l.id), onPointerEnter: () => setHot(l.id), onPointerLeave: () => setHot(null), onFocus: () => setHot(l.id), onBlur: () => setHot(null), 'aria-current': here === l.id || undefined });
   return (
-    <Dialog label="Quick travel" className="map" onClose={() => show(null)}>
+    <Dialog label="Quick travel" className="map" quiet onClose={() => show(null)}>
       <div className="map__side">
-        <h2>Quick travel</h2>
+        <h2>Quick <em>travel</em></h2>
         <ul>{locations.map((l) => <li key={l.id}><button className={hot === l.id ? 'is-hot' : ''} style={{ '--c': l.color }} {...bind(l)}><i><Glyph name={l.icon} size={20} /></i><span>{l.place}<small>{here === l.id ? 'You are here' : l.name}</small></span></button></li>)}</ul>
       </div>
       <div className="map__board">
         <svg viewBox={`${-HALF} ${-HALF} ${HALF * 2} ${HALF * 2}`} aria-hidden="true">
-          {[62, 66.5].map((r) => <circle key={r} r={r} className="map__ring" />)}{Array.from({ length: 36 }, (_, i) => <path key={i} d={`M0 ${-66.5}V${i % 9 ? -64.8 : -62}`} className="map__tick" transform={`rotate(${i * 10})`} />)}
-          <path d={shore} className="map__cliff" transform="translate(0 3.500)" /><path d={shore} className="map__land" /><path d={shore} className="map__shoal" transform="scale(.93)" /><path d={roads} className="map__road" /><circle r="4.600" className="map__water" />
-          <g transform={`translate(${player.x.toFixed(1)} ${player.z.toFixed(1)}) rotate(${(180 - (player.yaw * 180) / Math.PI).toFixed(0)}) scale(.42)`} className="map__you"><path d="M0-11 8 8 0 4-8 8Z" /></g>
+          <path d={SHORE[0]} className="map__shoal" /><path d={SHORE[1]} className="map__sand" /><path d={SHORE[2]} className="map__land" /><path d={SHORE[3]} className="map__meadow" />
+          {[['map__verge', 1], ['map__road', 0]].map(([c, w]) => <g key={c} className={c}><path d={ROADS} />{locations.map((l) => <circle key={l.id} cx={l.x} cy={l.z} r={yard(l.id) + w * 0.8} />)}</g>)}
+          <circle r="2.8" className="map__water" />
+          {houses.map((h) => <g key={h.id} style={{ '--c': h.color }}><path d={line(h.plan, true)} className="map__house" /><path d={line(h.door)} className="map__door" /></g>)}
+          <g transform={`translate(${player.x.toFixed(1)} ${player.z.toFixed(1)}) rotate(${(180 - (player.yaw * 180) / Math.PI).toFixed(0)}) scale(.46)`} className="map__you"><path d="M0-11 8 8 0 4-8 8Z" /></g>
         </svg>
-        {locations.map((l) => <button key={l.id} className={`map__pin${hot === l.id ? ' is-hot' : ''}`} style={{ left: pct(l.x), top: pct(l.z), '--c': l.color }} {...bind(l)}><i><Glyph name={l.icon} size={20} /></i><b>{l.place}</b></button>)}
+        {locations.map((l) => <button key={l.id} className={`map__pin${hot === l.id ? ' is-hot' : ''}`} style={{ left: pct(l.x), top: pct(l.z), '--c': l.color }} {...bind(l)}><i><Glyph name={l.icon} size={24} /></i><b>{l.place}</b></button>)}
       </div>
     </Dialog>
   );

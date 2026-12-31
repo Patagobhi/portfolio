@@ -6,6 +6,7 @@ import { calm as isCalm } from '../systems/settings.js';
 import SkyPortal from './SkyPortal.jsx';
 import SoundToggle from './SoundToggle.jsx';
 import { Arrow } from './Icons.jsx';
+import { Corners } from './Shapes.jsx';
 import '../styles/entry.css';
 
 const EntryScene = lazy(() => import('../scenes/EntryScene.jsx'));
@@ -38,8 +39,9 @@ export default function EntryScreen({ onRevealed, leaving }) {
   }, [phase, control, onRevealed, calm]);
 
   return (
-    <main className={`entry${painted ? ' is-painted' : ''}${leaving ? ' is-leaving' : ''}`} ref={root}>
+    <main className={`entry${painted ? ' is-painted' : ''}${phase === 'entering' || leaving ? ' is-going' : ''}${leaving ? ' is-leaving' : ''}`} ref={root} onPointerMove={(e) => { if (calm || e.pointerType === 'touch') return; root.current.style.setProperty('--px', ((e.clientX / innerWidth) * 2 - 1).toFixed(2)); root.current.style.setProperty('--py', ((e.clientY / innerHeight) * 2 - 1).toFixed(2)); }}>
       <SkyPortal control={control} onPainted={onPainted} />
+      <Corners quiet />
       <h1 className="entry__name"><span>{profile.first}</span> <span>{profile.last}</span></h1>
       <Quiet><Suspense fallback={null}><EntryScene control={control} onReady={onReady} /></Suspense></Quiet>
       <div className="entry__label" ref={(el) => { control.label = el; }} aria-hidden="true" />

@@ -8,8 +8,8 @@ Timber is thick, bent and hand-cut. Windows are the most saturated thing in fram
 are crimson/magenta so they separate from the pines. Mountains are pale peach and sit behind lavender haze.
 A big dark foreground shape frames the shot.
 
-**Reference 2 (entry).** A white, cloudy sky; a giant high-contrast serif name split by a central object; a portal that shows the
-world behind the clouds; small objects drifting at different depths; one dark button.
+**Reference 2 (entry).** A white, cloudy sky; a giant name split by a central object; a portal that shows the
+world behind the clouds; small objects drifting at different depths; one clear button.
 
 ## 2. One visual identity
 
@@ -20,15 +20,22 @@ the plaza. To retake the still, open `?look&quality=high` in development and sav
 
 | Token | Hex | Use |
 |---|---|---|
-| Ink | `#17143a` | type, buttons |
-| Pearl | `#f8f6fc` | panels, prompts |
-| Ember | `#ff7a3c` | focus, warm windows |
-| Lagoon | `#12766f` | grass |
-| Orchid | `#c2508f` | trees, sky band |
+| Ink | `#151a3f` | type |
+| Paper | `#fbfcff` | cards, prompts, the title sky |
+| Raspberry | `#d81e5b` | the main action, the second half of a title |
+| Cobalt | `#2f45e6` | large shapes, whatever is selected, focus |
+| Sun | `#ffb52e` | loose lines and small marks |
+| Mist | `#dfe7ff` | quiet surfaces |
+
+The interface is a white card with rounded paper shapes in its corners. A picture stands on two more of those shapes on the left, the
+words are on the right. All of the shapes are in `src/components/Shapes.jsx`; each section mixes the same colours its own way
+(`src/styles/content.css`). They open once and lean a few pixels towards the pointer, and stay still when reduced motion is on.
+
+The minimap and the travel map draw from one source, `src/ui/chart.js`: sea, beach, land, edged paths, building outlines and pins.
+Icons that would touch are eased apart, so every one stays whole.
 
 Each section also has one colour, used by its sign, map pin and panel seal (`src/data/locations.js`).
-Type: **Bodoni Moda** for names and titles, **Plus Jakarta Sans** for everything functional. The building signs are the same two
-fonts, extruded.
+Type: **Outfit** for names and titles, **Archivo** for everything functional. The building signs are Outfit, extruded.
 
 ## 3. Architecture
 
@@ -62,6 +69,7 @@ one or two draw calls per building.
 **Blender** holds the assembled project, `blender-projects/simant-exe.blend`, organised under `SIMANT_EXE` in the collections
 `01_WORLD_ENVIRONMENT` to `11_EXPORT_ASSETS`. It owns the character (mesh, rig and the Idle, Walk, Run, Jump, Land, Ride and Push actions),
 the gameplay-reel cinema, and the controller and objects of the entry screen (scene `ENTRY_Objects`). The scripts in `tools/blender/` rebuild each part.
+The controller on the title screen has its own file, `blender-projects/controller.blend`, built by `07_controller.py`. It replaces the older one still in `ENTRY_Objects`.
 The scooter and the game cabinets start in `tools/models/` and are finished in Blender by `09_props.py`.
 Buildings and plants are edited in `tools/models/`, not in Blender: the `.blend` imports them for layout, lighting and renders.
 
@@ -73,7 +81,7 @@ nothing is compiled during play. Behind an open window only every fourth frame i
 
 Everything is original and generated in this repository: no third-party models, textures or audio.
 Footsteps, doors, wind and water are synthesised in the browser with Web Audio. The music is one original piece composed and rendered by
-`tools/music/lanterns_at_dusk.py`. Ambient occlusion on High uses the `n8ao` package (CC0). Fonts are SIL OFL 1.1 (Bodoni Moda, Plus Jakarta Sans) via Fontsource.
+`tools/music/lanterns_at_dusk.py`. Ambient occlusion on High uses the `n8ao` package (CC0). The link icons are from Simple Icons (CC0). Fonts are SIL OFL 1.1 (Outfit, Archivo) via Fontsource.
 Still needed from Simant: project screenshots, gameplay video, resume PDF.
 
 ## 6. Layout and cameras

@@ -3,7 +3,7 @@
 import { CanvasTexture, Color, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, SRGBColorSpace } from 'three';
 import { projects } from '../data/projects.js';
 
-const SERIF = '"Bodoni Moda Variable", serif', SANS = '"Plus Jakarta Sans Variable", sans-serif';
+const SERIF = '"Outfit Variable", sans-serif', SANS = SERIF;
 /** A small painted portrait of the character for the About Me kiosk. */
 function portraitMaterial() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 328; const g = c.getContext('2d'), blob = (f, x, y, rx, ry) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };

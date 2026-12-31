@@ -88,7 +88,7 @@ export default function WorldCanvas({ onReady }) {
     if (import.meta.env.DEV) import('../systems/debug.js');
     set({ quality: quality.name, loadError: null });
     makeDetail();
-    document.fonts.load('700 40px "Bodoni Moda Variable"'); document.fonts.load('700 40px "Plus Jakarta Sans Variable"');
+    document.fonts.load('700 40px "Outfit Variable"'); document.fonts.load('700 40px "Archivo Variable"');
     Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => {
       if (!live) return; performance.mark('w:assets');
       world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders), ...doors.flatMap((d) => d.leaves.map((l) => l.col))]; indexColliders(world.colliders);

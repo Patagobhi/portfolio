@@ -18,8 +18,8 @@ const cloudShader = `${noise}uniform vec2 uRes; uniform float uT, uAspect;
 float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*ns(p); p=p*2.03+17.; a*=.5; } return s; }
 void main(){ vec2 uv = gl_FragCoord.xy/uRes; uv.y = 1.-uv.y; vec2 w = vec2(uv.x*uAspect,uv.y)*vec2(1.2,2.); float t = uT;
   float warp = fbm(w*1.2+vec2(t*.012,0.)), a = fbm(w*1.6+warp*1.3+vec2(t*.018,-t*.004)), b = fbm(w*3.1-warp+vec2(-t*.011,4.));
-  vec3 sky = mix(vec3(.80,.90,.97), vec3(.97,.955,.95), smoothstep(0.,.6,uv.y)); sky = mix(sky, vec3(1.,.93,.86), smoothstep(.55,1.05,uv.y));
-  float cloud = smoothstep(.34,.62,a*.72+b*.34); vec3 c = mix(sky, vec3(1.,.995,.985), .40+cloud*.60); c -= vec3(.05,.055,.05)*smoothstep(.52,.72,a)*smoothstep(.62,.40,b);
+  vec3 sky = mix(vec3(.86,.905,1.), vec3(.965,.972,1.), smoothstep(0.,.6,uv.y)); sky = mix(sky, vec3(1.,.955,.90), smoothstep(.62,1.05,uv.y));
+  float cloud = smoothstep(.34,.62,a*.72+b*.34); vec3 c = mix(sky, vec3(.984,.988,1.), .52+cloud*.48); c -= vec3(.05,.042,.02)*smoothstep(.52,.72,a)*smoothstep(.62,.40,b);
   c += vec3(.05,.03,0.)*exp(-dot(uv-vec2(.5,.42),uv-vec2(.5,.42))*7.); gl_FragColor = vec4(c,1.); }`;
 const mainShader = `${noise}uniform vec2 uRes, uC, uTilt; uniform vec3 uB[${N}]; uniform float uT, uGrow, uHas, uAspect, uR, uDepth, uInk; uniform sampler2D uSky, uW, uZ, uName;
 void main(){
@@ -36,8 +36,9 @@ void main(){
   vec3 world = texture2D(uW, wv).rgb; world *= mix(1.,1.07,1.-uGrow); world = mix(world, vec3(1.,.93,.80), .34*smoothstep(.72,1.02,d)*(1.-uGrow*.6));
   vec3 sky = texture2D(uSky, vec2(uv.x,1.-uv.y)).rgb, col = mix(sky, world, open);
   // the name: ink on the sky, cream on the world; it condenses out of the cloud and evaporates again
-  float ink = texture2D(uName, uv).a; float form = smoothstep(0.,.32, uInk*1.45 - ns(q*7.+3.)*.62 - abs(uv.x-.5)*.35 + .06*step(.999,uInk)); ink *= clamp(form,0.,1.);
-  col = mix(col, mix(vec3(.035,.085,.145), vec3(1.,.965,.90), smoothstep(.35,.75,open)), ink);
+  vec4 nm = texture2D(uName, uv); float ink = nm.a; float form = smoothstep(0.,.32, uInk*1.45 - ns(q*7.+3.)*.62 - abs(uv.x-.5)*.35 + .06*step(.999,uInk)); ink *= clamp(form,0.,1.);
+  if (open > .3) { float dark = 0.; for (int i = 0; i < 8; i++) { float t = float(i) * .785; dark += texture2D(uName, uv + vec2(cos(t), sin(t)) * (mod(float(i), 2.) < .5 ? .012 : .024) * vec2(1., .7)).a; } col *= 1. - .055 * dark * open; } // a soft shade under the cream letters
+  col = mix(col, mix(nm.rgb, vec3(1.,.985,.96), smoothstep(.35,.75,open)), ink);
   // the rim: a white-hot thread inside a golden haze, broken by the turbulence
   float s = d-1., fil = .45+.9*smoothstep(.30,.75,ns(q*13.+vec2(-t*.8,t*.6))*.6+n3*.5), on = uHas*smoothstep(3.5,1.6,d);
   float thread = exp(-s*s/.000484), haze = exp(-pow(max(s,0.)/.17,1.25))*step(0.,s)+exp(-s*s/.0056)*step(s,0.);
@@ -51,17 +52,18 @@ void main(){
 }`;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
+const INK = '#151a3f', RASP = '#d81e5b';
 /** Both words at the size and place the layout wants, as one transparent picture the size of the screen. */
 function paintName(c, w, h, k) {
-  c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
-  const tall = h > w, font = (s) => { g.font = `800 ${s}px "Bodoni Moda Variable", "Bodoni MT", Didot, serif`; if ('letterSpacing' in g) g.letterSpacing = `${-0.04 * s}px`; };
+  c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = INK; g.textBaseline = 'alphabetic';
+  const tall = h > w, font = (s) => { g.font = `700 ${s}px "Outfit Variable", "Segoe UI", sans-serif`; if ('letterSpacing' in g) g.letterSpacing = `${-0.03 * s}px`; };
   // The whole name stays clear: one line across the top on wide screens, two lines on tall ones. The controller hangs below it.
   if (tall) {
-    let s = Math.min(w * 0.31, h * 0.165); font(s); const wide = Math.max(g.measureText(profile.first).width, g.measureText(profile.last).width); if (wide > w * 0.9) { s *= (w * 0.9) / wide; font(s); }
-    g.textAlign = 'center'; g.fillText(profile.first, w / 2, h * 0.095 + s * 0.74); g.fillText(profile.last, w / 2, h * 0.095 + s * 1.62);
+    let s = Math.min(w * 0.27, h * 0.15); font(s); const wide = Math.max(g.measureText(profile.first).width, g.measureText(profile.last).width); if (wide > w * 0.82) { s *= (w * 0.82) / wide; font(s); }
+    g.textAlign = 'center'; g.fillText(profile.first, w / 2, h * 0.115 + s * 0.74); g.fillStyle = RASP; g.fillText(profile.last, w / 2, h * 0.115 + s * 1.66);
   } else {
-    const text = `${profile.first} ${profile.last}`; let s = Math.min(w * 0.17, h * (h < 560 ? 0.255 : 0.34)); font(s); const wide = g.measureText(text).width; if (wide > w * 0.94) { s *= (w * 0.94) / wide; font(s); }
-    g.textAlign = 'center'; g.fillText(text, w / 2, (h < 560 ? h * 0.07 : h * 0.085 + Math.min(20, h * 0.02)) + s * 0.8);
+    const text = `${profile.first} ${profile.last}`; let s = Math.min(w * 0.17, h * (h < 560 ? 0.255 : 0.34)); font(s); const wide = g.measureText(text).width; const most = h < 560 ? 0.6 : 0.68; if (wide > w * most) { s *= (w * most) / wide; font(s); }
+    const y = (h < 560 ? h * 0.05 : h * 0.105) + s * 0.8, full = g.measureText(text).width, left = (w - full) / 2; g.textAlign = 'left'; g.fillText(profile.first, left, y); g.fillStyle = RASP; g.fillText(profile.last, left + full - g.measureText(profile.last).width, y);
   }
 }
 
@@ -83,7 +85,7 @@ export default function SkyPortal({ control, onPainted }) {
     picture('/images/entry/world.webp', 1, (i) => { aspect = i.width / i.height; has = 0.001; }); picture('/images/entry/depth.webp', 2, () => { depth = 0.045; });
     const name = document.createElement('canvas'), letters = () => { paintName(name, w, h, k); put(3, name, gl.RGBA); };
     const size = () => { w = el.clientWidth; h = el.clientHeight; k = Math.min(touch ? 1.25 : 1.5, window.devicePixelRatio || 1, (touch ? 1100 : 2200) / Math.max(w, h)); el.width = Math.round(w * k); el.height = Math.round(h * k); letters(); }; size();
-    document.fonts.load('800 100px "Bodoni Moda Variable"', profile.name).then(() => { if (live) { letters(); onPainted?.(); } });
+    document.fonts.load('700 100px "Outfit Variable"', profile.name).then(() => { if (live) { letters(); onPainted?.(); } });
 
     const chain = Array.from({ length: N }, () => ({ x: w / 2, y: h * 0.56 })), blobs = new Float32Array(N * 3), aim = { x: w / 2, y: h * 0.56 }; let moved = -1e9, energy = 0, speed = 0;
     const move = (e) => { speed = Math.min(1, speed + Math.hypot(e.clientX - aim.x, e.clientY - aim.y) / 260); aim.x = e.clientX; aim.y = e.clientY; moved = performance.now(); control.mx = (e.clientX / w) * 2 - 1; control.my = (e.clientY / h) * 2 - 1; };

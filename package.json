@@ -14,8 +14,10 @@
     "assets": "node tools/build-assets.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/bodoni-moda": "^6.0.1",
-    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
+    "@fontsource-variable/archivo": "^6.0.2",
+    "@fontsource-variable/outfit": "^6.0.1",
+    "@fontsource/archivo": "^6.0.2",
+    "@fontsource/outfit": "^6.0.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "gsap": "^3.15.1",
@@ -27,8 +29,6 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@fontsource/bodoni-moda": "^6.0.1",
-    "@fontsource/plus-jakarta-sans": "^6.0.2",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",

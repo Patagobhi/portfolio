@@ -1,6 +1,8 @@
 import { glyphs } from './glyphs.js';
+import { brands } from './brands.js';
 
 export const Glyph = ({ name, size = 20 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={glyphs[name]} /></svg>;
+export const Brand = ({ name, size = 24 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={brands[name]} /></svg>;
 const Stroke = ({ d, w = 16, h = w, box = `0 0 ${w} ${h}`, sw = 1.8 }) => <svg viewBox={box} width={w} height={h} fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 export const Arrow = () => <Stroke w={24} h={12} d="M1 6h21M17 1l5 5-5 5" />;
 export const ArrowOut = () => <Stroke w={12} d="M1.500 10.500 10.500 1.500M3.500 1.500h7v7" sw={1.7} />;

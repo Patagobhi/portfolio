@@ -17,8 +17,8 @@ export default function ReelCinema() {
       if (img) { g.globalAlpha = 0.75; g.drawImage(img, 0, 0, 1024, 576); g.globalAlpha = 1; }
       const q = g.createLinearGradient(0, 0, 0, 576); q.addColorStop(0, 'rgba(11,14,44,.25)'); q.addColorStop(1, 'rgba(11,14,44,.92)'); g.fillStyle = q; g.fillRect(0, 0, 1024, 576);
       g.fillStyle = '#ffb45e'; g.beginPath(); g.arc(512, 226, 62, 0, 7); g.fill(); g.fillStyle = '#2a0f1e'; g.beginPath(); g.moveTo(494, 194); g.lineTo(494, 258); g.lineTo(546, 226); g.fill();
-      g.textAlign = 'center'; g.fillStyle = '#fff0dc'; g.font = '700 88px "Bodoni Moda Variable", serif'; g.fillText('Gameplay Reel', 512, 420);
-      g.font = '500 32px "Plus Jakarta Sans Variable", sans-serif'; g.fillStyle = '#ffd9a8'; g.fillText(GAMEPLAY_TRAILER_URL ? 'Step up and press E' : 'Premiering soon', 512, 482);
+      g.textAlign = 'center'; g.fillStyle = '#fff0dc'; g.font = '700 88px "Outfit Variable", sans-serif'; g.fillText('Gameplay Reel', 512, 420);
+      g.font = '500 32px "Archivo Variable", sans-serif'; g.fillStyle = '#ffd9a8'; g.fillText(GAMEPLAY_TRAILER_URL ? 'Step up and press E' : 'Premiering soon', 512, 482);
       texture.needsUpdate = true;
     };
     draw(); return { material: new MeshBasicMaterial({ map: texture, color: '#d8d8d8' }), texture, draw };
