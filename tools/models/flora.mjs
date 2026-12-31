@@ -13,15 +13,16 @@ function pine(seed, { h = 6.4, r = 1.75, tiers = 9, fronds = 12, seg = 3, base =
       const out = V(Math.sin(a), 0, Math.cos(a)), side = V(out.z, 0, -out.x);
       const col = k.color(base, 0.1), tc = k.color(tip, 0.08);
       const at = (q, s) => {
-        const ww = w * [0.3, 0.62, 0.5, 0.02][Math.round(q * 3)] * s;
+        const ww = w * s;
         return out.clone().multiplyScalar(L * q).addScaledVector(side, ww).add(V(0, y + dy - drop * q ** 1.7 + 0.30 * q * (1 - q) - Math.abs(s) * 0.07 * w, 0));
       };
-      for (let j = 0; j < 3; j++) {
-        const q0 = j / 3, q1 = (j + 1) / 3, mixc = (q) => q ** 1.6 * 0.72 + f * 0.18, u = mixc((q0 + q1) / 2);
+      const nj = seg > 2 ? 5 : 3, half = (q) => 0.66 * (Math.sin(Math.min(1, q * 1.25 + 0.2) * 3.1416 * 0.62) * (1 - q ** 3)) + 0.01; // each bough is a midrib with sprays that point outward and get shorter towards the tip
+      for (let j = 0; j < nj; j++) {
+        const q0 = j / nj, q1 = (j + 1) / nj, mixc = (q) => q ** 1.6 * 0.72 + f * 0.18, u = mixc((q0 + q1) / 2);
         const c = col.map((v, x) => v + (tc[x] - v) * u);
         for (const s of [-1, 1]) {
           const nn = (q, e) => out.clone().multiplyScalar(0.55 + 0.3 * q).add(V(0, 0.75, 0)).addScaledVector(side, e * 0.4).normalize();
-          const P = [at(q0, 0), at(q0, s), at(q1, s), at(q1, 0)], Nn = [nn(q0, 0), nn(q0, s), nn(q1, s), nn(q1, 0)];
+          const P = [at(q0, 0), at(q0, s * half(q0) * 0.6), at(Math.min(1.02, q1 + 0.07), s * half(q1) * (1.05 + 0.15 * (j % 2))), at(q1, 0)], Nn = [nn(q0, 0), nn(q0, s), nn(q1, s), nn(q1, 0)];
           k.poly(s > 0 ? P : P.reverse(), c, { mat: MAT.leaf, normals: s > 0 ? Nn : Nn.reverse(), shade: s > 0 ? [0.42 + 0.75 * q0, 0.42 + 0.75 * q0, 0.42 + 0.75 * q1, 0.55 + 0.75 * q1] : [0.55 + 0.75 * q1, 0.42 + 0.75 * q1, 0.42 + 0.75 * q0, 0.42 + 0.75 * q0] });
         }
       }
@@ -31,11 +32,11 @@ function pine(seed, { h = 6.4, r = 1.75, tiers = 9, fronds = 12, seg = 3, base =
   return k;
 }
 
-function broadleaf(seed, { h = 4.6, spread = 1.75, cards = 120, clusters = 7, base = pal.crimson, tip = pal.crimsonTip, size = 0.46, lean = 0.5 } = {}) {
+function broadleaf(seed, { h = 4.6, spread = 1.75, cards = 165, clusters = 7, base = pal.crimson, tip = pal.crimsonTip, size = 0.41, lean = 0.5 } = {}) {
   const k = new Kit(seed), r = k.r, top = V(lean * r.sign(), h * 0.62, r.range(-0.3, 0.3));
   const mid = V(top.x * 0.2, h * 0.32, top.z * 0.9);
   k.log([0, -0.4, 0], mid, 0.55, { c: pal.woodDark, taper: 0.7, round: 7, seg: 2 }).log(mid, top, 0.4, { c: pal.woodDark, taper: 0.6, round: 7, seg: 2 });
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + r(); k.log([Math.sin(a) * 0.55, -0.3, Math.cos(a) * 0.55], [0, 0.5, 0], 0.24, { c: pal.woodDark, seg: 1, round: 5 }); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + r(); k.beam([Math.sin(a) * 0.72, -0.22, Math.cos(a) * 0.72], [Math.sin(a) * 0.1, 0.62, Math.cos(a) * 0.1], 0.2, 0.26, { c: pal.woodDark, seg: 3, round: 6, bow: 0.13, bowDir: -1, taper: 0.8 }); }
   const cen = V(top.x, h * 0.86, top.z), C = [];
   for (let i = 0; i < clusters; i++) {
     const a = (i / (clusters - 1)) * 6.283 + r() * 0.5, last = i === clusters - 1;
@@ -57,8 +58,9 @@ function broadleaf(seed, { h = 4.6, spread = 1.75, cards = 120, clusters = 7, ba
       const a = k.color(base, 0.1), b = k.color(tip, 0.08), c = a.map((v, x) => v * 0.8 + (b[x] - v * 0.8) * Math.min(1, Math.max(0, g)));
       const s = size * r.range(0.7, 1.25);
       const f = d.clone().add(V(r.range(-0.7, 0.7), r.range(-0.7, 0.7), r.range(-0.7, 0.7))).normalize(), u = f.clone().cross(V(r(), r(), r())).normalize(), v = f.clone().cross(u);
-      const pt = (x, y2) => P.clone().addScaledVector(u, x * s).addScaledVector(v, y2 * s);
-      k.poly([pt(0, -0.62), pt(0.46, -0.1), pt(0.3, 0.42), pt(-0.12, 0.62), pt(-0.46, 0.06)], c, { mat: MAT.leaf, normals: [n, n, n, n, n], shade: [0.8, 1, 1.12, 1.15, 0.95] });
+      const pt = (x, y2, lift = 0) => P.clone().addScaledVector(u, x * s).addScaledVector(v, y2 * s).addScaledVector(f, lift * s);
+      if (size > 0.6) { k.poly([pt(0, -0.62), pt(0.46, -0.1), pt(0.3, 0.42), pt(-0.12, 0.62), pt(-0.46, 0.06)], c, { mat: MAT.leaf, normals: [n, n, n, n, n], shade: [0.8, 1, 1.12, 1.15, 0.95] }); continue; } // the distant version
+      for (const e of [-1, 1]) { const nn = n.clone().addScaledVector(u, e * 0.38).normalize(), q = [pt(0, -0.72), pt(e * 0.4, -0.2, -0.12), pt(e * 0.33, 0.3, -0.12), pt(0, 0.85, -0.04)], sh = [0.72, 0.98, 1.12, 1.22].map((x) => x * (e > 0 ? 1.07 : 0.9)); k.poly(e > 0 ? q : q.reverse(), c, { mat: MAT.leaf, normals: [nn, nn, nn, nn], shade: e > 0 ? sh : sh.reverse() }); }
     }
   }
   k.collide(0, 0, 0.5, 4);
@@ -71,7 +73,8 @@ function bush(seed, base, tip) {
     const a = r() * 6.283, e = Math.acos(r()), d = V(Math.sin(a) * Math.sin(e), Math.cos(e), Math.cos(a) * Math.sin(e)), s = 0.3 * r.range(0.7, 1.3);
     const P = d.clone().multiply(V(0.8, 0.62, 0.8)).multiplyScalar(r.range(0.8, 1.05)), n = d.clone().add(V(0, 0.3, 0)).normalize();
     const u = V(-d.z, 0.2, d.x).normalize(), v = d.clone().multiplyScalar(0.6).add(V(0, 0.8, 0)).normalize(), c0 = k.color(base, 0.1), c1 = k.color(tip, 0.1), g = d.y * 0.8 + r() * 0.2;
-    k.poly([[-0.0, -0.6], [0.36, 0], [0, 0.75], [-0.36, 0]].map(([x, y]) => P.clone().addScaledVector(u, x * s).addScaledVector(v, y * s)), c0.map((q, x) => q + (c1[x] - q) * g), { mat: MAT.leaf, normals: [n, n, n, n], shade: [0.55, 0.9, 1.15, 0.9] });
+    const col = c0.map((q, x) => q + (c1[x] - q) * g), up = (x, y, z) => P.clone().addScaledVector(u, x * s).addScaledVector(v, y * s).addScaledVector(d, z * s);
+    for (const e of [-1, 1]) { const nn = n.clone().addScaledVector(u, e * 0.35).normalize(), q = [up(0, -0.6, 0), up(e * 0.27, -0.12, -0.1), up(e * 0.22, 0.32, -0.12), up(0, 0.9, 0.02)], sh = [0.5, 0.88, 1.08, 1.2].map((x) => x * (e > 0 ? 1.06 : 0.92)); k.poly(e > 0 ? q : q.reverse(), col, { mat: MAT.leaf, normals: [nn, nn, nn, nn], shade: e > 0 ? sh : sh.reverse() }); }
   }
   k.lathe(0, -0.1, 0, [[0.62, 0], [0.66, 0.25], [0.4, 0.55], [0.01, 0.66]], { n: 7, c: base, mat: MAT.leaf });
   return k;
@@ -83,6 +86,7 @@ function flowers(seed, cols) {
     const a = r() * 6.283, q = Math.sqrt(r()) * 0.5, x = Math.sin(a) * q, z = Math.cos(a) * q, h = r.range(0.3, 0.62), tx = x + r.range(-0.08, 0.08), tz = z + r.range(-0.08, 0.08), up = V(0, 1, 0);
     const g = k.color(pal.grassTip, 0.1), s = V(0.014, 0, 0.01);
     k.poly([V(x, 0, z).sub(s), V(x, 0, z).add(s), V(tx, h, tz).add(s), V(tx, h, tz).sub(s)], g, { mat: MAT.leaf, normals: [up, up, up, up], shade: [0.4, 0.4, 1, 1] });
+    for (const e of [-1, 1]) { const b = a + e * 1.5, o = V(Math.sin(b), 0, Math.cos(b)), sd = V(o.z, 0, -o.x), m = V(x + (tx - x) * 0.3, h * (0.3 + 0.12 * e), z + (tz - z) * 0.3), L = h * 0.36; k.poly([m, m.clone().addScaledVector(o, L * 0.5).addScaledVector(sd, 0.028).add(V(0, L * 0.42, 0)), m.clone().addScaledVector(o, L).add(V(0, L * 0.4, 0)), m.clone().addScaledVector(o, L * 0.5).addScaledVector(sd, -0.028).add(V(0, L * 0.42, 0))], g, { mat: MAT.leaf, normals: [up, up, up, up], shade: [0.6, 0.95, 1.15, 0.95] }); }
     const c = k.color(r.pick(cols), 0.08), R = r.range(0.075, 0.125), n = 5, tilt = r.range(-0.12, 0.12);
     for (let p = 0; p < n; p++) {
       const b = (p / n) * 6.283 + a, f = (ang, rad, y) => V(tx + Math.sin(ang) * rad, h + y + Math.sin(ang) * tilt * rad * 4, tz + Math.cos(ang) * rad);
