@@ -22,7 +22,7 @@ export function Dialog({ label, className = '', style, onClose, children, footer
     const before = document.activeElement, el = ref.current; el.focus({ preventScroll: true });
     const key = (e) => {
       if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); latest.current(); return; }
-      if (e.key !== 'Tab') return; const f = [...el.querySelectorAll('button, a[href], iframe, video, [tabindex="0"]')].filter((n) => !n.disabled); if (!f.length) return;
+      if (e.key !== 'Tab') return; const f = [...el.querySelectorAll('button, a[href], input, iframe, video, [tabindex="0"]')].filter((n) => !n.disabled); if (!f.length) return;
       const a = f[0], z = f[f.length - 1]; if (e.shiftKey && (document.activeElement === a || document.activeElement === el)) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
     };
     window.addEventListener('keydown', key, true); return () => { window.removeEventListener('keydown', key, true); before?.focus?.({ preventScroll: true }); };
@@ -44,7 +44,7 @@ const place = { about: 'plaza', skills: 'studio', project: 'arcade', achievement
 export default function Panel({ backLabel = 'Back to the world' }) {
   const panel = useStore((s) => s.panel), close = useStore((s) => s.closePanel), open = useStore((s) => s.openPanel);
   const { type, id } = panel, list = series[type], i = list ? list.findIndex((x) => x.id === id) : -1, item = list?.[i], from = byId[place[type]];
-  const head = { section: from?.name ?? REEL_SPOT.name, icon: from?.icon ?? 'reel', color: item?.color ?? from?.color ?? REEL_SPOT.color };
+  const head = { section: from?.place ?? REEL_SPOT.name, icon: from?.icon ?? 'reel', color: item?.color ?? from?.color ?? REEL_SPOT.color };
   let title, sub, body;
   if (type === 'about') { title = profile.name; sub = profile.role; body = <About />; }
   if (type === 'skills') { title = profile.skills.find((g) => g.id === id)?.title ?? 'What I work with'; body = <Skills focus={id} />; }

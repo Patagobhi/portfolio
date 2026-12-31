@@ -1,3 +1,5 @@
+import { settings } from './settings.js';
+
 // Pick a tier once from what the device tells us; the frame governor in WorldCanvas trims resolution after that.
 const tiers = {
   high: { name: 'high', dpr: 1.5, grass: 46000, patch: 58, shadow: 2048, post: true, msaa: 4, treeLod: 36, particles: 260, clouds: 26 },
@@ -6,8 +8,8 @@ const tiers = {
 };
 
 export function detectQuality() {
-  const forced = new URLSearchParams(location.search).get('quality');
-  if (tiers[forced]) return tiers[forced];
+  const forced = new URLSearchParams(location.search).get('quality'), chosen = settings().quality;
+  if (tiers[forced] ?? tiers[chosen]) return tiers[forced] ?? tiers[chosen];
   const touch = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory ?? 8, cores = navigator.hardwareConcurrency ?? 4;
   let gpu = '';
   try {

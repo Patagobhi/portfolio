@@ -78,7 +78,7 @@ export default function WorldCanvas({ onReady }) {
     Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => {
       if (!live) return;
       world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders), ...doors.flatMap((d) => d.leaves.map((l) => l.col))]; indexColliders(world.colliders);
-      const { skip } = useStore.getState(); placeAt(skip ? 'arcade' : 'plaza'); if (!skip) { scooter.follow = false; park(2.5, 7.4, 0.7); } setReady(true);
+      const { skip, phase } = useStore.getState(); if (phase === 'entering') placeAt(skip ? 'arcade' : 'plaza'); if (phase === 'entering' && !skip) { scooter.follow = false; park(2.5, 7.4, 0.7); } setReady(true);
     }).catch((e) => { console.error(e); if (live) set({ loadError: 'The world could not be loaded.' }); });
     return () => { live = false; };
   }, [quality, set]);

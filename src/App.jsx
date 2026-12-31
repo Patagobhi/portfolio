@@ -4,7 +4,7 @@ import { useStore } from './systems/store.js';
 import { player, view, fx } from './systems/runtime.js';
 import { ENTRY } from './data/entry.js';
 import { emit } from './systems/audio.js';
-import { calm } from './systems/settings.js';
+import { calm, useSettings } from './systems/settings.js';
 import EntryScreen from './components/EntryScreen.jsx';
 import Loading from './ui/Loading.jsx';
 import WorldBoundary from './ui/WorldBoundary.jsx';
@@ -17,7 +17,7 @@ const LOOK = import.meta.env.DEV && new URLSearchParams(location.search).has('lo
 
 export default function App() {
   const phase = useStore((s) => s.phase);
-  const set = useStore((s) => s.set), panel = useStore((s) => s.panel);
+  const set = useStore((s) => s.set), panel = useStore((s) => s.panel), quality = useSettings((s) => s.quality);
   const [mounted, setMounted] = useState(LOOK);
   const [handoff, setHandoff] = useState(false);
   const onRevealed = useCallback(() => setMounted(true), []);
@@ -41,13 +41,13 @@ export default function App() {
     }
     const go = useStore.getState().phase === 'entering';
     set({ worldReady: true, ...(go ? { phase: 'world', location: skip ? 'arcade' : 'plaza' } : {}) });
-    setHandoff(true); setTimeout(() => setHandoff(false), 750);
+    if (go) { setHandoff(true); setTimeout(() => setHandoff(false), 750); }
   }, [set]);
 
   const entry = !LOOK && (phase === 'entry' || phase === 'entering' || (phase === 'world' && handoff));
   return (
     <>
-      {mounted && phase !== 'browse' && <WorldBoundary><Suspense fallback={null}><div className="stage"><WorldCanvas onReady={onReady} /></div></Suspense></WorldBoundary>}
+      {mounted && phase !== 'browse' && <WorldBoundary><Suspense fallback={null}><div className="stage"><WorldCanvas key={quality} onReady={onReady} /></div></Suspense></WorldBoundary>}
       {phase === 'world' && !LOOK && <Suspense fallback={null}><WorldUI /></Suspense>}
       {phase === 'browse' && <Suspense fallback={null}><Browse /></Suspense>}
       {entry && <EntryScreen onRevealed={onRevealed} leaving={phase === 'world'} />}

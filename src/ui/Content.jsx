@@ -12,6 +12,7 @@ export function About() {
   return (
     <div className="about">
       <p className="quote">{profile.about}</p>
+      <p>{profile.more}</p>
       <dl className="facts">
         <div><dt>Studying</dt><dd><b>{e.degree}, {e.years}</b></dd></div>
         <div><dt>At</dt><dd><b>{e.school}</b><br />{e.place}</dd></div>

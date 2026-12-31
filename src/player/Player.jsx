@@ -51,8 +51,8 @@ export default function Player() {
       if (d < (player.auto.near ?? 0.25) * (scooter.riding ? 3 : 1) || s.stuck > 0.7 || store.panel || store.menu) { player.auto = null; s.stuck = 0; } else { wx = dx / d; wz = dz / d; target = Math.min(scooter.riding ? CRUISE : player.auto.speed, 1.2 + d * 2.4); }
       if (free && (input.x || input.y)) player.auto = null;
     } else if (free && (input.x || input.y)) {
-      const l = Math.hypot(input.x, input.y), c = Math.cos(view.yaw), q = Math.sin(view.yaw), f = input.y / l, r = input.x / l;
-      wx = -q * f + c * r; wz = -c * f - q * r; target = scooter.riding ? (input.run ? DASH : CRUISE) : input.run ? SPRINT : JOG;
+      const l = Math.hypot(input.x, input.y), push = Math.min(1, Math.max(0.34, l)), c = Math.cos(view.yaw), q = Math.sin(view.yaw), f = input.y / l, r = input.x / l;
+      wx = -q * f + c * r; wz = -c * f - q * r; target = push * (scooter.riding ? (input.run ? DASH : CRUISE) : input.run ? SPRINT : JOG);
     }
     const grip = player.grounded ? (target ? 11 : 14) : 3.2;
     if (scooter.riding) drive(s, wx, wz, target, dt);
@@ -99,7 +99,9 @@ export default function Player() {
     scooter.pop = Math.min(1, scooter.pop + dt * 3.2); lean.current.position.y = scooter.riding ? Math.sin(scooter.pop * Math.PI) * 0.16 : 0;
     if (scooter.riding) Object.assign(scooter, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
     else if (scooter.follow && player.grounded) { scooter.follow = false; park(player.x - Math.cos(player.yaw) * 1.7, player.z + Math.sin(player.yaw) * 1.7); } // close by, but not in the way of the door
-    lean.current.rotation.z = damp(lean.current.rotation.z, scooter.riding ? scooter.lean : 0, 12, dt);
+    // he leans into a turn: hard on wheels, a little on foot
+    const spin = dt ? Math.atan2(Math.sin(player.yaw - (s.yaw ?? player.yaw)), Math.cos(player.yaw - (s.yaw ?? player.yaw))) / dt : 0; s.yaw = player.yaw; s.turn = damp(s.turn ?? 0, player.grounded ? clamp(-spin * player.speed * 0.0062, -0.2, 0.2) : 0, 9, dt);
+    lean.current.rotation.z = damp(lean.current.rotation.z, scooter.riding ? scooter.lean : s.turn, 12, dt);
     if (free) scan();
     if ((s.place += dt) > 0.3) { s.place = 0; let id = null; for (const l of locations) if (Math.hypot(player.x - l.x, player.z - l.z) < l.radius + 1.5) id = l.id; if (id && id !== store.location) store.set({ location: id }); }
     world.time = (world.time ?? 0) + dt;

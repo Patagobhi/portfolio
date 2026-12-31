@@ -9,6 +9,7 @@ export const profile = {
   copyright: '© 2026 Simant Pandit',
 
   about: 'I’m passionate about building interactive experiences, creating gameplay systems, and bringing game ideas to life.',
+  more: 'I’m a B.Tech student who works in Unity and C#. I’m interested in gameplay programming, game mechanics, interactive systems and game development, and in making games that are immersive and memorable.',
 
   education: {
     school: 'University School of Automation & Robotics',
@@ -19,9 +20,9 @@ export const profile = {
 
   // Each group is one workstation inside the Skills building. The glowing tree at the back shows all of them.
   skills: [
-    { id: 'engine', title: 'Engine and code', items: ['Unity', 'C#', 'Git and Version Control'] },
-    { id: 'gameplay', title: 'Gameplay', items: ['Gameplay Programming', 'Game Mechanics', 'Physics'] },
+    { id: 'engine', title: 'Engine and code', items: ['Unity', 'C#', 'Git'] },
+    { id: 'gameplay', title: 'Gameplay', items: ['Gameplay Programming', 'Game Mechanics', 'Game Systems', 'Physics'] },
     { id: 'ai', title: 'AI', items: ['AI Implementation'] },
-    { id: 'craft', title: 'Art and interface', items: ['Blender', 'Animation Systems', 'UI Systems'] },
+    { id: 'craft', title: 'Art and interface', items: ['Blender', 'Animation', 'UI Systems'] },
   ],
 };

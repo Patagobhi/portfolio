@@ -1,14 +1,18 @@
-// The places on the island. x/z in metres, `y` is the ground height the terrain flattens to.
+import { projects } from './projects.js';
+import { achievements } from './achievements.js';
+
+// The places on the island. `name` is what the sign says, `place` is what the map calls it.
+// x/z in metres, `y` is the ground height the terrain flattens to.
 // `spawn` is where the map puts you (relative to the place) and `face` is where you look (radians, 0 = north).
 // `foot` is the half-width and half-depth of a building (then an offset): keeps grass out of the rooms.
 // `icon` is a key in components/glyphs.js and `color` is used by the map, the minimap and the panels.
 export const locations = [
-  { id: 'plaza', name: 'About Me', blurb: 'The fountain plaza', icon: 'about', color: '#ffb04d', x: 0, z: 0, y: 0, radius: 10.5, yaw: 0, spawn: [0, 7], face: 0 },
-  { id: 'studio', name: 'Skills', blurb: 'The inventor’s workshop', icon: 'skills', color: '#35d0bd', x: -23, z: -19, y: 1.6, radius: 10.5, yaw: 0.62, foot: [5.9, 5.2], spawn: [5.2, 7.4], face: 0.62 },
-  { id: 'arcade', name: 'Projects', blurb: 'My games, one cabinet each', icon: 'projects', color: '#ff6ec0', x: 24, z: -19, y: 1.1, radius: 10.5, yaw: -0.7, foot: [7.5, 5.6], spawn: [-6.3, 7.5], face: -0.7 },
-  { id: 'lab', name: 'Gameplay Systems', blurb: 'Mechanics you can play with', icon: 'systems', color: '#6fb7ff', x: 36, z: 14, y: 0.5, radius: 12.5, yaw: -1.35, spawn: [-11.8, 0.2], face: -1.45 },
-  { id: 'hall', name: 'Achievements', blurb: 'Clubs, events and jams', icon: 'achievements', color: '#ffd25e', x: -35, z: 11, y: 1.0, radius: 11, yaw: 1.3, foot: [7.7, 6.2], spawn: [9.9, 2.75], face: 1.3 },
-  { id: 'tower', name: 'Contact', blurb: 'The signal tower', icon: 'contact', color: '#ff8a5c', x: 1, z: -49, y: 7.2, radius: 10.5, yaw: 0, foot: [6.2, 6.2, -1.8], spawn: [0, 8.6], face: 0 },
+  { id: 'plaza', place: 'Spawn Plaza', name: 'About Me', blurb: 'About me, by the fountain', icon: 'about', color: '#ffb04d', x: 0, z: 0, y: 0, radius: 10.5, yaw: 0, spawn: [0, 7], face: 0 },
+  { id: 'studio', place: 'Developer Studio', name: 'Skills', blurb: 'What I build with', icon: 'skills', color: '#35d0bd', x: -23, z: -19, y: 1.6, radius: 10.5, yaw: 0.62, foot: [5.9, 5.2], spawn: [5.2, 7.4], face: 0.62 },
+  { id: 'arcade', place: 'Project Arcade', name: 'Projects', blurb: 'My games, one cabinet each', icon: 'projects', color: '#ff6ec0', x: 24, z: -19, y: 1.1, radius: 10.5, yaw: -0.7, foot: [7.5, 5.6], spawn: [-6.3, 7.5], face: -0.7 },
+  { id: 'lab', place: 'Prototype Laboratory', name: 'Gameplay Systems', blurb: 'Mechanics you can play with', icon: 'systems', color: '#6fb7ff', x: 36, z: 14, y: 0.5, radius: 12.5, yaw: -1.35, spawn: [-11.8, 0.2], face: -1.45 },
+  { id: 'hall', place: 'Achievement Hall', name: 'Achievements', blurb: 'Clubs, events and jams', icon: 'achievements', color: '#ffd25e', x: -35, z: 11, y: 1.0, radius: 11, yaw: 1.3, foot: [7.7, 6.2], spawn: [9.9, 2.75], face: 1.3 },
+  { id: 'tower', place: 'Contact Tower', name: 'Contact', blurb: 'The signal tower', icon: 'contact', color: '#ff8a5c', x: 1, z: -49, y: 7.2, radius: 10.5, yaw: 0, foot: [6.2, 6.2, -1.8], spawn: [0, 8.6], face: 0 },
 ];
 export const byId = Object.fromEntries(locations.map((l) => [l.id, l]));
 
@@ -25,3 +29,7 @@ export const paths = [
 
 // The open-air cinema (built in Blender by tools/blender/04_reel_screen.py) between the plaza and the arcade.
 export const REEL_SPOT = { point: [6.13, 2.3, -17.55], r: 3.1, x: 7, z: -20, name: 'Gameplay Reel', color: '#b79bff' };
+
+// Every portfolio section and the panel that shows it, for the menu and for browsers without 3D.
+const opens = { plaza: { type: 'about' }, studio: { type: 'skills' }, arcade: { type: 'project', id: projects[0].id }, hall: { type: 'achievement', id: achievements[0].id }, tower: { type: 'contact' } };
+export const sections = [...locations.filter((l) => opens[l.id]).map((l) => ({ ...l, panel: opens[l.id] })), { ...REEL_SPOT, id: 'reel', icon: 'reel', panel: { type: 'reel' } }];

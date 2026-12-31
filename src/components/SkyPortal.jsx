@@ -40,7 +40,7 @@ void main(){
   col = mix(col, mix(vec3(.035,.085,.145), vec3(1.,.965,.90), smoothstep(.35,.75,open)), ink);
   // the rim: a white-hot thread inside a golden haze, broken by the turbulence
   float s = d-1., fil = .45+.9*smoothstep(.30,.75,ns(q*13.+vec2(-t*.8,t*.6))*.6+n3*.5), on = uHas*smoothstep(3.5,1.6,d);
-  float thread = exp(-pow(s/.022,2.)), haze = exp(-pow(max(s,0.)/.17,1.25))*step(0.,s)+exp(-pow(min(s,0.)/.075,2.))*step(s,0.);
+  float thread = exp(-s*s/.000484), haze = exp(-pow(max(s,0.)/.17,1.25))*step(0.,s)+exp(-s*s/.0056)*step(s,0.);
   col = mix(col, vec3(1.,.80,.44), clamp(haze*.62*fil,0.,1.)*on*(1.-ink*.6)); col = mix(col, vec3(1.,.985,.90), clamp(thread*fil*1.15,0.,1.)*on);
   // embers: tiny specks thrown off the rim, rising and going out
   for(int i=0;i<2;i++){ float g = i==0?30.:52.; vec2 c = q*g+vec2(sin(t*.5+float(i))*1.4,t*(1.1+float(i)*.7)), id = floor(c), r = vec2(h21(id),h21(id+7.7)); vec2 o = fract(c)-.5-(r-.5)*.62;

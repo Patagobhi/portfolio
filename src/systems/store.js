@@ -22,6 +22,7 @@ export const useStore = create((set, get) => ({
   travelling: null,
   quality: null,
   hintsSeen: false,
+  device: matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys', // 'keys' | 'touch' | 'pad': whatever was used last
 
   set,
   enter: () => get().phase === 'entry' && set({ phase: 'entering', skip: false }),
