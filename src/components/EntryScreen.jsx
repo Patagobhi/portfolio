@@ -15,7 +15,7 @@ class Quiet extends Component { state = { off: false }; static getDerivedStateFr
 export default function EntryScreen({ onRevealed, leaving }) {
   const root = useRef(), phase = useStore((s) => s.phase), enter = useStore((s) => s.enter), skip = useStore((s) => s.skipToProjects), [painted, setPainted] = useState(false);
   // One plain object drives both canvases: smoothed pointer, arrival (in), the name (ink), departure (fly) and the opening world (reveal).
-  const control = useMemo(() => ({ mx: 0, my: 0, sx: 0, sy: 0, in: 0, ink: 0, fly: 0, reveal: 0, hover: 0 }), []);
+  const control = useMemo(() => ({ mx: 0, my: 0, sx: 0, sy: 0, in: 0, ink: 0, fly: 0, reveal: 0, hover: 0, label: null }), []);
   const calm = useMemo(isCalm, []);
   const onReady = useCallback(() => gsap.to(control, { in: 1, duration: calm ? 0 : 2.2, ease: 'power2.out' }), [control, calm]);
   const onPainted = useCallback(() => { setPainted(true); gsap.to(control, { ink: 1, duration: calm ? 0 : 2, ease: 'power1.inOut', delay: calm ? 0 : 0.15 }); }, [control, calm]);
@@ -42,6 +42,7 @@ export default function EntryScreen({ onRevealed, leaving }) {
       <SkyPortal control={control} onPainted={onPainted} />
       <h1 className="entry__name"><span>{profile.first}</span> <span>{profile.last}</span></h1>
       <Quiet><Suspense fallback={null}><EntryScene control={control} onReady={onReady} /></Suspense></Quiet>
+      <div className="entry__label" ref={(el) => { control.label = el; }} aria-hidden="true" />
       <header className="entry__top"><strong className="entry__fade">{profile.siteName}</strong><span className="entry__fade"><SoundToggle /></span></header>
       <section className="entry__copy">
         <p className="entry__fade entry__role">{profile.role}</p>

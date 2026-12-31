@@ -19,8 +19,8 @@ def mat(name, c, rough=.35, metal=0, glow=0):
     m = bpy.data.materials.get("C_" + name) or bpy.data.materials.new("C_" + name); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*lin(c), 1); b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
     b.inputs["Emission Color"].default_value = (*lin(c), 1); b.inputs["Emission Strength"].default_value = glow; return m
-M = {k: mat(k, *v) for k, v in dict(shell=("#14717a", .34), plate=("#0f2a44", .42), grip=("#ff8a45", .5), cream=("#fff1dc", .32), brass=("#e8a94a", .22, 1), rubber=("#101c30", .72), seam=("#07182a", .8),
-    amber=("#ffb33c", .22, 0, .18), coral=("#ff5f4d", .22, 0, .18), cyan=("#35d6e6", .22, 0, .18), magenta=("#f05fb8", .22, 0, .18), led=("#7ff6ff", .4, 0, 3.2), lamp=("#ffd591", .4, 0, 1.8)).items()}
+M = {k: mat(k, *v) for k, v in dict(shell=("#26324a", .44), plate=("#151d2e", .5), grip=("#1d273b", .62), cream=("#fff1dc", .32), brass=("#e8a94a", .22, 1), rim=("#3d5075", .3, .35), gloss=("#0c121e", .16), rubber=("#0f1624", .78), seam=("#070c16", .85),
+    amber=("#ff8a1f", .16, 0, .10), coral=("#e8323c", .16, 0, .10), cyan=("#1f8fe0", .16, 0, .10), magenta=("#ffd83a", .16, 0, .10), led=("#7ff6ff", .4, 0, 3.2), lamp=("#ffd591", .4, 0, 1.8)).items()}
 NAMES = list(M)
 
 # ---- the body as a distance field ----------------------------------------------------------------------
@@ -149,8 +149,7 @@ def auto(o, deg=42):
 fixed, moving = [body_ob], []
 # faceplate: a dark visor that runs from stick to stick and rises into the middle
 fixed += [plate("visor", (0, -.10), ("s", .80, .36, 3.4), "plate", up=.010, bevel=.012, n=88, rings=10)]
-fixed += [plate("pad-rim", (0, .35), ("s", .47, .235, 4.6), "brass", up=.016, bevel=.012, n=72, rings=2, inner=.9), plate("pad", (0, .35), ("s", .452, .217, 4.6), "plate", up=.026, bevel=.012, n=72, rings=6)]
-for s in (-1, 1): moving += [("ledL" if s < 0 else "ledR", [plate("led", (s * .545, .33), ("s", .016, .20, 2.6), "led", up=.017, bevel=.008, n=28, rings=3, rot=s * .10)])]
+fixed += [plate("pad-rim", (0, .35), ("s", .47, .235, 4.6), "rim", up=.016, bevel=.012, n=72, rings=2, inner=.9), plate("pad", (0, .35), ("s", .452, .217, 4.6), "plate", up=.026, bevel=.012, n=72, rings=6)]
 star = ["....x....", "...xxx...", "xxxxxxxxx", ".xxxxxxx.", "..xxxxx..", ".xxx.xxx.", ".xx...xx."]
 def pixel_star(u, m, h):
     V, f = [], []
@@ -163,7 +162,7 @@ def pixel_star(u, m, h):
 fixed.append(seat(pixel_star(.026, "lamp", .012), 0, .36, .026))
 # d-pad dish and cross, face-button dish, stick wells
 LX, BY, RX = -.985, .285, .985
-for x in (LX, RX): fixed += [plate("ring", (x, BY), ("o", .372, .372), "brass", up=.016, bevel=.012, n=72, rings=2, inner=.88), plate("dish", (x, BY), ("o", .352, .352), "plate", up=.022, bevel=.01, n=72, rings=6, dish=.020)]
+for x in (LX, RX): fixed += [plate("ring", (x, BY), ("o", .372, .372), "rim", up=.016, bevel=.012, n=72, rings=2, inner=.88), plate("dish", (x, BY), ("o", .352, .352), "plate", up=.022, bevel=.01, n=72, rings=6, dish=.020)]
 def cross(a, w, h, m):
     pts = [(w, w), (w, a), (-w, a), (-w, w), (-a, w), (-a, -w), (-w, -w), (-w, -a), (w, -a), (w, -w), (a, -w), (a, w)]; bm = bmesh.new(); vs = [bm.verts.new((x, y, 0)) for x, y in pts]; f = bm.faces.new(vs); r = bmesh.ops.extrude_face_region(bm, geom=[f]); top = [v for v in r["geom"] if isinstance(v, bmesh.types.BMVert)]
     for v in top: v.co.z = h
@@ -174,31 +173,38 @@ def cross(a, w, h, m):
         if v.co.z > h * .5: v.co.z += .026 * min(d / a, 1) ** 1.4 - .006
     return auto(o, 35)
 def arrow(a, r, z, m="amber"): t = [(0, .034), (-.030, -.018), (.030, -.018)]; c, s = math.cos(a), math.sin(a); return link("arrow", [((x * c - (y + r) * s), (x * s + (y + r) * c), z) for x, y in t], [(0, 1, 2)], m, False)
-dp = join("dpad", [cross(.262, .088, .085, "cream")] + [arrow(i * math.pi / 2, .185, .1005) for i in range(4)]); moving.append(("dpad", [seat(dp, LX, BY, .012)]))
+dp = join("dpad", [cross(.262, .092, .125, "gloss")] + [arrow(i * math.pi / 2, .185, .1405, "rim") for i in range(4)]); moving.append(("dpad", [seat(dp, LX, BY, .012)]))
 def button(m): return lathe("b", [(0, .108), (.045, .107), (.075, .102), (.094, .090), (.101, .072), (.101, .0), (.119, .0), (.119, .012), (.112, .016)][:6] + [(.101, -.01)], [m])
-for i, m in enumerate(("amber", "coral", "cyan", "magenta")):
+def letter(ch):                                                                                      # moulded into the cap, just proud of the surface
+    cu = bpy.data.curves.new("t", "FONT"); cu.body = ch; cu.size = .105; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.extrude = .004; cu.resolution_u = 3; t = bpy.data.objects.new("t", cu); col.objects.link(t); bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t, do_unlink=True)
+    for v in me.vertices: v.co.z += .1045
+    me.materials.clear(); me.materials.append(M["seam"]); o = bpy.data.objects.new("letter", me); col.objects.link(o); return o
+for i, m in enumerate(("magenta", "coral", "amber", "cyan")):
     a = i * math.pi / 2; x, y = RX + math.sin(a) * .208, BY + math.cos(a) * .208
-    fixed.append(seat(lathe("collar", [(0, .008), (.108, .008), (.120, .014), (.126, .006), (.126, -.01)], ["rubber"], 40), x, y, .008)); moving.append((f"btn{i}", [seat(button(m), x, y, -.004)]))
+    fixed.append(seat(lathe("collar", [(0, .008), (.108, .008), (.120, .014), (.126, .006), (.126, -.01)], ["rubber"], 40), x, y, .008)); moving.append((f"btn{i}", [seat(join("b", [button(m), letter("YBAX"[i])]), x, y, -.004)]))
 for s in (-1, 1):
     x, y = s * .455, -.245
-    fixed += [plate("well-ring", (x, y), ("o", .306, .306), "brass", up=.022, bevel=.012, n=64, rings=2, inner=.86), plate("well", (x, y), ("o", .286, .286), "seam", up=.028, bevel=.008, n=64, rings=6, dish=.03)]
-    cap = lathe("cap", [(0, .216), (.06, .216), (.100, .222), (.135, .236), (.158, .243), (.176, .240), (.186, .228), (.188, .205), (.180, .188), (.150, .176), (.092, .150), (.080, .08), (.12, .02), (.19, -.012)], ["rubber", "cream" if s < 0 else "grip", "plate"], 60, [0, 0, 0, 1, 1, 1, 0, 0, 0, 2, 2, 2, 2])
+    fixed += [plate("well-ring", (x, y), ("o", .306, .306), "rim", up=.022, bevel=.012, n=64, rings=2, inner=.86), plate("well", (x, y), ("o", .286, .286), "seam", up=.028, bevel=.008, n=64, rings=6, dish=.03)]
+    cap = lathe("cap", [(0, .216), (.06, .216), (.100, .222), (.135, .236), (.158, .243), (.176, .240), (.186, .228), (.188, .205), (.180, .188), (.150, .176), (.092, .150), (.080, .08), (.12, .02), (.19, -.012)], ["rubber", "rubber", "plate"], 60, [0, 0, 0, 1, 1, 1, 0, 0, 0, 2, 2, 2, 2])
     grip = [];
     for i in range(30):                                                                               # knurled rim
         t = i / 30 * 2 * math.pi; c, q = math.cos(t), math.sin(t); r0, r1, w = .184, .196, .009; V = [(r * c - k * q, r * q + k * c, z) for z in (.196, .226) for r, k in ((r0, -w), (r1, -w * .7), (r1, w * .7), (r0, w))]; grip.append(link("k", V, [(4, 5, 6, 7), (1, 2, 6, 5), (0, 1, 5, 4), (2, 3, 7, 6), (3, 2, 1, 0)], "rubber", False))
-    moving.append(("stickL" if s < 0 else "stickR", [seat(join("stick", [cap] + grip), x, y, -.004)]))
+    st = join("stick", [cap] + grip)
+    for v in st.data.vertices: v.co.z *= .60 if v.co.z < .15 else 1; v.co.z -= .086 if v.co.z > .15 else 0
+    moving.append(("stickL" if s < 0 else "stickR", [seat(st, x, y, -.004)]))
 # small keys, speaker and player lights
-for s in (-1, 1): fixed += [plate("key", (s * .635, .475), ("s", .030, .058, 2.8), "cream", up=.030, bevel=.012, n=28, rings=4, rot=-s * .28)]
-fixed += [plate("home", (0, .035), ("o", .062, .062), "cream", up=.034, bevel=.012, n=36, rings=4), plate("home2", (0, .035), ("o", .036, .036), "lamp", up=.038, bevel=.004, n=28, rings=3)]
+for s in (-1, 1): fixed += [plate("key", (s * .635, .475), ("s", .030, .058, 2.8), "gloss", up=.030, bevel=.012, n=28, rings=4, rot=-s * .28)]
+fixed += [plate("home", (0, .035), ("o", .062, .062), "gloss", up=.034, bevel=.012, n=36, rings=4), plate("home2", (0, .035), ("o", .036, .036), "lamp", up=.038, bevel=.004, n=28, rings=3)]
 for j in range(2):
     for i in range(6 - j): fixed.append(plate("hole", ((i - (5 - j) / 2) * .044, -.115 - j * .038), ("o", .0105, .0105), "seam", up=.0125, bevel=.001, n=8, rings=1))
 moving.append(("players", [plate("p", ((i - 1.5) * .060, -.215), ("s", .019, .0075, 3), "led", up=.015, bevel=.003, n=16, rings=2) for i in range(4)]))
 # shoulders: bumper and trigger follow the top edge
 for s in (-1, 1):
-    v = (s * .10, .80, .60); fixed.append(plate("bumper", (s * .90, .52, .0), ("s", .40, .105, 3.6), "cream", up=.052, bevel=.045, n=64, rings=6, view=v, rot=-s * .16))
-    t = plate("trigger", (s * .97, .56, -.16), ("s", .285, .175, 2.7), "grip", up=.165, bevel=.15, n=56, rings=5, view=(s * .14, .86, -.42), rot=-s * .12); moving.append(("trigL" if s < 0 else "trigR", [t]))
+    v = (s * .10, .80, .60); fixed.append(plate("bumper", (s * .90, .52, .0), ("s", .40, .105, 3.6), "gloss", up=.052, bevel=.045, n=64, rings=6, view=v, rot=-s * .16))
+    t = plate("trigger", (s * .97, .56, -.16), ("s", .285, .175, 2.7), "plate", up=.165, bevel=.15, n=56, rings=5, view=(s * .14, .86, -.42), rot=-s * .12); moving.append(("trigL" if s < 0 else "trigR", [t]))
 # screws in the grips, facing out
-for s in (-1, 1): fixed.append(seat(lathe("screw", [(0, .006), (.018, .006), (.026, .012), (.032, .006), (.032, -.01)], ["brass"], 20), s * 1.415, -.86, .002))
+for s in (-1, 1): fixed.append(seat(lathe("screw", [(0, .006), (.018, .006), (.026, .012), (.032, .006), (.032, -.01)], ["rim"], 20), s * 1.415, -.86, .002))
 
 shell = auto(join("controller", fixed), 38); parts = [shell]
 for n, os_ in moving:
@@ -210,24 +216,7 @@ for o in parts: bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm
 bm.free()
 CONTROLLER = [o.name for o in parts]; TRIS = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts}
 
-# ---- two more things for the sky: a ringed planet and a splinter of the portal ---------------------------
-def planet():
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=.46); o = bpy.context.object; [c.objects.unlink(o) for c in list(o.users_collection)]; col.objects.link(o); me = o.data
-    for m in ("shell", "cream", "amber", "plate"): me.materials.append(M[m])
-    from mathutils import noise
-    for v in me.vertices: n = v.co.normalized(); v.co = n * (.46 + .035 * max(0, noise.noise(n * 2.3 + Vector((3, 1, 7)))) ** .6)
-    for f in me.polygons: n = f.center.normalized(); k = noise.noise(n * 2.3 + Vector((3, 1, 7))); f.material_index = 2 if k > .16 else 1 if abs(n.y) > .88 else 0; f.use_smooth = True
-    ring = lathe("r", [(.60, 0), (.60, .012), (.66, .016), (.70, .010), (.70, -.010), (.66, -.016), (.60, -.012)], ["brass"], 72); ring2 = lathe("r", [(.75, 0), (.75, .008), (.82, .008), (.82, -.008), (.75, -.008)], ["cream"], 72)
-    for r_ in (ring, ring2):
-        b = bmesh.new(); b.from_mesh(r_.data); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.verts[0]], context="VERTS"); b.to_mesh(r_.data); b.free(); r_.rotation_euler = (1.25, .22, 0)
-    return auto(join("planet", [o, ring, ring2]), 30)
-def shard():
-    V, f = [(0, .62, 0), (0, -.50, 0)], []; R = [(.20, .10, 0), (.10, .02, .16), (-.15, .14, .12), (-.21, -.04, -.03), (-.04, .08, -.17), (.14, -.06, -.12)]; V += R
-    for i in range(6): a, b = 2 + i, 2 + (i + 1) % 6; f += [(0, b, a), (1, a, b)]
-    core = link("s", V, f, ["led"], False); bpy.context.view_layer.objects.active = core
-    edge = link("e", V, f, ["amber"], False); w = edge.modifiers.new("w", "WIREFRAME"); w.thickness = .030; w.use_even_offset = True; bpy.context.view_layer.objects.active = edge; bpy.ops.object.modifier_apply(modifier="w"); return join("shard", [core, edge])
-extra = [planet(), shard()]
-for o in extra: b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free()
+if "planet" in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects["planet"], do_unlink=True)
 for o in sc.objects:
     if o.type == "MESH": o.hide_render = False
 keep = [o for o in sc.objects if o.type == "MESH"]; stash = {o.name: o.location.copy() for o in keep}
@@ -236,5 +225,4 @@ for o in keep:
 bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in keep]
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "entry.glb"), export_format="GLB", use_selection=True, use_active_scene=True, export_yup=False, export_animations=False, export_texcoords=False, export_materials="EXPORT")
 for o in keep: o.location = stash[o.name]
-extra[0].location = (0, -2.2, 0); extra[1].location = (1.4, -3.8, 0)
 EXPORTED = sorted(o.name for o in keep)

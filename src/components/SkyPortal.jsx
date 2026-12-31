@@ -55,11 +55,13 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 function paintName(c, w, h, k) {
   c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
   const tall = h > w, font = (s) => { g.font = `800 ${s}px "Bodoni Moda Variable", "Bodoni MT", Didot, serif`; if ('letterSpacing' in g) g.letterSpacing = `${-0.04 * s}px`; };
+  // The whole name stays clear: one line across the top on wide screens, two lines on tall ones. The controller hangs below it.
   if (tall) {
-    let s = Math.min(w * 0.29, h * 0.17); font(s); const wide = Math.max(g.measureText(profile.first).width, g.measureText(profile.last).width); if (wide > w * 0.9) { s *= (w * 0.9) / wide; font(s); }
-    g.textAlign = 'center'; g.fillText(profile.first, w / 2, h * 0.115 + s * 0.8); g.fillText(profile.last, w / 2, h * 0.675);
+    let s = Math.min(w * 0.31, h * 0.165); font(s); const wide = Math.max(g.measureText(profile.first).width, g.measureText(profile.last).width); if (wide > w * 0.9) { s *= (w * 0.9) / wide; font(s); }
+    g.textAlign = 'center'; g.fillText(profile.first, w / 2, h * 0.095 + s * 0.74); g.fillText(profile.last, w / 2, h * 0.095 + s * 1.62);
   } else {
-    let s = Math.min(w * 0.119, h * 0.36); font(s); const y = h * (h < 560 ? 0.38 : 0.445) + s * 0.3; g.textAlign = 'left'; g.fillText(profile.first, w * 0.03, y); g.textAlign = 'right'; g.fillText(profile.last, w * 0.968, y);
+    const text = `${profile.first} ${profile.last}`; let s = Math.min(w * 0.17, h * (h < 560 ? 0.255 : 0.34)); font(s); const wide = g.measureText(text).width; if (wide > w * 0.94) { s *= (w * 0.94) / wide; font(s); }
+    g.textAlign = 'center'; g.fillText(text, w / 2, (h < 560 ? h * 0.07 : h * 0.085 + Math.min(20, h * 0.02)) + s * 0.8);
   }
 }
 
@@ -83,11 +85,11 @@ export default function SkyPortal({ control, onPainted }) {
     const size = () => { w = el.clientWidth; h = el.clientHeight; k = Math.min(touch ? 1.25 : 1.5, window.devicePixelRatio || 1, (touch ? 1100 : 2200) / Math.max(w, h)); el.width = Math.round(w * k); el.height = Math.round(h * k); letters(); }; size();
     document.fonts.load('800 100px "Bodoni Moda Variable"', profile.name).then(() => { if (live) { letters(); onPainted?.(); } });
 
-    const chain = Array.from({ length: N }, () => ({ x: w / 2, y: h * 0.45 })), blobs = new Float32Array(N * 3), aim = { x: w / 2, y: h * 0.45 }; let moved = -1e9, energy = 0, speed = 0;
+    const chain = Array.from({ length: N }, () => ({ x: w / 2, y: h * 0.56 })), blobs = new Float32Array(N * 3), aim = { x: w / 2, y: h * 0.56 }; let moved = -1e9, energy = 0, speed = 0;
     const move = (e) => { speed = Math.min(1, speed + Math.hypot(e.clientX - aim.x, e.clientY - aim.y) / 260); aim.x = e.clientX; aim.y = e.clientY; moved = performance.now(); control.mx = (e.clientX / w) * 2 - 1; control.my = (e.clientY / h) * 2 - 1; };
     const draw = (now) => {
       raf = requestAnimationFrame(draw); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!still) t += dt; const g = control.reveal, tall = h > w, R = Math.min(w, h) * (tall ? 0.34 : 0.27);
-      const idle = (now - moved) / 1000, wander = idle > 5 && now - t0 > 1500, cx = w / 2, cy = h * (tall ? 0.42 : 0.45); if (has) has = damp(has, 1, 2.5, dt); speed = damp(speed, 0, 2.2, dt);
+      const idle = (now - moved) / 1000, wander = idle > 5 && now - t0 > 1500, cx = w / 2, cy = h * (tall ? 0.52 : 0.55); if (has) has = damp(has, 1, 2.5, dt); speed = damp(speed, 0, 2.2, dt);
       // nobody at the controls: it drifts round the controller by itself, which also shows touch visitors what is there
       if (wander && !still) { aim.x = cx + Math.sin(t * 0.42) * w * (tall ? 0.24 : 0.27); aim.y = cy + Math.sin(t * 0.63 + 1) * h * 0.17; } else if (wander) { aim.x = cx; aim.y = cy; }
       energy = damp(energy, g > 0 ? 1 : wander ? 0.86 : idle < 1.1 ? 0.92 + speed * 0.3 : 0.34, idle < 1.1 || wander ? 3.4 : 1.5, dt) * (control.in > 0.01 ? 1 : 0);
