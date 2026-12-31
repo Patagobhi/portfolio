@@ -10,7 +10,7 @@ const out = { x: 0, z: 0, blocked: false };
 export function indexColliders(list) {
   grid.clear();
   for (const c of list) {
-    const r = c.t === 'c' ? c.r : Math.hypot(c.hw, c.hd);
+    const r = c.reach ?? (c.t === 'c' ? c.r : Math.hypot(c.hw, c.hd)); // moving colliders declare how far they reach
     for (let i = Math.floor((c.x - r - 1) / CELL); i <= Math.floor((c.x + r + 1) / CELL); i++) for (let j = Math.floor((c.z - r - 1) / CELL); j <= Math.floor((c.z + r + 1) / CELL); j++) {
       const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(c);
     }
@@ -21,7 +21,7 @@ const near = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))
 
 /** Signed distance on the ground plane, with the push-out direction. */
 const sd = { d: 0, nx: 0, nz: 0 };
-function distance(c, x, z) {
+export function distance(c, x, z) {
   const dx = x - c.x, dz = z - c.z;
   if (c.t === 'c') { const l = Math.hypot(dx, dz) || 1e-5; sd.d = l - c.r; sd.nx = dx / l; sd.nz = dz / l; return sd; }
   const k = Math.cos(c.a), s = Math.sin(c.a), u = dx * k - dz * s, v = dx * s + dz * k, qu = Math.abs(u) - c.hw, qv = Math.abs(v) - c.hd;

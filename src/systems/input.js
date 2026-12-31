@@ -3,6 +3,7 @@ import { input, view } from './runtime.js';
 import { useStore, isBlocked } from './store.js';
 import { interact } from './interactions.js';
 import { tapMove } from './tapmove.js';
+import { toggleScooter } from './scooter.js';
 
 export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 const held = new Set();
@@ -21,10 +22,11 @@ export function attachInput(el) {
   const down = (e) => {
     const s = useStore.getState();
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || s.phase !== 'world') return;
-    if (e.code === 'KeyM' && !e.repeat) { s.toggleMenu('travel'); return; }
-    if (e.code === 'Escape' && !e.repeat) { if (s.panel) s.closePanel(); else s.toggleMenu(s.menu ? s.menu : 'pause'); return; }
+    if (e.code === 'KeyM' && !e.repeat) { if (!s.panel) s.toggleMenu('map'); return; }
+    if (e.code === 'Escape' && !e.repeat) { if (!s.panel && !s.menu) s.toggleMenu('pause'); return; } // open dialogs close themselves
     if (isBlocked(s)) return;
     if (e.code === 'KeyE' && !e.repeat) { interact(); return; }
+    if (e.code === 'KeyR' && !e.repeat) { toggleScooter(); return; }
     // Space on a focused button should press the button, not jump
     if (e.code === 'Space') { if (e.target.closest?.('button, a')) return; e.preventDefault(); if (!e.repeat) input.jump = true; return; }
     if (MOVE[e.code] || e.code.startsWith('Shift')) { if (e.code.startsWith('Arrow')) e.preventDefault(); held.add(e.code); refresh(); if (MOVE[e.code] && !s.hintsSeen) s.set({ hintsSeen: true }); }

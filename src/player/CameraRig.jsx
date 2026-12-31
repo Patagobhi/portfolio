@@ -4,6 +4,7 @@ import { Euler, Quaternion, Vector3, Matrix4 } from 'three';
 import { ENTRY } from '../data/entry.js';
 import { player, view, fx, input } from '../systems/runtime.js';
 import { cameraBlocked } from '../systems/collision.js';
+import { scooter } from '../systems/scooter.js';
 import { shared } from '../scenes/materials.js';
 import { useStore, isBlocked } from '../systems/store.js';
 import { damp, dampAngle, clamp, smooth, lerp } from '../world/math.js';
@@ -23,8 +24,8 @@ export default function CameraRig() {
     r.yaw = dampAngle(r.yaw, view.yaw, 22, dt); r.pitch = damp(r.pitch, view.pitch, 22, dt);
     const cp = Math.cos(r.pitch), dx = Math.sin(r.yaw) * cp, dy = Math.sin(r.pitch), dz = Math.cos(r.yaw) * cp, side = 0.34;
     const ox = r.tx + Math.cos(r.yaw) * side, oy = r.ty + 1.42, oz = r.tz - Math.sin(r.yaw) * side;
-    let arm = view.dist;
-    for (let d = 0.5; d <= view.dist; d += 0.22) if (cameraBlocked(ox + dx * d, oy + dy * d, oz + dz * d)) { arm = Math.max(0.9, d - 0.3); break; }
+    const reach = player.room ? Math.min(view.dist, 4.1) : view.dist + (scooter.riding ? 0.7 : 0); let arm = reach;
+    for (let d = 0.5; d <= reach; d += 0.22) if (cameraBlocked(ox + dx * d, oy + dy * d, oz + dz * d)) { arm = Math.max(0.9, d - 0.3); break; }
     r.arm = arm < r.arm ? damp(r.arm, arm, 28, dt) : damp(r.arm, arm, 3.5, dt);
     r.pos.set(ox + dx * r.arm, oy + dy * r.arm - player.land * 0.07, oz + dz * r.arm); r.quat.setFromEuler(r.e.set(-r.pitch - 0.015, r.yaw, 0));
     let fov = FOV + clamp((player.speed - 4.5) / 3) * 5 + fx.portal * 22;

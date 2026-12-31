@@ -15,7 +15,7 @@ for (const name of want) {
   }
   if (name === 'character') {
     const clips = root.listAnimations().map((a) => a.getName()).sort();
-    if (`${clips}` !== 'Idle,Jump,Land,Run,Walk') throw new Error(`Unexpected clips: ${clips}`);
+    if (`${clips}` !== 'Idle,Jump,Land,Push,Ride,Run,Walk') throw new Error(`Unexpected clips: ${clips}`);
   }
   await doc.transform(resample(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
   await io.write(`public/models/${name}.glb`, doc);

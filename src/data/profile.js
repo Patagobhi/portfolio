@@ -2,18 +2,13 @@
 export const profile = {
   siteName: 'SIMANT.EXE',
   tagline: 'A little world. A lot of imagination.',
+  first: 'Simant',
+  last: 'Pandit',
   name: 'Simant Pandit',
   role: 'Gameplay Programmer',
-  copyright: '© 2026 SIMANT.EXE — Created by Simant Pandit',
+  copyright: '© 2026 Simant Pandit',
 
-  welcome: {
-    title: 'Welcome to my world.',
-    body: 'I’m Simant Pandit, a Gameplay Programmer passionate about building interactive experiences and bringing game ideas to life.',
-    sign: 'Welcome to my little world.',
-  },
-
-  about:
-    'I’m interested in game development, gameplay systems, interactive mechanics, and creating engaging player experiences.',
+  about: 'I’m passionate about building interactive experiences, creating gameplay systems, and bringing game ideas to life.',
 
   education: {
     school: 'University School of Automation & Robotics',
@@ -22,13 +17,11 @@ export const profile = {
     years: '2024–2028',
   },
 
-  contact: {
-    title: 'Let’s build something great.',
-    body: 'Have a project, a team or a question? The quickest way to see my work is to play it.',
-  },
-
+  // Each group is one workstation inside the Skills building. The glowing tree at the back shows all of them.
   skills: [
-    'Unity', 'C#', 'Gameplay Programming', 'Game Mechanics', 'UI Systems',
-    'Animation Systems', 'Physics', 'AI Implementation', 'Blender', 'Git and Version Control',
+    { id: 'engine', title: 'Engine and code', items: ['Unity', 'C#', 'Git and Version Control'] },
+    { id: 'gameplay', title: 'Gameplay', items: ['Gameplay Programming', 'Game Mechanics', 'Physics'] },
+    { id: 'ai', title: 'AI', items: ['AI Implementation'] },
+    { id: 'craft', title: 'Art and interface', items: ['Blender', 'Animation Systems', 'UI Systems'] },
   ],
 };

@@ -9,13 +9,12 @@ import Loading from './ui/Loading.jsx';
 import WorldBoundary from './ui/WorldBoundary.jsx';
 
 const WorldCanvas = lazy(() => import('./scenes/WorldCanvas.jsx'));
-const PortfolioPage = lazy(() => import('./ui/PortfolioPage.jsx'));
+const Browse = lazy(() => import('./ui/Browse.jsx'));
 const WorldUI = lazy(() => import('./ui/WorldUI.jsx'));
 const LOOK = import.meta.env.DEV && new URLSearchParams(location.search).has('look');
 
 export default function App() {
   const phase = useStore((s) => s.phase);
-  const worldReady = useStore((s) => s.worldReady);
   const set = useStore((s) => s.set);
   const [mounted, setMounted] = useState(LOOK);
   const [handoff, setHandoff] = useState(false);
@@ -45,9 +44,9 @@ export default function App() {
   const entry = !LOOK && (phase === 'entry' || phase === 'entering' || (phase === 'world' && handoff));
   return (
     <>
-      {mounted && <WorldBoundary><Suspense fallback={null}><div className="stage" inert={phase === 'portfolio'}><WorldCanvas onReady={onReady} paused={worldReady && phase === 'portfolio'} /></div></Suspense></WorldBoundary>}
+      {mounted && phase !== 'browse' && <WorldBoundary><Suspense fallback={null}><div className="stage"><WorldCanvas onReady={onReady} /></div></Suspense></WorldBoundary>}
       {phase === 'world' && !LOOK && <Suspense fallback={null}><WorldUI /></Suspense>}
-      {phase === 'portfolio' && <Suspense fallback={null}><PortfolioPage /></Suspense>}
+      {phase === 'browse' && <Suspense fallback={null}><Browse /></Suspense>}
       {entry && <EntryScreen onRevealed={onRevealed} leaving={phase === 'world'} />}
       {phase === 'entering' && <Loading show={mounted} />}
     </>

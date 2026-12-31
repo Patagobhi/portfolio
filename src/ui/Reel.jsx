@@ -35,7 +35,7 @@ export default function Reel() {
           <div className="reel__end">
             <strong>{profile.name}</strong><span>{profile.role}</span>
             <div>{['itch', 'github', 'linkedin'].map((k) => linkById[k].url && <a key={k} href={linkById[k].url} target="_blank" rel="noreferrer">{linkById[k].label} <ArrowOut /></a>)}</div>
-            <button className="pill" onClick={() => setState('playing')}>Watch again</button>
+            <button className="button button--quiet" onClick={() => setState('playing')}>Watch again</button>
           </div>
         )}
       </div>

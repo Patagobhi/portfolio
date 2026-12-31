@@ -55,6 +55,8 @@ export function pathMask(x, z) {
     const r = l.radius * (l.id === 'plaza' ? 0.62 : 0.56);
     m = Math.max(m, smooth(r + 1, r - 0.6, Math.hypot(x - l.x, z - l.z) + edge * 1.6));
   }
+  // under a building nothing grows, right out to its corners
+  for (const l of locations) if (l.foot) { const dx = x - l.x, dz = z - l.z, c = Math.cos(l.yaw), s = Math.sin(l.yaw); m = Math.max(m, smooth(0.9, 0.1, Math.max(Math.abs(dx * c - dz * s) - l.foot[0], Math.abs(dx * s + dz * c - (l.foot[2] ?? 0)) - l.foot[1]) + edge * 0.5)); }
   return m;
 }
 

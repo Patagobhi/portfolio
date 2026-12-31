@@ -12,33 +12,24 @@ sc = bpy.context.scene; sc.render.fps = 30
 before = set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=os.path.join(IMP, "character.glb"), merge_vertices=False, import_shading="NORMALS", bone_heuristic="TEMPERANCE", disable_bone_shape=True)
 new = [o for o in bpy.data.objects if o not in before]
-rig = next(o for o in new if o.type == "ARMATURE"); body = next(o for o in new if o.type == "MESH" and o.name.startswith("body")); cur = next(o for o in new if o.name.startswith("cursor"))
+rig = next(o for o in new if o.type == "ARMATURE"); body = next(o for o in new if o.type == "MESH" and o.name.startswith("body"))
 def move(o, c):
     for k in list(o.users_collection): k.objects.unlink(o)
     c.objects.link(o)
-rig.name = rig.data.name = "RIG_Simant"; body.name = body.data.name = "CHR_Simant"; cur.name = cur.data.name = "CHR_CursorBlade"
-move(rig, colr); move(body, colc); move(cur, colc)
+rig.name = rig.data.name = "RIG_Simant"; body.name = body.data.name = "CHR_Simant"
+move(rig, colr); move(body, colc)
 for o in new:
-    if o not in (rig, body, cur): bpy.data.objects.remove(o, do_unlink=True)
-for o in (body, cur):
+    if o not in (rig, body): bpy.data.objects.remove(o, do_unlink=True)
+for o in (body,):
     for s in o.material_slots: s.material = bpy.data.materials["M_WindowGlow" if s.material.name.startswith("glow") else "M_PaintedSurface"]
 rig.data.display_type = "STICK"; rig.show_in_front = True
-
-# ---- the cursor blade, held low and trailing like an adventurer's sword --------------------------------
-S = .6; grip = Vector((.205, -.10, 0)); d = Vector((-.42, -.34, -.84)).normalized()
-# undo the relaxed-arm rotation so `d` is the direction in the animated pose
-d = Euler((0, 0, math.radians(-33))).to_matrix() @ d
-up = Vector((-.07, 1, 0)).normalized(); q = up.rotation_difference(d).to_matrix()
-G = Matrix.Translation(Vector((-.497, .715, .02))) @ q.to_4x4() @ Matrix.Scale(S, 4) @ Matrix.Translation(-grip)
-C4 = C3.to_4x4(); world = C4 @ G @ C4.inverted()
-cur.parent = rig; cur.parent_type = "BONE"; cur.parent_bone = "handR"; bpy.context.view_layer.update(); cur.matrix_world = rig.matrix_world @ world
 
 # ---- animation ---------------------------------------------------------------------------------------
 REST = {x.name: x.matrix_local.to_3x3() for x in rig.data.bones}
 for pb in rig.pose.bones: pb.rotation_mode = "QUATERNION"
 def set_pose(p, frame, last={}):
     for pb in rig.pose.bones:
-        rx, ry, rz = p.get(pb.name, (0, 0, 0)); R = Euler([math.radians(v) for v in (rx, ry, rz)], "XYZ").to_matrix(); R = C3 @ R @ C3.transposed()
+        e = p.get(pb.name, (0, 0, 0)); R = e if isinstance(e, Matrix) else Euler([math.radians(v) for v in e], "XYZ").to_matrix(); R = C3 @ R @ C3.transposed()
         r = REST[pb.name]; q = (r.transposed() @ R @ r).to_quaternion()
         if frame > 0 and pb.name in last and last[pb.name].dot(q) < 0: q.negate()
         last[pb.name] = q.copy(); pb.rotation_quaternion = q; pb.keyframe_insert("rotation_quaternion", frame=frame, group=pb.name)
@@ -64,8 +55,7 @@ def gait(t, A, K, bend, lean, bob, arm, fore, twist, back=0):
         u = t + o; f = cos(u); th = -A * f - back; kn = bend + K * (.5 + .5 * cos(u - .74)) ** 2
         toe = 26 * max(0, cos(u - .53)) ** 6 - 14 * max(0, cos(u - .97)) ** 4          # push off, then heel strike
         p["leg" + s] = (th, 0, 1.5 * m); p["shin" + s] = (kn, 0, 0); p["foot" + s] = (-(th + kn) * .5 + toe, 0, -1.5 * m)
-        k = arm * (.55 if s == "R" else 1)                                                   # the blade hand stays calmer
-        p["arm" + s] = (k * f + 4, 0, (-29 if m > 0 else 33)); p["fore" + s] = (-fore - k * .35 * max(0, -f), 0, 6 * m); p["hand" + s] = (-6, 0, 0)
+        p["arm" + s] = (arm * f + 4, 0, -30 * m); p["fore" + s] = (-fore - arm * .35 * max(0, -f), 0, 6 * m); p["hand" + s] = (-6, 0, 0)
     w = cos(t)
     p["move"] = (.010 * sin(t), -bob * .9 - bob * cos(2 * t), 0); p["hips"] = (lean * .35, twist * .5 * w, 2.2 * sin(t)); p["chest"] = (lean * .65 + 1.5 * cos(2 * t), -twist * w, -1.6 * sin(t)); p["head"] = (-lean * .7 - 1.2 * cos(2 * t - .1), twist * .45 * w, 0)
     return p
@@ -80,12 +70,47 @@ def track(keys):
             if t <= c: return mixp(A, B, ease((t - a) / (c - a)))
         return keys[-1][1]
     return fn
+
+# ---- riding the scooter: hands and feet are pinned to it, elbows and knees are solved -------------------
+J = {"hips": (0, .74, 0), "chest": (0, .94, 0), "head": (0, 1.21, 0), "armL": (.165, 1.11, 0), "foreL": (.32, .93, 0), "handL": (.455, .775, .01), "legL": (.095, .7, 0), "shinL": (.115, .4, .005), "footL": (.12, .11, -.01)}
+J = {k: Vector(v) for k, v in J.items()}; J.update({k[:-1] + "R": Vector((-v.x, v.y, v.z)) for k, v in list(J.items()) if k[-1] == "L"})
+DECK = .139; GRIP = Vector((.215, .965, .253))                                              # measured from tools/models/scooter.mjs
+rot = lambda x=0, y=0, z=0: Euler([math.radians(v) for v in (x, y, z)], "XYZ").to_matrix()
+def basis(d, side):
+    d = d.normalized(); n = d.cross(side).normalized(); return Matrix((d, n, d.cross(n))).transposed()
+aim = lambda d0, s0, d1, s1: basis(d1, s1) @ basis(d0, s0).transposed()
+def limb(A, B, C, start, goal, pole0, pole):                                                 # two bones from start to goal, bending toward pole
+    l1, l2 = (J[B] - J[A]).length, (J[C] - J[B]).length; d = goal - start; L = min(d.length, (l1 + l2) * .999); u = d.normalized(); a = (l1 * l1 - l2 * l2 + L * L) / (2 * L)
+    side = (pole - u * pole.dot(u)).normalized(); mid = start + u * a + side * math.sqrt(max(0, l1 * l1 - a * a)); end = start + u * L
+    return aim(J[B] - J[A], pole0, mid - start, pole), aim(J[C] - J[B], pole0, end - mid, pole)
+def rider(hip, lean, footR, pitchR=0, twist=0, look=0, sway=0):
+    """hip: (x, y, z) of the pelvis; footR: ankle of the kicking foot; everything in the scooter's own space."""
+    H = Vector(hip); G = {"hips": rot(lean * .35, twist, sway)}; G["chest"] = rot(lean, twist * .3, sway * .4); G["head"] = rot(lean * .12 + look, 0, 0)
+    at = lambda b, par, o: o + G[par] @ (J[b] - J[par]); chest = at("chest", "hips", H); ank = {"L": Vector((.028, DECK + .104, .105)), "R": Vector(footR)}; yaw = {"L": 14, "R": -26 if footR[1] > .2 else -6}
+    for s, m in (("L", 1), ("R", -1)):
+        hand = Vector((-.10 * m, -.42, .9)).normalized(); wrist = Vector((GRIP.x * m, GRIP.y + .022, GRIP.z)) - hand * .105
+        G["arm" + s], G["fore" + s] = limb("arm" + s, "fore" + s, "hand" + s, at("arm" + s, "chest", chest), wrist, Vector((0, 0, -1)), Vector((.75 * m, -.45, -.5)))
+        G["hand" + s] = aim(Vector((.66 * m, -.75, .09)), Vector((0, 0, 1)), hand, Vector((-m, 0, 0)))
+        G["leg" + s], G["shin" + s] = limb("leg" + s, "shin" + s, "foot" + s, at("leg" + s, "hips", H), ank[s], Vector((0, 0, 1)), Vector((.18 * m, 0, 1)))
+        G["foot" + s] = rot(pitchR if s == "R" else 0, yaw[s], 0)
+    par = {"chest": "hips", "head": "chest"}; [par.update({"arm" + s: "chest", "fore" + s: "arm" + s, "hand" + s: "fore" + s, "leg" + s: "hips", "shin" + s: "leg" + s, "foot" + s: "shin" + s}) for s in "LR"]
+    p = {k: (G[par[k]].transposed() @ g if k in par else g) for k, g in G.items()}; p["move"] = tuple(H - J["hips"]); return p
+STAND = (-.028, DECK + .104, -.17)
+def ride(t):
+    br = sin(t); return rider((.004 * sin(t + .2), .806 + .007 * br, -.075), 15 + 1.2 * br, STAND, 0, 6, -10 + 1.5 * sin(t - .1))
+KICK = [(0, STAND, 0), (.10, (-.15, .27, .02), -8), (.20, (-.165, .125, .20), -14), (.32, (-.165, .108, .0), 0), (.46, (-.165, .118, -.26), 16), (.54, (-.16, .17, -.42), 48), (.68, (-.14, .33, -.47), 58), (.86, (-.09, .33, -.26), 22), (1, STAND, 0)]
+def push(t):
+    for (a, A, pa), (c, B, pb) in zip(KICK, KICK[1:]):
+        if t <= c: k = (t - a) / (c - a); foot = tuple(x + (y - x) * k for x, y in zip(A, B)); pitch = pa + (pb - pa) * k; break
+    w = math.sin(math.pi * min(1, t / .62)) ** 2 if t < .62 else 0
+    return rider((.030 * w, .806 - .105 * w, -.075 + .05 * w), 15 + 17 * w, foot, pitch, 6 - 10 * w, -10 - 8 * w, -3 * w)
 START = idle(0)
 clips = [clip("Idle", 90, idle, 3),
          clip("Walk", 24, lambda t: gait(t, 29, 46, 6, 5, .017, 24, 16, 6)),
          clip("Run", 18, lambda t: gait(t, 47, 92, 14, 15, .035, 46, 62, 11, back=6)),
          clip("Jump", 14, track([(0, mixp(START, CROUCH, .55)), (.3, STRETCH), (1, AIR)])),
-         clip("Land", 12, track([(0, mixp(AIR, CROUCH, .45)), (.28, CROUCH), (1, START)]))]
+         clip("Land", 12, track([(0, mixp(AIR, CROUCH, .45)), (.28, CROUCH), (1, START)])),
+         clip("Ride", 60, ride, 3), clip("Push", 24, push)]
 rig.animation_data.action = clips[0]; sc.frame_start, sc.frame_end = 0, 90; sc.frame_set(0)
 
 # ---- export (at the origin), then stand him on the plaza for renders -------------------------------------
@@ -93,7 +118,7 @@ def export():
     keep = rig.location.copy(), rig.rotation_euler.copy(), rig.rotation_mode
     rig.rotation_mode = "XYZ"; rig.location = (0, 0, 0); rig.rotation_euler = (0, 0, 0)
     bpy.ops.object.select_all(action="DESELECT")
-    for o in (rig, body, cur): o.hide_set(False); o.select_set(True)
+    for o in (rig, body): o.hide_set(False); o.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "character.glb"), export_format="GLB", use_selection=True, export_attributes=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False,
                               export_animations=True, export_animation_mode="ACTIONS", export_optimize_animation_size=True, export_materials="EXPORT", export_yup=True, export_extras=False)

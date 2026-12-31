@@ -1,5 +1,6 @@
 // Everything E can do. Points come from anchors stored next to the models, so moving a building moves its prompts.
 import { places } from '../world/generated/index.js';
+import { profile } from '../data/profile.js';
 import { projects } from '../data/projects.js';
 import { achievements } from '../data/achievements.js';
 import { experiments } from '../data/experiments.js';
@@ -7,32 +8,49 @@ import { links } from '../data/links.js';
 import { REEL_SPOT } from '../data/locations.js';
 import { useStore } from './store.js';
 import { player } from './runtime.js';
+import { doors, toggleDoor } from './doors.js';
+import { scooter, mount } from './scooter.js';
 import { emit } from './audio.js';
 
 export const lab = { on: false };
-const A = (place, id) => places[place].anchors[id];
-const add = (place, id, label, act) => { const a = A(place, id); return a ? [{ id: `${place}:${id}`, p: a.p, r: a.r ?? 2, label, act }] : []; };
+const add = (place, id, label, act) => { const p = places[place], a = p.anchors[id]; return a ? [{ id: `${place}:${id}`, p: a.p, r: a.r ?? 2, label, act, room: p.anchors.room && !a.outside ? place : null }] : []; };
 const open = (type, id) => () => useStore.getState().openPanel({ type, id });
 
+let lastOpen = 0;
+/** Straight to the real page: no stop on the way. Runs inside the key press or tap, so browsers allow the new tab. */
+export function openLink(l) {
+  const { notify } = useStore.getState(), now = performance.now(); if (now - lastOpen < 900) return; lastOpen = now;
+  if (!l.url) return notify(`${l.label}: coming soon`);
+  if (l.url.startsWith('mailto:')) { window.location.href = l.url; return notify(`Writing to ${l.url.slice(7)}`); }
+  const tab = window.open(l.url, '_blank'); if (tab) { tab.opener = null; notify(`${l.label} opened in a new tab`); } else notify(`Your browser blocked the new tab.`, l.url);
+}
+
 export const points = [
-  ...add('plaza', 'welcome', 'Meet Simant', open('welcome')),
-  ...add('studio', 'about', 'About, education and skills', open('about')),
-  ...projects.flatMap((p) => add('arcade', p.id, `View ${p.title}`, open('project', p.id))),
+  ...add('plaza', 'about', 'About me', open('about')),
+  ...add('studio', 'skills', 'See all my skills', open('skills')),
+  ...profile.skills.flatMap((g) => add('studio', g.id, g.title, open('skills', g.id))),
+  ...projects.flatMap((p) => add('arcade', p.id, p.title, open('project', p.id))),
   { id: 'reel', p: REEL_SPOT.point, r: REEL_SPOT.r, label: 'Watch the gameplay reel', act: open('reel') },
   ...achievements.flatMap((a) => add('hall', a.id, a.title, open('achievement', a.id))),
-  ...links.flatMap((l) => add('tower', l.id, `Contact: ${l.label}`, open('contact', l.id))),
-  ...experiments.flatMap((e) => add('lab', `${e.id === 'switch' ? 'none' : `${e.id}-info`}`, `About: ${e.title}`, open('experiment', e.id))),
+  ...links.flatMap((l) => add('tower', l.id, l.url ? `Open ${l.label}` : `${l.label}: coming soon`, () => openLink(l))),
+  ...experiments.flatMap((e) => add('lab', `${e.id === 'switch' ? 'none' : `${e.id}-info`}`, e.title, open('experiment', e.id))),
   ...add('lab', 'switch', 'Pull the lever', () => { lab.on = !lab.on; emit('switch'); }),
+  ...doors.map((d) => ({ id: `door:${d.id}`, p: [d.x, d.y + 1, d.z], r: 2.1, label: () => (d.open ? 'Close the door' : 'Open the door'), act: () => toggleDoor(d), room: null, door: true })),
+  { id: 'scooter', p: [0, 0, 0], r: 1.35, label: 'Ride the scooter', act: mount, quiet: true, room: null, get off() { return scooter.riding || !!player.room; } },
 ];
+const ride = points[points.length - 1];
 
-let current = null;
-/** Nearest reachable point; writes to the store only when it changes. */
+let current = null, shown = '';
+/** Nearest reachable point; writes to the store only when what it says changes. */
 export function scan(reach = 0) {
+  ride.p[0] = scooter.x; ride.p[1] = scooter.y; ride.p[2] = scooter.z;
   let best = null, bd = 1e9;
   for (const q of points) {
+    if (q.off || (q.room && q.room !== player.room)) continue; // no reading exhibits through walls
     const d = Math.hypot(q.p[0] - player.x, q.p[2] - player.z);
     if (d < q.r + reach && d < bd && Math.abs(q.p[1] - player.y) < 3.2) { bd = d; best = q; }
   }
-  if (best !== current) { current = best; useStore.getState().set({ prompt: best && { id: best.id, label: best.label } }); }
+  const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : '';
+  if (best !== current || label !== shown) { current = best; shown = label; useStore.getState().set({ prompt: best && { id: best.id, label } }); }
 }
-export function interact() { if (!current) return; emit('interact'); current.act(); }
+export function interact() { if (!current) return; if (!current.door) emit('interact'); current.act(); }

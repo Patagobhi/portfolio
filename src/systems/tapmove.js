@@ -10,6 +10,7 @@ export function tapMove(px, py, rect) {
   const nx = ((px - rect.left) / rect.width) * 2 - 1, ny = 1 - ((py - rect.top) / rect.height) * 2;
   let best = null, bd = FINGER;
   for (const p of points) {
+    if (p.off || (p.room && p.room !== player.room)) continue;
     if (Math.hypot(p.p[0] - player.x, p.p[2] - player.z) > REACH) continue;
     v.set(p.p[0], p.p[1] + 0.9, p.p[2]).project(cam); if (v.z > 1) continue;
     const d = Math.hypot(((v.x - nx) * rect.width) / 2, ((v.y - ny) * rect.height) / 2);

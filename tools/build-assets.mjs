@@ -5,10 +5,14 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeGLB } from './lib/export.mjs';
 import { byId } from '../src/data/locations.js';
-import * as P from './models/places.mjs';
+import * as yard from './models/places.mjs';
+import * as buildings from './models/buildings.mjs';
+import { plaza } from './models/plaza.mjs';
+import { scooterParts } from './models/scooter.mjs';
 import { flora } from './models/flora.mjs';
 import { scenery } from './models/scenery.mjs';
 
+const P = { ...yard, ...buildings, plaza };
 const OUT = 'public/models', GEN = 'src/world/generated';
 mkdirSync(OUT, { recursive: true }); mkdirSync(GEN, { recursive: true });
 
@@ -29,6 +33,7 @@ const jobs = {
   flora: async () => { const f = flora(); await writeGLB(`${OUT}/flora.glb`, f); },
   scenery: async () => writeGLB(`${OUT}/scenery.glb`, scenery()),
   machines: async () => { const m = P.machines(); await writeGLB(`${OUT}/machines.glb`, m); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { signs: v.kit.signs }])); },
+  scooter: async () => writeGLB(`${OUT}/scooter.glb`, scooterParts()),
   // character.glb is owned by Blender (rig + animations): see tools/blender/
 };
 for (const id of ['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower']) jobs[id] = async () => {

@@ -3,11 +3,23 @@
 import { CanvasTexture, Color, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, SRGBColorSpace } from 'three';
 import { projects } from '../data/projects.js';
 
-const SERIF = 'Gloock, serif', SANS = '"Albert Sans Variable", sans-serif';
-export function signMaterial({ text, sub, style, color, w, h }) {
+const SERIF = '"Bodoni Moda Variable", serif', SANS = '"Plus Jakarta Sans Variable", sans-serif';
+/** A small painted portrait of the character for the About Me kiosk. */
+function portraitMaterial() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 328; const g = c.getContext('2d'), blob = (f, x, y, rx, ry) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
+  const s = g.createLinearGradient(0, 0, 0, 328); s.addColorStop(0, '#3a2f8f'); s.addColorStop(0.55, '#e0607f'); s.addColorStop(1, '#ffb45e'); g.fillStyle = s; g.fillRect(0, 0, 256, 328); blob('#ffe0a0', 196, 96, 26, 26);
+  g.fillStyle = '#2b2466'; g.beginPath(); g.moveTo(0, 236); g.lineTo(58, 170); g.lineTo(110, 240); g.lineTo(190, 178); g.lineTo(256, 236); g.lineTo(256, 328); g.lineTo(0, 328); g.fill();
+  blob('#e9752c', 128, 330, 96, 74); blob('#c95c22', 128, 262, 50, 22); blob('#c27a55', 128, 190, 54, 58); g.fillStyle = '#1c1533';
+  g.beginPath(); for (const [x, y] of [[70, 196], [52, 150], [72, 142], [66, 104], [98, 118], [116, 76], [138, 112], [172, 88], [172, 126], [206, 138], [186, 160], [188, 198], [172, 168], [146, 160], [128, 170], [104, 156], [86, 170]]) g.lineTo(x, y); g.closePath(); g.fill();
+  blob('#1c1533', 106, 196, 6, 7); blob('#1c1533', 150, 196, 6, 7); g.strokeStyle = '#7a2f35'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.arc(128, 212, 15, 0.35, 2.8); g.stroke();
+  g.strokeStyle = '#e8e2ff'; g.lineWidth = 9; g.beginPath(); g.arc(128, 186, 68, 3.5, 5.92); g.stroke(); for (const x of [66, 190]) { blob('#e8e2ff', x, 196, 14, 22); blob('#5fe0f0', x, 196, 7, 13); }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return new MeshBasicMaterial({ map: t, color: new Color(0.82, 0.8, 0.86) });
+}
+export function signMaterial({ type, text, sub, style, color, w, h }) {
+  if (type === 'portrait') return portraitMaterial();
   const H = 160, W = Math.round((H * w) / h), c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
-  const fit = (t, font, max, size) => { do { g.font = `${font.includes('Sans') ? '700 ' : ''}${size}px ${font}`; size -= 3; } while (g.measureText(t).width > max && size > 12); };
+  const fit = (t, font, max, size) => { do { g.font = `700 ${size}px ${font}`; size -= 3; } while (g.measureText(t).width > max && size > 12); };
   const neon = style === 'neon', gold = style === 'gold';
   if (style === 'banner') { g.fillStyle = '#ffe6c4'; fit(text, SERIF, W * 0.86, 80); g.fillText(text, W / 2, H * 0.62); g.lineWidth = 7; g.strokeStyle = '#ffe6c4'; g.beginPath(); if (text === 'PLAY') { g.moveTo(W * 0.42, H * 0.12); g.lineTo(W * 0.62, H * 0.23); g.lineTo(W * 0.42, H * 0.34); g.closePath(); g.fill(); } else { g.arc(W / 2, H * 0.22, 19, 0, 7); g.stroke(); } } else if (neon) {
     const k = color ?? '#ff7ad0'; fit(text, SANS, W * 0.92, 118); g.letterSpacing = '4px';
@@ -24,15 +36,15 @@ export function signMaterial({ text, sub, style, color, w, h }) {
 
 const W = 160, H = 116;
 const bar = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, Math.max(1, w | 0), Math.max(1, h | 0)); };
-const label = (g, t, y, c, s = 15, f = SERIF) => { g.font = `${s}px ${f}`; g.textAlign = 'center'; g.fillStyle = 'rgba(8,6,24,.75)'; g.fillText(t, W / 2 + 1, y + 1); g.fillStyle = c; g.fillText(t, W / 2, y); };
+const label = (g, t, y, c, s = 15, f = SERIF) => { g.font = `700 ${s}px ${f}`; g.textAlign = 'center'; g.fillStyle = 'rgba(8,6,24,.75)'; g.fillText(t, W / 2 + 1, y + 1); g.fillStyle = c; g.fillText(t, W / 2, y); };
 const sky = (g, a, b, h = H) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H); };
 const title = (id) => projects.find((p) => p.id === id)?.title ?? '';
 
 const art = {
   welcome(g, t) {
     sky(g, '#0a2e44', '#0d4a55'); for (let y = 0; y < H; y += 8) bar(g, 'rgba(95,224,196,.06)', 0, y, W, 1);
-    const n = 'Hey, I’m Simant!', k = Math.min(n.length, Math.floor((t % 9) * 9)); g.font = `21px ${SERIF}`; g.textAlign = 'left'; g.fillStyle = '#c8fff0'; g.fillText(n.slice(0, k), 9, 44); if ((t * 2) % 2 < 1) bar(g, '#ffc46b', 10 + g.measureText(n.slice(0, k)).width, 28, 7, 18);
-    g.font = `600 11px ${SANS}`; g.fillStyle = '#5fe0c4'; g.fillText('Welcome to my little world', 10, 66); bar(g, '#ff8a3c', 10, 82, 76, 17); g.fillStyle = '#2a0f1e'; g.fillText('Press E', 27, 95);
+    const n = 'Hey, I’m Simant!', k = Math.min(n.length, Math.floor((t % 9) * 9)); g.font = `700 20px ${SERIF}`; g.textAlign = 'left'; g.fillStyle = '#c8fff0'; g.fillText(n.slice(0, k), 9, 44); if ((t * 2) % 2 < 1) bar(g, '#ffc46b', 10 + g.measureText(n.slice(0, k)).width, 28, 7, 18);
+    g.font = `600 11px ${SANS}`; g.fillStyle = '#5fe0c4'; g.fillText('Gameplay programmer', 10, 66); bar(g, '#ff8a3c', 10, 82, 76, 17); g.fillStyle = '#2a0f1e'; g.fillText('Press E', 27, 95);
   },
   code(g, t) {
     bar(g, '#141433', 0, 0, W, H); const cols = ['#ff8a3c', '#5fe0c4', '#b9a5ff', '#ffc46b', '#7fb6ff']; const s = Math.floor(t * 1.5);

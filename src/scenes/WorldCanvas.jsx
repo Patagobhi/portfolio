@@ -13,6 +13,9 @@ import Lighting from './Lighting.jsx';
 import Place, { Machines, Scenery } from './Place.jsx';
 import PostFX, { PlainTone } from './PostFX.jsx';
 import ReelCinema from './ReelCinema.jsx';
+import Doors from './Doors.jsx';
+import Scooter from './Scooter.jsx';
+import Fountain from './Fountain.jsx';
 import Lab from '../lab/Lab.jsx';
 import Player from '../player/Player.jsx';
 import CameraRig from '../player/CameraRig.jsx';
@@ -21,6 +24,8 @@ import { places } from '../world/generated/index.js';
 import { indexColliders } from '../systems/collision.js';
 import { world } from '../systems/runtime.js';
 import { placeAt } from '../systems/travel.js';
+import { scooter, park } from '../systems/scooter.js';
+import { doors } from '../systems/doors.js';
 
 function Clock() {
   useFrame((_, dt) => { shared.uTime.value += Math.min(dt, 0.1); });
@@ -51,7 +56,7 @@ function DevCamera() { // look-dev only: window.__cam([x,y,z],[x,y,z],fov)
 
 const LOOK = import.meta.env.DEV && new URLSearchParams(location.search).has('look');
 
-export default function WorldCanvas({ onReady, paused }) {
+export default function WorldCanvas({ onReady }) {
   const quality = useMemo(detectQuality, []);
   const [assetsReady, setReady] = useState(false);
   const set = useStore((s) => s.set);
@@ -60,17 +65,17 @@ export default function WorldCanvas({ onReady, paused }) {
     if (import.meta.env.DEV) import('../systems/debug.js');
     set({ quality: quality.name, loadError: null });
     makeDetail();
-    document.fonts.load('40px Gloock'); document.fonts.load('700 40px "Albert Sans Variable"');
+    document.fonts.load('700 40px "Bodoni Moda Variable"'); document.fonts.load('700 40px "Plus Jakarta Sans Variable"');
     Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => {
       if (!live) return;
-      world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders)]; indexColliders(world.colliders);
-      placeAt('plaza'); setReady(true);
+      world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders), ...doors.flatMap((d) => d.leaves.map((l) => l.col))]; indexColliders(world.colliders);
+      placeAt('plaza'); scooter.follow = false; park(2.5, 7.4, 0.7); setReady(true);
     }).catch((e) => { console.error(e); if (live) set({ loadError: 'The world could not be loaded.' }); });
     return () => { live = false; };
   }, [quality, set]);
 
   return (
-    <Canvas frameloop={paused ? 'never' : 'always'} shadows={quality.shadow ? 'soft' : false} dpr={Math.min(quality.dpr, window.devicePixelRatio || 1)} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
+    <Canvas shadows={quality.shadow ? 'soft' : false} dpr={Math.min(quality.dpr, window.devicePixelRatio || 1)} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
       {assetsReady && (
         <>
           <fog attach="fog" args={['#8a6fc0', 14, 175]} />
@@ -83,6 +88,9 @@ export default function WorldCanvas({ onReady, paused }) {
           <Scenery />
           {['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower'].map((id) => <Place key={id} id={id} />)}
           <Machines />
+          <Doors />
+          <Fountain />
+          <Scooter />
           <ReelCinema />
           <Lab />
           <Player />

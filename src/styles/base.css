@@ -1,39 +1,32 @@
 :root {
-  --abyss: #0b1230;
-  --abyss-2: #131b42;
-  --violet: #3a2566;
-  --orchid: #c2508f;
-  --lagoon: #12766f;
-  --foam: #5fe0c4;
-  --ember: #ff8a3c;
-  --lamp: #ffc46b;
-  --paper: #fff0dc;
-  --paper-dim: #cfc4d6;
-  --serif: 'Gloock', 'Bodoni MT', Didot, serif;
-  --sans: 'Albert Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --ink: #17143a; --ink-2: #57527c; --pearl: #f8f6fc; --mist: #e9e5f5; --line: #d8d2ea;
+  --ember: #ff7a3c; --lamp: #ffc46b;
+  --serif: 'Bodoni Moda Variable', 'Bodoni MT', Didot, serif;
+  --sans: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
-body {
-  margin: 0;
-  background: var(--abyss);
-  color: var(--paper);
-  font-family: var(--sans);
-  font-size: 1rem;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
+body { margin: 0; background: var(--pearl); color: var(--ink); font-family: var(--sans); font-size: 1rem; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow: hidden; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: inherit; }
 img { display: block; max-width: 100%; }
-:focus-visible { outline: 2px solid var(--lamp); outline-offset: 4px; border-radius: 4px; }
-::selection { background: var(--ember); color: var(--abyss); }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-}
-.stage { position: fixed; inset: 0; } .stage canvas { display: block; touch-action: none; }
+:focus-visible { outline: 3px solid var(--ember); outline-offset: 3px; }
+::selection { background: var(--ink); color: var(--pearl); }
+.stage { position: fixed; inset: 0; background: #1b1650; } .stage canvas { display: block; touch-action: none; }
+
+/* Shared controls */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 46px; padding: 10px 24px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 650; font-size: 1rem; line-height: 1.2; text-decoration: none; transition: background .25s, transform .35s var(--ease); }
+.button svg { flex: none; transition: transform .45s var(--ease); } .button:hover { background: #35308a; } .button:hover svg { transform: translateX(4px); } .button:active { transform: scale(.97); }
+.button--big { min-height: 58px; padding: 14px 32px; font-size: 1.08rem; gap: 18px; }
+.button--quiet { background: rgb(255 255 255 / .16); } .button--quiet:hover { background: rgb(255 255 255 / .28); }
+.button--empty { background: none; color: var(--ink-2); box-shadow: inset 0 0 0 1.500px var(--line); font-weight: 560; } .button--empty:hover { background: none; }
+.text-button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 620; font-size: .98rem; transition: color .2s; } .text-button:hover { color: #4a43b8; }
+.round { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--mist); transition: background .2s, color .2s; } .round:hover { background: var(--ink); color: #fff; }
+kbd { display: inline-grid; place-items: center; min-width: 1.85em; height: 1.85em; padding: 0 .5em; border-radius: 7px; font: 700 .8rem/1 var(--sans); color: var(--ink); background: #fff; box-shadow: 0 0 0 1px var(--line), 0 3px 0 #c9c1e0; }
+.bars { display: inline-flex; align-items: center; justify-content: center; gap: 2px; width: 18px; height: 18px; }
+.bars i { width: 2px; border-radius: 2px; background: currentColor; transform: scaleY(.3); transition: transform .4s; } .bars--on i { animation: bar 1.1s ease-in-out infinite alternate; }
+@keyframes bar { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; } }

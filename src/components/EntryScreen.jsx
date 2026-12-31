@@ -6,7 +6,7 @@ import { asset } from '../systems/asset.js';
 import { useStore } from '../systems/store.js';
 import SpotlightVeil from './SpotlightVeil.jsx';
 import SoundToggle from './SoundToggle.jsx';
-import { Mark, Arrow, ArrowOut } from './Icons.jsx';
+import { Arrow } from './Icons.jsx';
 import '../styles/entry.css';
 
 const [left, right] = [profile.siteName.split('.')[0], `.${profile.siteName.split('.')[1]}`];
@@ -18,7 +18,6 @@ export default function EntryScreen({ onRevealed, leaving }) {
   const title = useRef();
   const phase = useStore((s) => s.phase);
   const enter = useStore((s) => s.enter);
-  const openPortfolio = useStore((s) => s.openPortfolio);
   const control = useMemo(() => ({ reveal: 0, parallax: 1 }), []);
 
   // Arrival
@@ -70,9 +69,8 @@ export default function EntryScreen({ onRevealed, leaving }) {
       </div></div>
 
       <header className="corner corner--top">
-        <span className="entry__fade entry__mark"><Mark /><b>{profile.siteName}</b></span>
+        <span className="entry__fade entry__mark"><b>{profile.siteName}</b></span>
         <nav className="entry__fade corner__group" aria-label="Main">
-          {[['about', 'About'], ['projects', 'Projects'], ['reel', 'Trailer'], ['contact', 'Contact']].map(([id, label]) => <button key={id} className="corner-link corner-link--nav" onClick={() => openPortfolio(id)}>{label}</button>)}
           <span className="corner__rule" />
           <SoundToggle />
         </nav>
@@ -83,7 +81,6 @@ export default function EntryScreen({ onRevealed, leaving }) {
         <p className="entry__fade entry__role">{profile.role}</p>
         <p className="entry__fade entry__tag">{profile.tagline}</p>
         <div className="entry__fade"><button className="ember" onClick={enter}><span>Enter my world</span><Arrow /></button></div>
-        <button className="entry__fade corner-link entry__skip" onClick={() => openPortfolio('projects')}>Skip to projects <ArrowOut /></button>
       </section>
 
       <footer className="corner corner--bottom">

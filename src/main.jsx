@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
-import '@fontsource/gloock';
-import '@fontsource-variable/albert-sans';
+import '@fontsource-variable/bodoni-moda';
+import '@fontsource-variable/plus-jakarta-sans';
 import './styles/base.css';
 import App from './App.jsx';
 

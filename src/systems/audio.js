@@ -2,7 +2,7 @@
 import { useStore } from './store.js';
 import { player } from './runtime.js';
 
-let ctx = null, master, bed, timer = 0;
+let ctx = null, master, bed, water, timer = 0;
 const noise = () => { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.2; } return b; };
 let buf;
 function tone(f, t, len, vol, type = 'sine', to = f) {
@@ -19,6 +19,8 @@ const sounds = {
   switch: (t) => { puff(t, 0.12, 0.7, 900, 2); tone(180, t + 0.05, 0.3, 0.14, 'square', 90); },
   travel: (t) => { puff(t, 1.1, 1.1, 300, 1.4, 2600); [392, 523, 659, 988].forEach((f, i) => tone(f, t + 0.1 + i * 0.09, 0.8, 0.055)); },
   enter: (t) => [262, 392, 523, 659, 784].forEach((f, i) => tone(f, t + i * 0.13, 1.6, 0.06)),
+  doorOpen: (t) => { puff(t, 0.08, 0.9, 1400, 3); puff(t + 0.05, 0.75, 0.5, 260, 5, 520); tone(96, t + 0.06, 0.6, 0.05, 'sawtooth', 128); }, doorClose: (t) => { puff(t, 0.5, 0.35, 480, 5, 260); puff(t + 0.52, 0.2, 1.3, 170, 1); },
+  mount: (t) => { puff(t, 0.1, 0.6, 1500, 3); tone(1568, t + 0.05, 0.3, 0.05); tone(2093, t + 0.14, 0.4, 0.045); }, dismount: (t) => { puff(t, 0.16, 0.7, 520, 2); tone(420, t + 0.04, 0.12, 0.05, 'triangle', 300); }, push: (t) => puff(t, 0.26, 0.42, 700, 1.1, 1500),
   step: (t) => puff(t, 0.09, 0.34, 420 + Math.random() * 260, 0.9), jump: (t) => { puff(t, 0.18, 0.4, 500, 1, 1100); tone(260, t, 0.16, 0.05, 'sine', 420); }, land: (t) => { puff(t, 0.16, 0.8, 240, 0.8); },
 };
 export function emit(name) { if (ctx && useStore.getState().sound && ctx.state === 'running') sounds[name]?.(ctx.currentTime); }
@@ -28,6 +30,8 @@ function startBed() {
   bed = ctx.createGain(); bed.gain.value = 1; bed.connect(master);
   const wind = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
   wind.buffer = buf; wind.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0.2; lfo.frequency.value = 0.09; lg.gain.value = 0.09; lfo.connect(lg).connect(g.gain); wind.connect(f).connect(g).connect(bed); wind.start(); lfo.start();
+  const ws = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), hiss = ctx.createBufferSource(), hf = ctx.createBiquadFilter(), hg = ctx.createGain(); water = ctx.createGain(); water.gain.value = 0;
+  ws.buffer = hiss.buffer = buf; ws.loop = hiss.loop = true; ws.playbackRate.value = 1.7; hiss.playbackRate.value = 3.1; wf.type = 'bandpass'; wf.frequency.value = 900; wf.Q.value = 0.5; hf.type = 'highpass'; hf.frequency.value = 2600; hg.gain.value = 2.4; ws.connect(wf).connect(water); hiss.connect(hf).connect(hg).connect(water); water.connect(master); ws.start(); hiss.start(0, 0.7);
   let bar = 0;
   const play = () => {
     if (!useStore.getState().sound || document.hidden) return;
@@ -49,4 +53,6 @@ useStore.subscribe((s, p) => {
 document.addEventListener('pointerdown', (e) => e.target.closest?.('button, a') && emit('click'));
 document.addEventListener('pointerover', (e) => { const b = e.target.closest?.('button, a'); if (b && !b.contains(e.relatedTarget)) emit('hover'); });
 document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (useStore.getState().sound) ctx.resume(); });
+/** The fountain gets louder as you come closer, and is muffled indoors. */
+export function ambience(d, inside) { if (water && ctx.state === 'running') water.gain.setTargetAtTime((1.1 / (1 + (d / 6) ** 2)) * (inside ? 0.25 : 1), ctx.currentTime, 0.25); }
 export const audioState = () => ({ on: useStore.getState().sound, ctx: ctx?.state ?? 'none', timer: !!timer, y: player.y });

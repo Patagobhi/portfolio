@@ -4,7 +4,7 @@ from mathutils import Matrix, Vector
 b = lambda x, y, z: Vector((x, -z, y))
 IMG = os.path.join(ROOT, "public", "images"); sc = bpy.context.scene; rig = bpy.data.objects["RIG_Simant"]
 root = bpy.data.collections["SIMANT_EXE"]; vl = bpy.context.view_layer.layer_collection.children["SIMANT_EXE"]
-CHR = [bpy.data.objects["CHR_Simant"], bpy.data.objects["CHR_CursorBlade"]]
+CHR = [bpy.data.objects["CHR_Simant"]]
 im = sc.render.image_settings; sc.render.resolution_percentage = 100
 
 def cam(name, p, t, fov):

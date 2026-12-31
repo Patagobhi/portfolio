@@ -151,16 +151,6 @@ export async function buildCharacter(file, { raw = false } = {}) {
   skin.setInverseBindMatrices(acc('MAT4', ibm)).setSkeleton(nodes.hips);
   scene.addChild(nodes.hips).addChild(doc.createNode('body').setMesh(doc.createMesh('body').addPrimitive(prim)).setSkin(skin));
 
-  // The cursor: his tool, his light, his logo. Tip points up; origin at the grip.
-  const cur = new Kit(9), shape = [[0, 1.12], [0.36, 0.42], [0.15, 0.43], [0.3, 0.12], [0.17, 0.06], [0.03, 0.37], [-0.15, 0.23]].map(([x, y]) => [x * 0.95, y * 0.95 + 0.05]);
-  const mid = [0.09, 0.62], put = (sc, z) => shape.map(([x, y]) => ({ x: mid[0] + (x - mid[0]) * sc, y: mid[1] + (y - mid[1]) * sc, z }));
-  const { Vector3 } = await import('three'), vv = (a) => a.map((p) => new Vector3(p.x, p.y, p.z)), tri = [[0, 6, 5], [0, 5, 2], [0, 2, 1], [2, 5, 4], [2, 4, 3]];
-  const slabs = (sc, z, c, glow) => { const f = vv(put(sc, z)), b = vv(put(sc, -z)), col = cur.color(c, 0); for (const t of tri) { cur.poly(t.map((i) => f[i]), col, { glow, mat: MAT.smooth }); cur.poly([...t].reverse().map((i) => b[i]), col, { glow, mat: MAT.smooth }); } for (let i = 0; i < 7; i++) { const j = (i + 1) % 7; cur.poly([f[j], f[i], b[i], b[j]], col, { glow, mat: MAT.smooth }); } };
-  slabs(1, 0.032, '#3b1d4d', false); slabs(0.86, 0.046, pal.emberHot, true);
-  cur.beam([0.1, 0.32, 0], [0.235, -0.24, 0], 0.045, 0.045, { round: 8, c: '#3b1d4d', mat: MAT.smooth, bow: 0 });
-  const cm = doc.createMesh('cursor');
-  for (const kind of ['solid', 'glow']) { const g = cur[kind], m = g.p.length / 3, c = new Uint8Array(m * 4), l = new Uint8Array(m * 4); for (let i = 0; i < m; i++) { for (let a = 0; a < 3; a++) c[i * 4 + a] = b8(Math.sqrt(g.c[i * 3 + a])); c[i * 4 + 3] = 255; l[i * 4 + 3] = 255; } cm.addPrimitive(doc.createPrimitive().setMaterial(doc.createMaterial(kind)).setAttribute('POSITION', acc('VEC3', new Float32Array(g.p))).setAttribute('NORMAL', acc('VEC3', new Float32Array(g.n))).setAttribute('TEXCOORD_0', acc('VEC2', packUV(new Float32Array(g.u)), true)).setAttribute('COLOR_0', acc('VEC4', c, true)).setAttribute('_LIGHT', acc('VEC4', l, true))); }
-  scene.addChild(doc.createNode('cursor').setMesh(cm));
   await doc.transform(weld());
   if (!raw) await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
   await io.write(file, doc);

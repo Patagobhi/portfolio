@@ -5,6 +5,9 @@ import { coast, groundHeight, nearestPath } from './terrain.js';
 
 const ENTRY_LINE = (x, z) => z > 4 && z < 27 && Math.abs(x - 0.6) < 5.2 + (z - 4) * 0.12; // keep the entry shot open
 
+/** Keep the view of every front door open. */
+const doorstep = (x, z, pad = 0) => locations.some((l) => { if (!l.foot) return false; const dx = x - l.x, dz = z - l.z, c = Math.cos(l.yaw), s = Math.sin(l.yaw), u = dx * c - dz * s, v = dx * s + dz * c; return v > 0 && v < 21 && Math.abs(u) < 5.4 + pad + v * 0.08; });
+
 export function scatter() {
   const r = rng(2026), out = {}, colliders = [], taken = [];
   const put = (type, x, z, s, yaw = r() * 6.283, sink = 0) => (out[type] ??= []).push(x, groundHeight(x, z) - sink, z, yaw, s);
@@ -12,10 +15,12 @@ export function scatter() {
   const siteGap = (x, z) => Math.min(...locations.map((l) => Math.hypot(x - l.x, z - l.z) - l.radius));
   const spot = (max = 60) => { const a = r() * 6.283, q = Math.sqrt(r()) * max; return [Math.cos(a) * q, Math.sin(a) * q, a, q]; };
   const tree = (x, z, type, s) => {
+    if (doorstep(x, z, 1)) return;
     put(type, x, z, s, undefined, 0.12); taken.push([x, z, 1.5 * s]);
     const y = groundHeight(x, z); colliders.push({ t: 'c', x, z, r: 0.42 * s, y0: y - 1, y1: y + 4 * s });
   };
   const boulder = (x, z, type, s) => {
+    if (doorstep(x, z)) return;
     put(type, x, z, s, undefined, 0.1 * s); taken.push([x, z, s * 1.05]);
     const y = groundHeight(x, z); colliders.push({ t: 'c', x, z, r: s * 0.86, y0: y - 1, y1: y + s * { rockA: 0.72, rockB: 1.25, rockC: 0.55 }[type] });
   };
