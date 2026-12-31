@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Object3D } from 'three';
 import { SUN } from './atmosphere.js';
+import { shared } from './materials.js';
 import { player } from '../systems/runtime.js';
 
 /** One sun with one shadow map that follows the player in whole-texel steps, plus a violet/teal sky fill. */
@@ -11,6 +12,7 @@ export default function Lighting({ shadow }) {
     const s = (v) => Math.round(v / (texel * 8)) * texel * 8;
     target.position.set(s(player.x), Math.max(0, Math.round((player.y - 6) / 4) * 4), s(player.z - 5)); // follows him up the climb and round the wheel
     target.updateMatrixWorld();
+    ref.current.intensity = 4.1 + 0.34 * Math.sin(shared.uTime.value * 0.11) + 0.16 * Math.sin(shared.uTime.value * 0.047 + 2); // thin cloud passing over the sun
     ref.current.position.copy(target.position).addScaledVector(SUN, 80);
   });
   return (

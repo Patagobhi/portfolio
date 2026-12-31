@@ -17,6 +17,7 @@ import ReelCinema from './ReelCinema.jsx';
 import Doors from './Doors.jsx';
 import Scooter from './Scooter.jsx';
 import Arrival from './Arrival.jsx';
+import Air from './Air.jsx';
 import Fountain from './Fountain.jsx';
 import Visibility, { Outdoors } from './visibility.js';
 import Climb from '../climb/Climb.jsx';
@@ -99,6 +100,7 @@ export default function WorldCanvas({ onReady }) {
             <Flora lod={quality.treeLod} />
             <Scenery />
             <Fountain />
+            <Air amount={quality.particles} />
             <ReelCinema />
             <Climb />
             <Wheel />
