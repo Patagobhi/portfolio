@@ -9,9 +9,11 @@ import { scatter, flagstones } from '../../src/world/scatter.js';
 import { locations } from '../../src/data/locations.js';
 import { clamp, lerp, noise3, smooth } from '../../src/world/math.js';
 import { pal } from '../../src/world/palette.js';
+import { steps, moves, place, YAW } from '../../src/data/climb.js';
+import { WHEEL } from '../../src/data/wheel.js';
 import { Color } from 'three';
 
-const places = Object.fromEntries(['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower'].map((id) => [id, JSON.parse(readFileSync(`src/world/generated/${id}.json`))]));
+const places = Object.fromEntries(['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'climb', 'wheel'].map((id) => [id, JSON.parse(readFileSync(`src/world/generated/${id}.json`))]));
 const OUT = 'blender-projects/_import';
 mkdirSync(OUT, { recursive: true });
 // The base sculpt comes from tools/models/character.mjs; Blender rigs, animates and exports the shipped file.
@@ -44,5 +46,5 @@ d.createScene().addChild(d.createNode('terrain').setMesh(d.createMesh('terrain')
 await io.write(`${OUT}/terrain.glb`, d);
 
 const inst = { ...scatter().instances, ...flagstones(pathLines) };
-writeFileSync(`${OUT}/layout.json`, JSON.stringify({ locations, machines: Object.fromEntries(Object.entries(places.arcade.anchors).filter(([k]) => k.startsWith('machine:')).map(([k, v]) => [k.slice(8), v])), lights: Object.values(places).flatMap((p) => p.lights), signs: Object.fromEntries(Object.entries(places).map(([k, p]) => [k, p.signs.filter((q) => q.type === 'text')])), instances: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, Array.from(v, (n) => Math.round(n * 1e3) / 1e3)])) }));
+writeFileSync(`${OUT}/layout.json`, JSON.stringify({ locations, wheel: WHEEL, climb: steps.filter(moves).map((s) => ({ node: s.turn ? `gear${s.i}` : `${s.kind}${s.i}`, p: place(s.x, s.y, s.z), yaw: YAW + s.ry })), machines: Object.fromEntries(Object.entries(places.arcade.anchors).filter(([k]) => k.startsWith('machine:')).map(([k, v]) => [k.slice(8), v])), lights: Object.values(places).flatMap((p) => p.lights), signs: Object.fromEntries(Object.entries(places).map(([k, p]) => [k, p.signs.filter((q) => q.type === 'text')])), instances: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, Array.from(v, (n) => Math.round(n * 1e3) / 1e3)])) }));
 console.log('ready', readdirSync(OUT).join(' '));

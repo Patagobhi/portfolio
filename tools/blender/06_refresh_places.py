@@ -6,8 +6,8 @@ IMP = os.path.join(ROOT, "blender-projects", "_import"); layout = json.load(open
 sc = bpy.data.scenes["Scene"]; bpy.context.window.scene = sc
 C = Matrix.Rotation(math.radians(90), 4, "X"); b = lambda x, y, z: Vector((x, -z, y))
 MAT = {"solid": bpy.data.materials["M_PaintedSurface"], "glow": bpy.data.materials["M_WindowGlow"], "terrain": bpy.data.materials["M_Terrain"]}
-TITLE = {"plaza": "BLD_SpawnPlaza", "studio": "BLD_DeveloperStudio", "arcade": "BLD_ProjectArcade", "lab": "BLD_PrototypeLab", "hall": "BLD_AchievementHall", "tower": "BLD_ContactTower"}
-NEW = {"plaza": "BLD_FountainPlaza", "studio": "BLD_Skills", "arcade": "BLD_Projects", "lab": "BLD_GameplaySystems", "hall": "BLD_Achievements", "tower": "BLD_Contact"}
+TITLE = {"plaza": "BLD_SpawnPlaza", "studio": "BLD_DeveloperStudio", "arcade": "BLD_ProjectArcade", "lab": "BLD_PrototypeLab", "hall": "BLD_AchievementHall", "tower": "BLD_ContactTower", "wheel": "BLD_SunsetWheel"}
+NEW = {"plaza": "BLD_FountainPlaza", "studio": "BLD_Skills", "arcade": "BLD_Projects", "lab": "BLD_GameplaySystems", "hall": "BLD_Achievements", "tower": "BLD_Contact", "wheel": "BLD_SunsetWheel"}
 def move(o, c):
     for k in list(o.users_collection): k.objects.unlink(o)
     c.objects.link(o)
@@ -19,6 +19,18 @@ def load(name):
         o.data.transform(o.matrix_basis); o.matrix_basis = Matrix.Identity(4); o.rotation_mode = "XYZ"
     return objs
 sign = bpy.data.materials["M_SignLetters"]
+buildings = bpy.data.collections["03_BUILDINGS"]
+def collection(name, parent=buildings):
+    c = bpy.data.collections.get(name)
+    if not c: c = bpy.data.collections.new(name); parent.children.link(c)
+    return c
+for n in ("BLD_SunsetWheel", "BLD_SkyClimb"): collection(n)
+world = lambda x, y, z, yaw=0: Matrix.Translation(b(x, y, z)) @ Matrix.Rotation(yaw, 4, "Z")   # a web position and heading in Blender's axes
+# source meshes of the plants and rocks, then the far scenery: same objects, new shapes
+for o in load("flora"):
+    t = bpy.data.objects.get("SRC_" + o.name.split(".")[0])
+    if t and o.type == "MESH": t.data = o.data
+    bpy.data.objects.remove(o, do_unlink=True)
 for l in layout["locations"]:
     c = bpy.data.collections.get(TITLE[l["id"]]) or bpy.data.collections[NEW[l["id"]]]
     for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
@@ -34,11 +46,36 @@ for l in layout["locations"]:
                 d.location = b(x + side * w * cy / 2, y, z - side * w * sy / 2); d.rotation_euler = (0, 0, door["yaw"] + (0 if side < 0 else math.pi))
                 if side < 0: move(d, c)
         elif k == l["id"]: o.matrix_basis = M @ o.matrix_basis; o.name = NEW[l["id"]]; move(o, c)
-        else: bpy.data.objects.remove(o, do_unlink=True)                                   # the lab's moving parts are already in the project
+        elif k == l["id"] + "In": o.matrix_basis = M @ o.matrix_basis; o.name = NEW[l["id"]] + "_Interior"; move(o, c)
+        elif l["id"] == "wheel":                                                         # the turning part at its axle, ten cabins hanging level
+            W = layout["wheel"]
+            if k == "rotor": o.matrix_basis = M @ world(0, W["hub"], 0); o.name = "WHEEL_Rotor"; move(o, c)
+            elif k.startswith("cabin"):
+                for n in (int(k[5:]), int(k[5:]) + 5):
+                    d = o if n < 5 else o.copy(); a = n / W["n"] * math.tau
+                    if n >= 5: c.objects.link(d)
+                    d.name = f"WHEEL_Cabin_{n}"; d.matrix_basis = M @ world(math.cos(a) * W["R"], W["hub"] + math.sin(a) * W["R"], 0)
+                    if n < 5: move(d, c)
+            else: bpy.data.objects.remove(o, do_unlink=True)
+        else: bpy.data.objects.remove(o, do_unlink=True)
     for i, s in enumerate(layout["signs"][l["id"]]):
         if not s.get("text"): continue
         m = s["m"]; S = Matrix([[m[r + 4 * q] for q in range(4)] for r in range(4)]); cu = bpy.data.curves.new("SIGN_" + s["text"], "FONT"); cu.body = s["text"]; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.materials.append(sign)
         o = bpy.data.objects.new(f"SIGN_{l['id']}_{i:02d}_{s['text']}", cu); c.objects.link(o); bpy.context.view_layer.update(); k = min(s["w"] * .86 / max(o.dimensions.x, .01), s["h"] * .62 / max(o.dimensions.y, .01)); o.matrix_world = M @ C @ S @ Matrix.Translation((0, 0, .012)) @ Matrix.Scale(k, 4)
+for o in load("scenery"):
+    t = bpy.data.objects.get({"mountains": "ENV_PeachMountains", "keel": "TER_IslandKeel"}.get(o.name.split(".")[0], ""))
+    if t: t.data = o.data
+    bpy.data.objects.remove(o, do_unlink=True)
+# the Sky Climb round the lab's mast; the machines it replaced stay in the project, put away
+c = bpy.data.collections["BLD_SkyClimb"]; lab = next(l for l in layout["locations"] if l["id"] == "lab"); at = {m["node"]: m for m in layout["climb"]}
+for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
+for o in load("climb"):
+    k = o.name.split(".")[0]
+    if k == "climb": o.matrix_basis = world(lab["x"], lab["y"], lab["z"], lab["yaw"]); o.name = "CLIMB_Route"; move(o, c)
+    elif k in at: m = at[k]; o.matrix_basis = world(*m["p"], m["yaw"]); o.name = "CLIMB_" + k; move(o, c)
+    else: bpy.data.objects.remove(o, do_unlink=True)
+old = collection("ARCHIVE_LabMachines"); old.hide_viewport = old.hide_render = True
+for o in [o for o in bpy.data.objects if o.name.startswith("PRP_Lab_")]: move(o, old)
 for o in load("terrain"):
     t = bpy.data.objects["TER_Island"]; o.data.materials.clear(); o.data.materials.append(MAT["terrain"])
     for p in o.data.polygons: p.use_smooth = True

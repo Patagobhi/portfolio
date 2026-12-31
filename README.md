@@ -4,7 +4,7 @@
 
 **Live: https://patagobhi.github.io/portfolio/**
 
-An explorable 3D portfolio for **Simant Pandit**, gameplay programmer. The island is the navigation: walk or ride a kick scooter to each building, open its door, and press E on what is inside.
+An explorable 3D portfolio for **Simant Pandit**, gameplay programmer. The island is the navigation: walk or ride a kick scooter to each building, open its door, and press E on what is inside. There is also a 31-metre climb to try and a Ferris wheel to ride.
 
 ![The Devgrounds](docs/renders/hero.webp)
 
@@ -27,7 +27,8 @@ Requires Node 20.19 or newer.
 | E | Interact |
 | R | Get on or off the scooter |
 | M / Esc | Map / menu |
-| Touch | Tap to walk, drag to look, tap the prompt to interact, tap the minimap to travel |
+| Touch | Left stick to move, or tap the ground to walk there; drag to look; buttons for jump, sprint, scooter and interact; tap the minimap to travel |
+| Gamepad | Left stick to move, right stick to look |
 
 ## Add your links
 
@@ -54,10 +55,17 @@ It then plays at the open-air cinema. Nothing loads until someone presses play. 
 
 Put project screenshots in `public/images/projects/`.
 
+## Music
+
+*Lanterns at Dusk* is an original piece written for this site. It plays once after you enter the world, then stops and leaves the wind and water; it never loops. Sound, music volume and world volume are in the settings menu.
+
+- `public/audio/`: the finished piece as OGG, with an MP3 for browsers that need it.
+- `tools/music/lanterns_at_dusk.py`: the score and the instruments. Run it with any Python that has numpy to render a WAV.
+
 ## 3D assets
 
 - `blender-projects/simant-exe.blend`: the full scene, character rig and animations.
-- `tools/models/`: buildings with their interiors, doors, the fountain, the scooter, plants and props, built with `npm run assets`.
+- `tools/models/`: buildings with their interiors, doors, the fountain, the scooter, the climb, the Ferris wheel, plants and props, built with `npm run assets`.
 - `tools/blender/`: scripts for the character, the cinema, the entry controller and its floating objects. After re-exporting from Blender, run `node tools/blender/finish-export.mjs character reel entry` to compress the results into `public/models/`.
 
 ## Publish on GitHub Pages

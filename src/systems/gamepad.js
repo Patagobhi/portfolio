@@ -10,7 +10,7 @@ const focusable = () => {
   const root = document.querySelector('.dialog') ?? document.querySelector('.entry:not(.is-leaving), .browse, .loading.is-error'); if (!root) return [];
   return [...root.querySelectorAll('button, a[href], input, [tabindex="0"]')].filter((n) => !n.disabled && n.offsetParent);
 };
-function step(d) { const l = focusable(); if (!l.length) return; const i = l.indexOf(document.activeElement); l[i < 0 ? 0 : (i + d + l.length) % l.length].focus({ focusVisible: true }); }
+function step(d) { const l = focusable(); if (!l.length) return; const i = l.indexOf(document.activeElement); (i < 0 ? l.find((n) => !n.closest('.dialog__close')) ?? l[0] : l[(i + d + l.length) % l.length]).focus({ focusVisible: true }); }
 function nudge(d) { // left and right change a slider, otherwise they move the highlight
   const el = document.activeElement; if (el?.type !== 'range') return step(d);
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, Number(el.value) + d * Number(el.step || 1)); el.dispatchEvent(new Event('input', { bubbles: true }));

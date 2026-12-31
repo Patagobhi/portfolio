@@ -16,7 +16,7 @@ world behind the clouds; small objects drifting at different depths; one dark bu
 The entry is bright and the world is dusk: the portal joins them. The picture inside it is a still of the live world, taken from
 the exact pose the live camera starts from, so opening the portal turns the still into the game without a cut. Then he drops onto
 the plaza. To retake the still, open `?look&quality=high` in development and save `await __shot(1920, 1080)` as
-`public/images/entry/world.webp`.
+`public/images/entry/world.webp` and `await __depth(960, 540)` as `depth.webp`.
 
 | Token | Hex | Use |
 |---|---|---|
@@ -39,7 +39,8 @@ tools/  (Node, offline)          src/  (browser)
   lib/bake.mjs  AO + lamps -->     scenes/      R3F world, lazily imported
   *.glb (meshopt)          -->     systems/     store, input, collision, doors, scooter, rooms, audio
                                    player/      character controller, follow camera
-                                   lab/         the four working prototypes
+                                   climb/       the Sky Climb: run, checkpoints, moving parts
+                                   wheel/       the Ferris wheel: ride states, cabins, bulbs
                                    ui/          HUD, minimap, map, panels, no-3D fallback
                                    data/        ALL editable copy and links
                                    world/       pure maths shared by both sides (terrain height, layout, noise)
@@ -66,7 +67,8 @@ Buildings and plants are edited in `tools/models/`, not in Blender: the `.blend`
 ## 5. Assets
 
 Everything is original and generated in this repository: no third-party models, textures or audio.
-Audio is synthesised in the browser with Web Audio. Fonts are SIL OFL 1.1 (Bodoni Moda, Plus Jakarta Sans) via Fontsource.
+Footsteps, doors, wind and water are synthesised in the browser with Web Audio. The music is one original piece composed and rendered by
+`tools/music/lanterns_at_dusk.py`. Ambient occlusion on High uses the `n8ao` package (CC0). Fonts are SIL OFL 1.1 (Bodoni Moda, Plus Jakarta Sans) via Fontsource.
 Still needed from Simant: project screenshots, gameplay video, resume PDF.
 
 ## 6. Layout and cameras
@@ -75,9 +77,32 @@ Still needed from Simant: project screenshots, gameplay video, resume PDF.
                  CONTACT (lighthouse, N)
         SKILLS (NW)            PROJECTS (NE)
                   \            /
- ACHIEVEMENTS (W) -- FOUNTAIN, ABOUT ME -- GAMEPLAY SYSTEMS (E)
+ ACHIEVEMENTS (W) -- FOUNTAIN, ABOUT ME -- SKY CLIMB (E)
                        |
                  entry camera (S), looking north
+                       |
+                 SUNSET WHEEL (far S)
 ```
 
 The entry camera looks north over the plaza: fountain in the centre, Skills left, Projects right, the Contact lighthouse behind.
+
+## 7. Only drawing what can be seen
+
+- **Rooms** are drawn only when their door is open, the visitor is inside, or the building has open windows. From inside a closed room the outdoors is not drawn.
+- **Occlusion culling**: buildings more than 42 m away are tested with WebGL 2 occlusion queries and skipped while something hides them. This is in addition to three.js frustum culling. See `src/scenes/visibility.js`.
+- Trees switch to light versions with distance, small plants drop out, and grass, plants, leaves and birds are instanced. Models load after the entry screen.
+- Textures are not GPU-compressed (KTX2). Colour lives in vertex colours, so the few textures in use are too small to benefit.
+- In development, `__cost(position, target)` measures a view and `__cullTest()` compares pictures with culling on and off.
+
+## 8. Character contact
+
+Feet, hands and head are solved after the animation with two-bone IK. Feet follow the ground and stairs, hands hold the scooter bar, the ledge being climbed and the cabin rail, and the head turns to what can be used.
+
+## 9. References studied
+
+Used for construction and proportion, not copied.
+
+- Props: [stylized minecart](https://80.lv/articles/how-to-make-a-stylized-game-ready-minecart-prop-using-hand-painted-textures), [stylized coffin](https://80.lv/articles/how-to-turn-the-concept-of-a-coffin-into-a-stylized-and-detailed-3d-prop)
+- Buildings: [hand-painted tavern](https://80.lv/articles/using-hand-painting-techniques-to-texture-a-d-d-inspired-tavern), [fantasy town](https://80.lv/articles/making-a-stylized-fantasy-town-in-blender-substance-3d-unreal-engine), [stylized cottage](https://80.lv/articles/building-wayfinder-inspired-stylized-french-cottage-environment/)
+- Ferris wheel: [mechanism](https://www.firgelliauto.com/blogs/mechanisms/ferris-wheel)
+- Jump feel: [coyote time and buffering](https://uhiyama-lab.com/en/notes/unity/unity-jump-feel-coyote-time-buffer/), [Celeste's forgiving jumps](https://www.gamespot.com/articles/celeste-dev-explains-how-they-made-their-game-feel/1100-6474775/)
