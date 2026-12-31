@@ -62,7 +62,7 @@ function Shards() {
   useFrame(({ clock }, dt) => {
     if (!near(60)) return; const t = clock.elapsedTime;
     for (const [i, m] of list.entries()) {
-      const mv = world.movers.find((v) => v.s?.i === m.s.i), x = mv?.x ?? m.p[0], z = mv?.z ?? m.p[2], got = run.shards.has(m.s.i); m.k = damp(m.k, got ? 0 : 1, 9, dt); m.obj.visible = m.k > 0.02; m.obj.position.set(x, m.p[1] + Math.sin(t * 1.4 + i) * 0.09 + (1 - m.k) * 1.4, z); m.obj.rotation.y = t * 0.9 + i + (1 - m.k) * 9; m.obj.scale.setScalar(m.k * 1.05);
+      const mv = world.movers.find((v) => v.s?.i === m.s.i), x = mv?.x ?? m.p[0], z = mv?.z ?? m.p[2], got = run.shards.has(m.s.i); m.k = damp(m.k, got ? 0 : 1, 9, dt); m.obj.visible = m.k > 0.02; m.obj.position.set(x, m.p[1] + Math.sin(t * 1.4 + i) * 0.09 + (1 - m.k) * 1.4, z); m.obj.rotation.y = t * 0.9 + i + (1 - m.k) * 9; m.obj.scale.setScalar(m.k * 0.78);
       if (!got && Math.hypot(player.x - x, player.y + 0.9 - m.p[1], player.z - z) < 0.95) collect(m.s.i);
     }
   });

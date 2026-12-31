@@ -13,20 +13,17 @@ export const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMes
 export const packUV = (uv) => Uint16Array.from(uv, (v) => Math.round(clamp((v + 16) / 64) * 65535));
 const b8 = (v) => Math.round(clamp(v) * 255);
 
-/** parts: { name: { kit, bake?: opts|false, at?: [x,y,z] } } */
+/** parts: { name: { kit, bake?: opts|false, at?: [x,y,z], split?: (x,y,z) => boolean } }. Triangles wholly inside `split` go to a node called `<name>In`, so rooms can be skipped while nobody can see them. */
 export async function writeGLB(file, parts, { extras } = {}) {
   const doc = new Document().setLogger(new Logger(Logger.Verbosity.ERROR)), buf = doc.createBuffer(), scene = doc.createScene();
   const mats = { solid: doc.createMaterial('solid'), glow: doc.createMaterial('glow') };
   let tris = 0;
   for (const [name, part] of Object.entries(parts)) {
-    const node = doc.createNode(name).setTranslation(part.at ?? [0, 0, 0]);
-    const mesh = doc.createMesh(name);
+    const halves = part.split ? [name, `${name}In`] : [name], meshes = halves.map((h) => doc.createMesh(h));
     for (const kind of ['solid', 'glow']) {
       const g = part.kit[kind], n = g.p.length / 3;
       if (!n) continue;
       tris += n / 3;
-      const prim = doc.createPrimitive().setMaterial(mats[kind]);
-      const attr = (sem, type, arr, norm = false) => prim.setAttribute(sem, doc.createAccessor().setBuffer(buf).setType(type).setNormalized(norm).setArray(arr));
       const baked = kind === 'solid' && part.bake !== false ? bake(g, [...part.kit.lights, ...(part.lights ?? [])], part.bake) : null;
       const col = new Uint8Array(n * 4), lt = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) {
@@ -35,12 +32,18 @@ export async function writeGLB(file, parts, { extras } = {}) {
         col[i * 4 + 3] = baked ? b8(baked.ao[i]) : g.ao ? b8(g.ao[i]) : 255;
         lt[i * 4 + 3] = b8(g.m[i]);
       }
+      const side = part.split && Uint8Array.from({ length: n / 3 }, (_, t) => [0, 3, 6].every((o) => part.split(g.p[t * 9 + o], g.p[t * 9 + o + 1], g.p[t * 9 + o + 2])));
+      for (const [h, mesh] of meshes.entries()) {
+      const keep = side && Array.from(side.keys()).filter((t) => side[t] === h), take = (arr, k) => { if (!keep) return arr; const out = new arr.constructor(keep.length * 3 * k); keep.forEach((t, i) => { for (let j = 0; j < 3 * k; j++) out[i * 3 * k + j] = arr[t * 3 * k + j]; }); return out; }; if (keep && !keep.length) continue;
+      const prim = doc.createPrimitive().setMaterial(mats[kind]), size = { VEC2: 2, VEC3: 3, VEC4: 4, SCALAR: 1 };
+      const attr = (sem, type, arr, norm = false) => prim.setAttribute(sem, doc.createAccessor().setBuffer(buf).setType(type).setNormalized(norm).setArray(take(arr, size[type])));
       attr('POSITION', 'VEC3', new Float32Array(g.p)); attr('NORMAL', 'VEC3', new Float32Array(g.n)); attr('TEXCOORD_0', 'VEC2', packUV(g.u), true);
       attr('COLOR_0', 'VEC4', col, true); attr('_LIGHT', 'VEC4', lt, true);
       if (g.w) attr('_SWAY', 'SCALAR', new Uint8Array(g.w.map(b8)), true);
       mesh.addPrimitive(prim);
+      }
     }
-    node.setMesh(mesh); scene.addChild(node);
+    halves.forEach((h, i) => scene.addChild(doc.createNode(h).setTranslation(part.at ?? [0, 0, 0]).setMesh(meshes[i])));
   }
   if (extras) scene.setExtras(extras);
   await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));

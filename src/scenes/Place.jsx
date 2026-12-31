@@ -1,10 +1,12 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three';
 import { solidMaterial, glowMaterial } from './materials.js';
 import { signMaterial, screenMaterial } from './screens.js';
 import { model } from './assets.js';
 import { byId } from '../data/locations.js';
+import { roomAt } from '../systems/rooms.js';
+import { watch } from './visibility.js';
 import { places, machines } from '../world/generated/index.js';
 
 let solid, glow;
@@ -39,19 +41,22 @@ export function Signs({ list }) {
 }
 
 export default function Place({ id }) {
-  const l = byId[id];
-  const object = useMemo(() => dress(model(id, id)), [id]);
+  const l = byId[id], c = Math.cos(l.yaw), s = Math.sin(l.yaw), inside = useRef(), outer = useRef(), indoor = !!places[id].anchors.room;
+  const { object, room, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: dress(model(id, id)), room: indoor ? dress(model(id, `${id}In`)) : null, out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
+  useEffect(() => watch(id, outer.current, inside.current), [id]);
   return (
-    <group position={[l.x, l.y, l.z]} rotation-y={l.yaw}>
+    <group ref={outer} position={[l.x, l.y, l.z]} rotation-y={l.yaw}>
       <primitive object={object} />
-      <Signs list={places[id].signs} />
+      <Signs list={out} />
+      {room && <group ref={inside}><primitive object={room} /><Signs list={within} /></group>}
     </group>
   );
 }
 
 export function Machines() {
   const items = useMemo(() => Object.keys(machines).map((id) => ({ id, a: places.arcade.anchors[`machine:${id}`], object: dress(model('machines', id)) })), []);
-  return items.map(({ id, a, object }) => <group key={id} position={a.p} rotation-y={a.yaw}><primitive object={object} /><Signs list={machines[id].signs} /></group>);
+  const ref = useRef(); useEffect(() => watch('machines', null, ref.current, 'arcade'), []);
+  return <group ref={ref}>{items.map(({ id, a, object }) => <group key={id} position={a.p} rotation-y={a.yaw}><primitive object={object} /><Signs list={machines[id].signs} /></group>)}</group>;
 }
 
 export function Scenery() {

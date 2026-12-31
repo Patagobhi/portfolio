@@ -10,8 +10,9 @@ import { roomAt } from './rooms.js';
 import { run } from '../climb/run.js';
 import { ride } from '../wheel/ride.js';
 import * as climb from '../data/climb.js';
+import { cull } from '../scenes/visibility.js';
 
-window.__sim = { ...runtime, store: useStore, ...collision, placeAt, travelTo, points, interact, doors, toggleDoor, scooter, toggleScooter, roomAt, run, ride, climb };
+window.__sim = { ...runtime, store: useStore, ...collision, placeAt, travelTo, points, interact, doors, toggleDoor, scooter, toggleScooter, roomAt, run, ride, climb, cull };
 
 // Contact sheet for reviewing poses and places: snap() photographs the player from beside him, shoot() any view, show() lays the pictures over the page.
 const S = window.__sim, wait = (ms) => new Promise((r) => setTimeout(r, ms)), frame = () => new Promise((r) => requestAnimationFrame(r)); let sheet = null, cell = 0;
@@ -50,4 +51,17 @@ window.__climb = async (from = 0, to = S.climb.steps.length - 1, tries = 4) => {
     log.push(`${i}>${i + 1} ${a.kind}>${b.kind} ${ok ? (n > 1 ? `try ${n}` : 'ok') : 'FAIL'}${how}`); if (!ok) { put(b); await wait(200); }
   }
   q.y = 0; return { time: ((performance.now() - T0) / 1000).toFixed(1), bad: log.filter((l) => !l.endsWith('ok')), log };
+};
+
+/** Frame cost from a place: median and slowest-twentieth frame time, draw calls and triangles of one whole frame. */
+window.__cost = async (p, t, n = 70) => { window.__cam(p, t, 54); await wait(700); const info = window.__gl?.info; if (info) { info.autoReset = false; info.reset(); } const f = []; let l = performance.now(); for (let i = 0; i < n; i++) { await frame(); const k = performance.now(); f.push(k - l); l = k; } f.sort((a, b) => a - b); const r = { ms: +f[n >> 1].toFixed(1), p95: +f[Math.floor(n * 0.95)].toFixed(1), calls: info && Math.round(info.render.calls / n), tris: info && Math.round(info.render.triangles / n / 1000) + 'k', hidden: [...S.cull.hidden] }; if (info) info.autoReset = true; return r; };
+
+/** Walks the camera round the island, and compares each view with culling on and off. Any difference means something visible was hidden. */
+window.__cullTest = async (n = 24) => {
+  const g = Object.assign(document.createElement('canvas'), { width: 160, height: 90 }).getContext('2d', { willReadFrequently: true }), src = document.querySelector('.stage canvas'), pic = async () => { await frame(); g.drawImage(src, 0, 0, 160, 90); return g.getImageData(0, 0, 160, 90).data; }; const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.39996, r = 14 + 40 * Math.sqrt((i + 0.5) / n), x = Math.cos(a) * r, z = Math.sin(a) * r, y = S.world.ground.at(x, z), t = a + 2.4 + (i % 5) * 0.4; Object.assign(S.player, { x, z, y, vx: 0, vz: 0, vy: 0, grounded: true }); S.cull.off = false; window.__cam([x, y + 1.9, z], [x + Math.cos(t) * 10, y + 2.3, z + Math.sin(t) * 10], 60); await wait(220); const on = await pic(), hid = [...S.cull.hidden]; S.cull.off = true; await wait(60); const off = await pic(), off2 = (await wait(60), await pic()); S.cull.off = false;
+    let d = 0, noise = 0; for (let k = 0; k < on.length; k += 4) { if (Math.abs(on[k] - off[k]) + Math.abs(on[k + 1] - off[k + 1]) + Math.abs(on[k + 2] - off[k + 2]) > 70) d++; if (Math.abs(off2[k] - off[k]) + Math.abs(off2[k + 1] - off[k + 1]) + Math.abs(off2[k + 2] - off[k + 2]) > 70) noise++; } out.push({ i, hid, d, noise });
+  }
+  return { views: n, withHidden: out.filter((o) => o.hid.length).length, hiddenTotal: out.reduce((q, o) => q + o.hid.length, 0), worst: out.map((o) => o.d - o.noise).sort((p, q) => q - p).slice(0, 4), list: out.filter((o) => o.hid.length).map((o) => `${o.i}:${o.hid.join('+')} d${o.d} n${o.noise}`) };
 };

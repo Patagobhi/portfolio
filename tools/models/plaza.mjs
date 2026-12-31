@@ -42,9 +42,9 @@ export function plaza() {
   const px = 4.7, pz = 3.4;
   k.at(px, 0, pz, (q) => {
     q.beam([0, -0.4, 0], [0, 3.15, 0], 0.22, 0.22, { c: pal.wood }); q.collide(0, 0, 0.22, 3); q.lathe(0, 3.13, 0, [[0.2, 0], [0.13, 0.14], [0.001, 0.32]], { n: 6, c: pal.cloth, mat: MAT.wood });
-    [['studio', 'SKILLS', '#2d9c94'], ['arcade', 'PROJECTS', '#c2508f'], ['tower', 'CONTACT', '#cf6b46'], ['hall', 'ACHIEVEMENTS', '#a8691e'], ['lab', 'SYSTEMS', '#4a6fb0']].forEach(([id, t, c], i) => {
+    [['studio', 'SKILLS', '#2d9c94'], ['arcade', 'PROJECTS', '#c2508f'], ['tower', 'CONTACT', '#cf6b46'], ['hall', 'ACHIEVEMENTS', '#a8691e'], ['lab', 'SKY CLIMB', '#4a6fb0'], ['wheel', 'WHEEL', '#9a5fb0']].forEach(([id, t, c], i) => {
       const l = byId[id], dir = Math.atan2(l.x - px, l.z - pz), L = 0.75 + t.length * 0.105;
-      q.at(0, 2.8 - i * 0.36, 0, (s) => { s.beam([0.08, 0, 0], [L, 0, 0], 0.09, 0.29, { c, bow: 0, seg: 1 }); s.beam([L - 0.04, 0, 0], [L + 0.22, 0, 0], 0.08, 0.29, { c, taper: 0.15, bow: 0, seg: 1 }); for (const f of [1, -1]) s.at((L + 0.2) / 2, -0.065, 0.045 * f, (e) => letters(e, t, { size: 0.18, depth: 0.012, c: '#fff0dc' }), { ry: f > 0 ? 0 : Math.PI }); }, { ry: dir - Math.PI / 2 });
+      q.at(0, 2.86 - i * 0.34, 0, (s) => { s.beam([0.08, 0, 0], [L, 0, 0], 0.09, 0.29, { c, bow: 0, seg: 1 }); s.beam([L - 0.04, 0, 0], [L + 0.22, 0, 0], 0.08, 0.29, { c, taper: 0.15, bow: 0, seg: 1 }); for (const f of [1, -1]) s.at((L + 0.2) / 2, -0.065, 0.045 * f, (e) => letters(e, t, { size: 0.18, depth: 0.012, c: '#fff0dc' }), { ry: f > 0 ? 0 : Math.PI }); }, { ry: dir - Math.PI / 2 });
     });
   });
   for (const [x, z, d] of [[-6.9, -3.4, 1.2], [6.8, -3.8, -1.1], [7.2, 5.4, -2.3], [-7.4, 6.4, 2.4]]) k.lampPost(x, z, { dir: d });

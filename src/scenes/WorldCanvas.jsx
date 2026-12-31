@@ -18,6 +18,7 @@ import Doors from './Doors.jsx';
 import Scooter from './Scooter.jsx';
 import Arrival from './Arrival.jsx';
 import Fountain from './Fountain.jsx';
+import Visibility, { Outdoors } from './visibility.js';
 import Climb from '../climb/Climb.jsx';
 import Wheel from '../wheel/Wheel.jsx';
 import Player from '../player/Player.jsx';
@@ -60,7 +61,7 @@ function DevCamera() { // look-dev only: window.__cam([x,y,z],[x,y,z],fov)
       const bg = scene.background, fog = scene.fog; scene.overrideMaterial = m; gl.setRenderTarget(rt); gl.setClearColor(0, 1); gl.clear(); gl.render(scene, camera); const px = new Uint8Array(w * h * 4); gl.readRenderTargetPixels(rt, 0, 0, w, h, px); gl.setRenderTarget(null); scene.overrideMaterial = null; scene.background = bg; scene.fog = fog; hidden.forEach((o) => { o.visible = true; });
       const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w * 4; x++) im.data[y * w * 4 + x] = px[(h - 1 - y) * w * 4 + x]; g.putImageData(im, 0, 0); g.filter = 'blur(2px)'; g.drawImage(c, 0, 0); return new Promise((r) => c.toBlob(r, 'image/webp', 0.85));
     };
-    window.__cam = (p, t, fov = 45) => { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...t); }; window.__cam(ENTRY.camera, ENTRY.target, ENTRY.fov); window.__shot = (w, h) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.createElement('canvas'), src = document.querySelector('.stage canvas'); c.width = w; c.height = h; requestAnimationFrame(() => { c.getContext('2d').drawImage(src, 0, 0, w, h); c.toBlob(done, 'image/webp', 0.86); }); }))); }, [camera, scene, gl]);
+    window.__gl = gl; window.__cam = (p, t, fov = 45) => { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...t); }; window.__cam(ENTRY.camera, ENTRY.target, ENTRY.fov); window.__shot = (w, h) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.createElement('canvas'), src = document.querySelector('.stage canvas'); c.width = w; c.height = h; requestAnimationFrame(() => { c.getContext('2d').drawImage(src, 0, 0, w, h); c.toBlob(done, 'image/webp', 0.86); }); }))); }, [camera, scene, gl]);
   return null;
 }
 
@@ -93,22 +94,25 @@ export default function WorldCanvas({ onReady }) {
           <Lighting shadow={quality.shadow} />
           <Sky clouds={quality.clouds} />
           <Ground />
-          <Grass count={quality.grass} patch={quality.patch} />
-          <Flora lod={quality.treeLod} />
-          <Scenery />
+          <Outdoors>
+            <Grass count={quality.grass} patch={quality.patch} />
+            <Flora lod={quality.treeLod} />
+            <Scenery />
+            <Fountain />
+            <ReelCinema />
+            <Climb />
+            <Wheel />
+          </Outdoors>
           {['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'wheel'].map((id) => <Place key={id} id={id} />)}
           <Machines />
           <Doors />
-          <Fountain />
           <Scooter />
           <Arrival />
-          <ReelCinema />
-          <Climb />
-          <Wheel />
           <Player />
           {!LOOK && <CameraRig />}
+          <Visibility />
           <Governor max={quality.dpr} />
-          {quality.post ? <PostFX msaa={quality.msaa} /> : <PlainTone />}
+          {quality.post ? <PostFX msaa={quality.msaa} ao={quality.ao} lens={quality.lens} /> : <PlainTone />}
           {LOOK && <DevCamera />}
           <Ready onReady={onReady} />
         </>
