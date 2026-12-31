@@ -18,7 +18,9 @@ import { Body } from './body.js';
 
 const JOG = 4.1, SPRINT = 7.4, GRAVITY = 21, FALL = 27, JUMP = 7.9, CRUISE = 8.4, DASH = 11.4, WHEEL = 0.107, COYOTE = 0.12, BUFFER = 0.13;
 
-const HEAD = 1.62, CLIPS = ['Idle', 'Walk', 'Run', 'Jump', 'Fall', 'Land', 'Stop', 'Look', 'Interact', 'Climb', 'Sit', 'Ride', 'Push'], ONCE = new Set(['Jump', 'Land', 'Stop', 'Look', 'Interact']);
+// Metres covered by one full cycle of each clip. tools/blender/02_character.py builds the footwork from the same numbers, so a planted foot stays where it is.
+const STRIDE = { Walk: 1.0, Jog: 2.05, Run: 3.3 };
+const HEAD = 1.62, CLIPS = ['Idle', 'Walk', 'Jog', 'Run', 'Jump', 'Fall', 'Land', 'Stop', 'Look', 'Interact', 'Climb', 'Sit', 'Ride', 'Push'], ONCE = new Set(['Jump', 'Land', 'Stop', 'Look', 'Interact']);
 
 /** Pull up onto a ledge: hang, haul, step over. The ledge may be moving. */
 function climb(s, dt) {
@@ -56,7 +58,8 @@ export default function Player() {
     rig.traverse((o) => { if (o.isMesh) { const g = o.material.name === 'glow' || o.material.userData.glow; o.material = g ? glow : solid; o.material.userData.glow = g; o.castShadow = true; o.receiveShadow = !g; o.frustumCulled = false; } });
     const mixer = new AnimationMixer(rig), act = {};
     for (const c of assets.characterClips) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); act[c.name] = a; if (ONCE.has(c.name)) { a.setLoop(LoopOnce); a.clampWhenFinished = true; } }
-    return { rig, mixer, act, body: new Body(rig) };
+    const body = new Body(rig); if (import.meta.env.DEV) window.__body = body;
+    return { rig, mixer, act, body };
   }, []);
   useEffect(() => attachInput(el), [el]);
   useEffect(() => () => mixer.stopAllAction(), [mixer]);
@@ -77,7 +80,7 @@ export default function Player() {
     if (player.seat || player.climb) { wx = wz = target = 0; if (player.seat && free) input.jump = false; }
     if (s.use > 0) { s.use -= dt; if (target) s.use = Math.min(s.use, 0.12); }
     // letting go at a run: he digs his heels in instead of stopping dead
-    if (!target && s.target > 4.6 && player.grounded && player.speed > 4.4 && !scooter.riding) { s.stop = 1; act.Stop.reset().play(); emit('step'); } if (target || !player.grounded) s.stop = Math.min(s.stop, 0.2); s.stop = Math.max(0, s.stop - dt * 1.9); s.target = target;
+    if (!target && s.target > 4.6 && player.grounded && player.speed > 4.4 && !scooter.riding) { s.stop = 1; act.Stop.reset().play(); emit('step'); } if (target || !player.grounded) s.stop = Math.min(s.stop, 0.2); s.stop = Math.max(0, s.stop - dt * 1.7); s.target = target;
     const grip = player.grounded ? (target ? 11 : s.stop > 0.3 ? 6.5 : 14) : player.glide ? 0.9 : target ? 4.4 : 1.6;
     if (scooter.riding) drive(s, wx, wz, target, dt);
     else {
@@ -116,23 +119,24 @@ export default function Player() {
     }
     player.land = damp(player.land, 0, 5.5, dt); player.speed = Math.hypot(player.vx, player.vz);
 
-    // ---- animation: walk and run share one phase so the feet never fight ----
-    const v = player.speed, run = clamp((v - 2.2) / 3.0), move = clamp(v / 1.1), air = player.grounded || s.air < 0.06 ? 0 : 1, land = player.grounded ? player.land * (1 - move * 0.75) : 0;
+    // ---- animation: walk, jog and run share one phase, so the feet never fight ----
+    const soft = (t) => t * t * (3 - 2 * t), v = player.speed, jog = soft(clamp((v - 1.6) / 1.7)), run = soft(clamp((v - 4.6) / 2.2)), move = clamp(v / 0.9), air = player.grounded || s.air < 0.06 ? 0 : 1, land = player.grounded ? player.land * (1 - move * 0.75) : 0;
     const spin = dt ? Math.atan2(Math.sin(player.yaw - (s.yaw ?? player.yaw)), Math.cos(player.yaw - (s.yaw ?? player.yaw))) / dt : 0; s.yaw = player.yaw;
     const shuffle = player.grounded && !scooter.riding && !player.seat ? clamp((Math.abs(spin) - 1.2) / 4) * (1 - move) * 0.75 : 0; // turning on the spot takes small steps
-    s.phase = (s.phase + (v * dt) / lerp(1.35, 3.15, run) + shuffle * dt * 1.5) % 1;
+    // steps advance with the ground, by the stride that is on screen right now: a step half blended into standing covers half the distance. In the air they wait.
+    const w = s.w, pace = Math.max(0.35, w.Walk * STRIDE.Walk + w.Jog * STRIDE.Jog + w.Run * STRIDE.Run); if (player.grounded) s.phase = (s.phase + (v * dt) / pace + shuffle * dt * 1.5) % 1; else s.phase = s.phase < 0.5 ? 0.02 : 0.52;
     // standing about for a while: he looks around. Any input ends it.
     s.still = free && !store.prompt && v < 0.1 && player.grounded && !scooter.riding && !player.seat && !shuffle ? s.still + dt : 0; if (s.still > 6) { s.still = -9; s.look = 5.3; act.Look.reset().play(); } if (v > 0.1 || !player.grounded) s.look = Math.min(s.look, 0.15); s.look = Math.max(0, s.look - dt);
     if (player.reach?.fresh) { player.reach.fresh = false; s.use = 0.8; act.Interact.reset().play(); } if (s.use <= 0) player.reach = null; else if (player.reach) player.yaw = dampAngle(player.yaw, Math.atan2(player.reach.x - player.x, player.reach.z - player.z), 10, dt);
     const want = Object.fromEntries(CLIPS.map((n) => [n, 0])), g = (1 - air) * (1 - land), stop = clamp(s.stop * 1.6), use = clamp(s.use * 5), idle = (1 - move) * g;
     if (player.seat) want.Sit = 1; else if (player.climb) want.Climb = 1; else if (scooter.riding) { want.Ride = 1 - s.kick; want.Push = s.kick; } else {
       want.Jump = air * (player.vy > -2 ? 1 : 0); want.Fall = air - want.Jump; want.Land = land * (1 - air); want.Stop = stop * g; want.Interact = use * idle; const rest = 1 - Math.max(stop, use * (1 - move));
-      want.Look = clamp(s.look * 3) * idle * rest; want.Idle = idle * rest * (1 - shuffle) * (1 - clamp(s.look * 3)); want.Walk = (move * (1 - run) * g + shuffle * idle) * rest; want.Run = move * run * g * rest;
+      want.Look = clamp(s.look * 3) * idle * rest; want.Idle = idle * rest * (1 - shuffle) * (1 - clamp(s.look * 3)); want.Walk = (move * (1 - jog) * g + shuffle * idle) * rest; want.Jog = move * jog * (1 - run) * g * rest; want.Run = move * run * g * rest;
     }
     if (act.Push) { act.Push.setEffectiveTimeScale(0); act.Push.time = scooter.push * act.Push.getClip().duration; } act.Climb.setEffectiveTimeScale(0); if (player.climb) act.Climb.time = player.climb.t * act.Climb.getClip().duration;
-    let sum = 0; for (const k in want) { s.w[k] = damp(s.w[k], want[k], k === 'Climb' ? 26 : k === 'Jump' ? 18 : k === 'Fall' ? 7 : 11, dt); sum += s.w[k]; }
+    let sum = 0; for (const k in want) { s.w[k] = damp(s.w[k], want[k], k === 'Climb' ? 26 : k === 'Jump' ? 20 : k === 'Fall' ? 7 : air ? 24 : STRIDE[k] ? 15 : 11, dt); sum += s.w[k]; }
     for (const k in want) act[k]?.setEffectiveWeight(s.w[k] / sum);
-    for (const k of ['Walk', 'Run']) { act[k].setEffectiveTimeScale(0); act[k].time = s.phase * act[k].getClip().duration; }
+    for (const k in STRIDE) { act[k].setEffectiveTimeScale(0); act[k].time = s.phase * act[k].getClip().duration; }
     mixer.update(dt);
     const foot = Math.floor(s.phase * 2); if (foot !== s.foot) { s.foot = foot; if (player.grounded && v > 1 && !scooter.riding) emit('step'); }
 
