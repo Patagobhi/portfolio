@@ -18,11 +18,18 @@ def shot(camera, path, w, h, alpha=False, q=86):
     os.makedirs(os.path.dirname(path), exist_ok=True); sc.camera = camera; sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.film_transparent = alpha
     im.file_format = "WEBP"; im.color_mode = "RGBA" if alpha else "RGB"; im.quality = q; sc.render.filepath = path; bpy.ops.render.render(write_still=True); sc.render.film_transparent = False
 
+def sky_mask(src, dst):
+    """Half-size plate whose alpha is 1 where the sky is: the page uses it to tuck the title behind the skyline."""
+    import numpy as np
+    i = bpy.data.images.load(src, check_existing=False); w, h = i.size; a = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., 3]
+    a = (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4; px = np.ones((h // 2, w // 2, 4), np.float32); px[..., 3] = 1 - a
+    o = bpy.data.images.new("sky_mask", w // 2, h // 2, alpha=True); o.pixels.foreach_set(px.ravel()); o.file_format = "WEBP"; o.filepath_raw = dst; o.save(); bpy.data.images.remove(o); bpy.data.images.remove(i)
+
 def entry_plates():
     hero = cam("CAM_EntryHero", (.4, 1.9, 21.5), (.4, 5.2, 0), 42); stand((1.42, .34, 17.9), math.pi + .30)
     for o in CHR: o.hide_render = True
     shot(hero, IMG + "/entry/world.webp", 1920, 1080)
-    shot(hero, IMG + "/entry/skyline.webp", 1920, 1080, alpha=True, q=60)         # alpha of everything that is not sky
+    sky = os.path.join(ROOT, "blender-projects", "_export", "skyline.webp"); shot(hero, sky, 1920, 1080, alpha=True, q=90); sky_mask(sky, IMG + "/entry/sky-mask.webp")
     for o in CHR: o.hide_render = False
     keep = {c.name: c.hide_render for c in root.children}
     for c in root.children: c.hide_render = c.name not in ("06_PLAYER_CHARACTER", "07_ANIMATIONS_AND_RIG", "08_LIGHTING")
