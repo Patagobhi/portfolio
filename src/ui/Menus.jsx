@@ -55,6 +55,8 @@ export function SettingsMenu() {
         <div className="setting"><span id="s-quality">Graphics<small>Auto picks what suits this device</small></span><div className="segments" role="radiogroup" aria-labelledby="s-quality">{QUALITY.map(([id, name]) => <button key={id} role="radio" aria-checked={s.quality === id} onClick={() => s.change({ quality: id })}>{name}</button>)}</div></div>
         <div className="setting"><label htmlFor="s-look">Camera speed</label><input id="s-look" type="range" min="0.4" max="2" step="0.1" value={s.look} style={{ '--v': `${((s.look - 0.4) / 1.6) * 100}%` }} onInput={(e) => s.change({ look: Number(e.target.value) })} onChange={() => {}} /></div>
         <Switch label="Invert vertical look" on={s.invert} onChange={(invert) => s.change({ invert })} />
+        <Switch label="Motion blur" note="Only at speed: sprinting, long jumps, the scooter" on={s.blur && !s.lean} onChange={(blur) => s.change({ blur, ...(blur ? { lean: false } : {}) })} />
+        <Switch label="Reduced effects" note="Turns off contact shading, blur and glow" on={s.lean} onChange={(lean) => s.change({ lean })} />
         <Switch label="Reduce motion" note="Shorter transitions, calmer title screen" on={calm()} onChange={(v) => s.change({ calm: v })} />
         {device === 'keys' && <div className="setting"><span>Scooter key</span><button className="rebind" onClick={() => setAsking(true)} aria-live="polite">{asking ? 'Press a letter or number' : <kbd>{keyName(s.scooterKey)}</kbd>}</button></div>}
       </div>

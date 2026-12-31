@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AnimationMixer, LoopOnce } from 'three';
+import { AnimationMixer, LoopOnce, ShaderMaterial } from 'three';
 import { assets } from '../scenes/assets.js';
 import { solidMaterial, glowMaterial } from '../scenes/materials.js';
 import { player, view, input, world, fx } from '../systems/runtime.js';
@@ -38,12 +38,20 @@ function drive(s, wx, wz, target, dt) {
   if (player.grounded) { player.vx = Math.sin(player.yaw) * k.v; player.vz = Math.cos(player.yaw) * k.v; }
 }
 
+/** A soft contact shadow straight below him. In the air it shows where he will land. */
+function Landing() {
+  const ref = useRef(), m = useMemo(() => new ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { a: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float a; void main(){ gl_FragColor=vec4(.035,.02,.10,a*smoothstep(1.,.15,length(v))); }' }), []);
+  useEffect(() => () => m.dispose(), [m]);
+  useFrame(() => { const f = player.seat || player.climb ? -99 : floorAt(player.x, player.z, player.y), h = player.y - f, g = ref.current; g.visible = h < 14; if (!g.visible) return; g.position.set(player.x, f + 0.025, player.z); g.scale.setScalar(0.42 + Math.min(0.3, h * 0.07)); m.uniforms.a.value = h < 0.05 ? 0.42 : Math.max(0.2, 0.62 - h * 0.05); }, -1.5);
+  return <mesh ref={ref} material={m} rotation-x={-Math.PI / 2} renderOrder={2}><planeGeometry args={[2, 2]} /></mesh>;
+}
+
 export default function Player() {
   const el = useThree((s) => s.gl.domElement);
   const root = useRef(), lean = useRef(), state = useRef({ air: 0, buffer: 0, phase: 0, w: Object.fromEntries(CLIPS.map((n) => [n, n === 'Idle' ? 1 : 0])), foot: 0, place: 0, still: 0, look: 0, stop: 0, use: 0, high: 0 });
 
   const { rig, mixer, act, body } = useMemo(() => {
-    const rig = assets.character, solid = solidMaterial({ rim: 1.1 }), glow = glowMaterial({ boost: 1.6 });
+    const rig = assets.character, solid = solidMaterial({ rim: 1.1, fill: 0.34 }), glow = glowMaterial({ boost: 1.6 });
     rig.traverse((o) => { if (o.isMesh) { const g = o.material.name === 'glow' || o.material.userData.glow; o.material = g ? glow : solid; o.material.userData.glow = g; o.castShadow = true; o.receiveShadow = !g; o.frustumCulled = false; } });
     const mixer = new AnimationMixer(rig), act = {};
     for (const c of assets.characterClips) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); act[c.name] = a; if (ONCE.has(c.name)) { a.setLoop(LoopOnce); a.clampWhenFinished = true; } }
@@ -142,5 +150,5 @@ export default function Player() {
     world.time = (world.time ?? 0) + dt;
   }, -2);
 
-  return <group ref={root}><group ref={lean}><primitive object={rig} /></group></group>;
+  return <><group ref={root}><group ref={lean}><primitive object={rig} /></group></group><Landing /></>;
 }

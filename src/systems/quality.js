@@ -2,9 +2,9 @@ import { settings } from './settings.js';
 
 // Pick a tier once from what the device tells us; the frame governor in WorldCanvas trims resolution after that.
 const tiers = {
-  high: { name: 'high', dpr: 1.5, grass: 46000, patch: 58, shadow: 2048, post: true, msaa: 4, treeLod: 36, particles: 260, clouds: 26 },
-  medium: { name: 'medium', dpr: 1.15, grass: 24000, patch: 46, shadow: 1024, post: true, msaa: 2, treeLod: 24, particles: 150, clouds: 18 },
-  low: { name: 'low', dpr: 1, grass: 8000, patch: 32, shadow: 0, post: false, msaa: 0, treeLod: 10, particles: 60, clouds: 10 },
+  high: { name: 'high', dpr: 1.5, grass: 46000, patch: 58, shadow: 2048, post: true, msaa: 4, treeLod: 36, ao: true, lens: true, particles: 260, clouds: 26 },
+  medium: { name: 'medium', dpr: 1.15, grass: 24000, patch: 46, shadow: 1024, post: true, msaa: 2, treeLod: 24, ao: false, lens: true, particles: 150, clouds: 18 },
+  low: { name: 'low', dpr: 1, grass: 8000, patch: 32, shadow: 0, post: false, msaa: 0, treeLod: 10, ao: false, lens: false, particles: 60, clouds: 10 },
 };
 
 export function detectQuality() {
@@ -19,7 +19,7 @@ export function detectQuality() {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   } catch { /* no WebGL: the canvas shows its own message */ }
   if (/swiftshader|llvmpipe|basic render/i.test(gpu) || mem <= 2) return tiers.low;
-  if (touch) return cores >= 8 && mem >= 6 ? { ...tiers.medium, grass: 14000, patch: 38, msaa: 0, dpr: 1.25 } : tiers.low;
+  if (touch) return cores >= 8 && mem >= 6 ? { ...tiers.medium, grass: 14000, patch: 38, msaa: 0, lens: false, dpr: 1.25 } : tiers.low;
   if (/intel|iris|uhd|mali|adreno|vega (3|6|8)|radeon\(tm\) graphics/i.test(gpu) || cores <= 4 || mem <= 4) return tiers.medium;
   return tiers.high;
 }

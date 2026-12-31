@@ -1,8 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { HalfFloatType, NeutralToneMapping, NoToneMapping, Uniform } from 'three';
-import { BloomEffect, Effect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
-import { fx } from '../systems/runtime.js';
+import { Color, HalfFloatType, Matrix4, NeutralToneMapping, NoToneMapping, Uniform, Vector3 } from 'three';
+import { BloomEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
+import { fx, player } from '../systems/runtime.js';
+import { scooter } from '../systems/scooter.js';
+import { calm, settings } from '../systems/settings.js';
+import { ride } from '../wheel/ride.js';
+import { clamp, damp } from '../world/math.js';
 
 /** Violet shadows, a touch of saturation, a vignette, and the portal flash used by Quick Travel. */
 class Grade extends Effect {
@@ -10,9 +14,9 @@ class Grade extends Effect {
     super('Grade', /* glsl */ `uniform float uPortal;
       void mainImage(const in vec4 i, const in vec2 uv, out vec4 o) {
         vec3 c = i.rgb; float l = dot(c, vec3(.2126, .7152, .0722));
-        c = mix(vec3(l), c, 1.16); c += vec3(.020, .006, .046) * (1. - smoothstep(0., .35, l));
-        c = mix(c, c * c * (3. - 2. * c), .22);
-        vec2 q = uv - .5; c *= 1. - dot(q, q) * .55;
+        c = mix(vec3(l), c, 1.14); c += vec3(.012, .012, .046) * (1. - smoothstep(0., .35, l));
+        c = mix(c, c * c * (3. - 2. * c), .20);
+        vec2 q = uv - .5; c *= 1. - dot(q, q) * .5;
         // Quick Travel: a warm iris closes over the frame and opens on the new place
         float edge = 1.05 - uPortal * 1.15, r = length(q * vec2(1.35, 1.)), shut = smoothstep(edge - .22, edge, r + .02), ring = smoothstep(.16, .0, abs(r - edge + .1)) * step(.001, uPortal);
         c = mix(c, vec3(.022, .024, .085), shut) + ring * vec3(1., .52, .2) * .8 * uPortal;
@@ -21,21 +25,59 @@ class Grade extends Effect {
   }
 }
 
-export default function PostFX({ msaa }) {
+/**
+ * Motion blur and depth of field in one pass, switched off entirely whenever neither is wanted.
+ * Blur follows the camera's movement since the last frame, worked out per pixel from depth. Anything as near as the character stays sharp and is never smeared.
+ */
+class Lens extends Effect {
+  constructor() {
+    super('Lens', /* glsl */ `uniform mat4 uBack; uniform float uBlur, uKeep, uDof, uFocus;
+      float far(vec2 p) { return -getViewZ(readDepth(p)); }
+      void mainImage(const in vec4 i, const in vec2 uv, const in float depth, out vec4 o) {
+        float d = -getViewZ(depth), n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec3 c = i.rgb;
+        if (uBlur > .001) {
+          vec4 was = uBack * vec4(vec3(uv, depth) * 2. - 1., 1.); vec2 v = (uv - (was.xy / was.w * .5 + .5)) * uBlur; float l = length(v); v *= min(1., .032 / max(l, 1e-5)) * smoothstep(uKeep, uKeep + 3., d);
+          if (dot(v, v) > 1e-7) { float w = 1.; for (int k = 0; k < 8; k++) { vec2 p = uv + v * ((float(k) + n) / 8. - .5); float ok = step(uKeep, far(p)); c += texture2D(inputBuffer, p).rgb * ok; w += ok; } c /= w; }
+        }
+        if (uDof > .001) {
+          float coc = uDof * smoothstep(uFocus + 2.5, uFocus + 34., d) * .0062; vec3 s = c; float w = 1.;
+          if (coc > .0004) { for (int k = 0; k < 14; k++) { float a = (float(k) + n) * 2.39996, r = sqrt((float(k) + .5) / 14.) * coc; vec2 p = uv + vec2(cos(a) / aspect, sin(a)) * r; float ok = step(uFocus + 1.5, far(p)); vec3 t = min(texture2D(inputBuffer, p).rgb, vec3(6.)); s += t * ok; w += ok; } c = s / w; }
+        }
+        o = vec4(c, i.a);
+      }`, { attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION, uniforms: new Map([['uBack', new Uniform(new Matrix4())], ['uBlur', new Uniform(0)], ['uKeep', new Uniform(6)], ['uDof', new Uniform(0)], ['uFocus', new Uniform(5)]]) });
+  }
+}
+
+export default function PostFX({ msaa, ao, lens }) {
   const { gl, scene, camera, size } = useThree();
-  const composer = useMemo(() => {
+  const fxs = useMemo(() => {
     gl.toneMapping = NoToneMapping;
     const c = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
-    c.addPass(new RenderPass(scene, camera));
-    const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.75, luminanceThreshold: 0.95, luminanceSmoothing: 0.35, radius: 0.72 });
-    const grade = new Grade();
+    c.addPass(new RenderPass(scene, camera)); let glass = null, pass = null;
+    if (lens) { glass = new Lens(); pass = new EffectPass(camera, glass); pass.enabled = false; c.addPass(pass); }
+    const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.75, luminanceThreshold: 0.95, luminanceSmoothing: 0.35, radius: 0.72 }), grade = new Grade();
     c.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade));
-    c.bloom = bloom; c.grade = grade;
-    return c;
-  }, [gl, scene, camera, msaa]);
-  useEffect(() => { composer.setSize(size.width, size.height); }, [composer, size]);
-  useEffect(() => () => composer.dispose(), [composer]);
-  useFrame((_, dt) => { composer.bloom.intensity = 0.75 + fx.portal; composer.grade.uniforms.get('uPortal').value = fx.portal; composer.render(dt); }, 1);
+    return { c, bloom, grade, shade: null, glass, pass, was: new Matrix4(), now: new Matrix4(), at: new Vector3(), blur: 0, dof: 0 };
+  }, [gl, scene, camera, msaa, lens]);
+  useEffect(() => { // contact shading where things meet. The baked shading in the models does the broad work, so this stays small and light. Fetched only where it is used.
+    if (!ao) return; let live = true; import('n8ao').then(({ N8AOPostPass }) => {
+      if (!live) return; const s = new N8AOPostPass(scene, camera, size.width, size.height); s.autoDetectTransparency = false; Object.assign(s.configuration, { aoRadius: 0.75, distanceFalloff: 0.7, intensity: 1.7, halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, aoSamples: 12, denoiseSamples: 6, denoiseRadius: 8, transparencyAware: false, color: new Color('#160c38') }); fxs.c.addPass(s, 1); fxs.shade = s;
+    }).catch(() => { /* the world is complete without it */ });
+    return () => { live = false; if (fxs.shade) { fxs.c.removePass(fxs.shade); fxs.shade.dispose?.(); fxs.shade = null; } };
+  }, [ao, fxs, scene, camera]);
+  useEffect(() => { fxs.c.setSize(size.width, size.height); }, [fxs, size]);
+  useEffect(() => () => fxs.c.dispose(), [fxs]);
+  useFrame((_, dt) => {
+    const { c, bloom, grade, shade, glass, pass, was, now, at } = fxs, { lean, blur } = settings();
+    bloom.intensity = (lean ? 0.25 : 0.75) + fx.portal; grade.uniforms.get('uPortal').value = fx.portal; if (shade) shade.enabled = !lean;
+    if (glass) {
+      camera.updateMatrixWorld(); now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const cut = at.distanceTo(camera.position) > 4, u = glass.uniforms, flying = fx.intro > 0 && fx.intro < 1, d = Math.hypot(camera.position.x - player.x, camera.position.y - player.y - 1, camera.position.z - player.z);
+      const quick = flying ? 1 : Math.max(clamp((player.speed - 5) / 5) * (scooter.riding ? 1 : 0.6), player.grounded || player.seat ? 0 : clamp((Math.abs(player.vy) - 5) / 9) * 0.8); fxs.blur = damp(fxs.blur, blur && !lean && !calm() ? quick : 0, 6, dt);
+      fxs.dof = damp(fxs.dof, lean ? 0 : flying ? 0.8 * (1 - fx.intro) : ride.mode === 'on' || ride.mode === 'home' || ride.mode === 'board' ? 0.55 : 0, 2, dt);
+      u.get('uBack').value.copy(now).invert().premultiply(was); u.get('uBlur').value = cut ? 0 : fxs.blur * 0.55 * Math.min(2, 1 / 60 / Math.max(dt, 0.002)); u.get('uKeep').value = d + 0.9; u.get('uDof').value = fxs.dof; u.get('uFocus').value = d; pass.enabled = (fxs.blur > 0.02 && !cut) || fxs.dof > 0.02; was.copy(now); at.copy(camera.position);
+    }
+    c.render(dt);
+  }, 1);
   return null;
 }
 export function PlainTone() { const gl = useThree((s) => s.gl); useMemo(() => { gl.toneMapping = NeutralToneMapping; }, [gl]); return null; }

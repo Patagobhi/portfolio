@@ -38,7 +38,7 @@ const parsF = `varying vec4 vBaked; varying vec2 vDet; varying vec3 vWN; varying
  * Painted, baked-lit surface used by all architecture, props and the character.
  * Vertex colour: rgb = sqrt(albedo), a = ambient occlusion. _light: rgb = sqrt(lamp / 4), a = material id.
  */
-export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = null } = {}) {
+export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = null, fill = 0 } = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, side: doubleSide ? DoubleSide : FrontSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: shared.uTime, uLamp: shared.uLamp, uDetail: shared.uDetail, uRim: { value: rim }, uFocus: shared.uFocus });
@@ -80,13 +80,14 @@ export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = 
       .replace('#include <aomap_fragment>', `
         float ao = vColor.a;
         reflectedLight.indirectDiffuse *= mix(vec3(.20, .12, .34), vec3(1.), ao);
-        reflectedLight.directDiffuse *= mix(.45, 1., ao);`)
+        reflectedLight.directDiffuse *= mix(.45, 1., ao);${fill ? `
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.95, .62, .56) * float(${fill.toFixed(2)}) * (.55 + .45 * clamp(dot(normalize(vWN), normalize(cameraPosition - vWP)), 0., 1.)); // a warm bounce, so his face reads against the sunset` : ''}`)
       .replace('#include <opaque_fragment>', `
         vec3 vdir = normalize(cameraPosition - vWP); float fr = pow(1. - clamp(dot(vdir, normalize(vWN)), 0., 1.), 3.);
         outgoingLight += fr * ao * uRim * mix(vec3(.10, .12, .34), vec3(.62, .26, .16), smoothstep(-.4, .8, dot(normalize(vWN), vec3(-.55, .35, -.6)))) * (.35 + diffuseColor.rgb);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `solid-${sway}-${rim}`;
+  m.customProgramCacheKey = () => `solid-${sway}-${rim}-${fill}`;
   if (tint) m.color = new Color(tint);
   return m;
 }
