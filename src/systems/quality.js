@@ -2,14 +2,21 @@ import { settings } from './settings.js';
 
 // Pick a tier once from what the device tells us; the frame governor in WorldCanvas trims resolution after that.
 const tiers = {
-  high: { name: 'high', dpr: 1.5, grass: 46000, patch: 58, shadow: 2048, post: true, msaa: 4, treeLod: 36, ao: true, lens: true, particles: 260, clouds: 26 },
-  medium: { name: 'medium', dpr: 1.15, grass: 24000, patch: 46, shadow: 1024, post: true, msaa: 2, treeLod: 24, ao: false, lens: true, particles: 150, clouds: 18 },
-  low: { name: 'low', dpr: 1, grass: 8000, patch: 32, shadow: 0, post: false, msaa: 0, treeLod: 10, ao: false, lens: false, particles: 60, clouds: 10 },
+  high: { name: 'high', dpr: 1.5, grass: 46000, patch: 58, shadow: 2048, post: true, msaa: 4, treeLod: 36, ao: true, lens: true, particles: 260, clouds: 26, view: 1.2 },
+  medium: { name: 'medium', dpr: 1.15, grass: 24000, patch: 46, shadow: 1024, post: true, msaa: 2, treeLod: 24, ao: false, lens: true, particles: 150, clouds: 18, view: 1 },
+  low: { name: 'low', dpr: 1, grass: 8000, patch: 32, shadow: 512, post: false, msaa: 0, treeLod: 10, ao: false, lens: false, particles: 60, clouds: 10, view: 0.7 },
 };
 
 export function detectQuality() {
+  if (picked) return picked; return (picked = choose());
+}
+let picked = null;
+/** Called when the setting changes, so the next world is built with the new choice. */
+export const repick = () => { picked = null; };
+function choose() {
   const forced = new URLSearchParams(location.search).get('quality'), chosen = settings().quality;
   if (tiers[forced] ?? tiers[chosen]) return tiers[forced] ?? tiers[chosen];
+  const fit = settings().fit; if (tiers[fit]) return tiers[fit]; // measured on an earlier visit
   const touch = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory ?? 8, cores = navigator.hardwareConcurrency ?? 4;
   let gpu = '';
   try {
@@ -18,7 +25,7 @@ export function detectQuality() {
     gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   } catch { /* no WebGL: the canvas shows its own message */ }
-  if (/swiftshader|llvmpipe|basic render/i.test(gpu) || mem <= 2) return tiers.low;
+  if (/swiftshader|llvmpipe|basic render/i.test(gpu) || mem <= 2) return { ...tiers.low, shadow: 0 };
   if (touch) return cores >= 8 && mem >= 6 ? { ...tiers.medium, grass: 14000, patch: 38, msaa: 0, lens: false, dpr: 1.25 } : tiers.low;
   if (/intel|iris|uhd|mali|adreno|vega (3|6|8)|radeon\(tm\) graphics/i.test(gpu) || cores <= 4 || mem <= 4) return tiers.medium;
   return tiers.high;

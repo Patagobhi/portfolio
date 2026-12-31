@@ -9,7 +9,7 @@ const REACH = { flowersA: 48, flowersB: 48, flowersC: 48, mushrooms: 40, slabA: 
 const UP = new Vector3(0, 1, 0);
 
 /** Instanced planting. Near trees use the full mesh, distant ones a light version; small plants drop out entirely. */
-export default function Flora({ lod }) {
+export default function Flora({ lod, view = 1 }) {
   const camera = useThree((s) => s.camera);
   const group = useMemo(() => {
     const g = new Group(), solid = solidMaterial({ sway: 1, doubleSide: true, rim: 0.35 }), still = solidMaterial({ doubleSide: true, rim: 0.4 }), glow = glowMaterial({ boost: 1.5 });
@@ -36,7 +36,7 @@ export default function Flora({ lod }) {
   const update = () => {
     const { sets, lows } = group.userData, cx = camera.position.x, cz = camera.position.z, used = {};
     for (const s of sets) {
-      let h = 0; const reach = REACH[s.type] ?? 1e9;
+      let h = 0; const reach = (REACH[s.type] ?? 1e9) * view;
       for (let i = 0; i < s.n; i++) {
         const d = Math.hypot(s.pts[i * 2] - cx, s.pts[i * 2 + 1] - cz);
         if (d > reach) continue;
