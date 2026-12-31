@@ -47,7 +47,7 @@ export default function Panel({ backLabel = 'Back to the world' }) {
   const head = { section: from?.place ?? REEL_SPOT.name, icon: from?.icon ?? 'reel', color: item?.color ?? from?.color ?? REEL_SPOT.color };
   let title, sub, body;
   if (type === 'about') { title = profile.name; sub = profile.role; body = <About />; }
-  if (type === 'skills') { title = profile.skills.find((g) => g.id === id)?.title ?? 'What I work with'; body = <Skills focus={id} />; }
+  if (type === 'skills') { title = 'What I work with'; body = <Skills focus={id} />; }
   if (type === 'project') { title = item.title; sub = item.kind; body = <ProjectBody project={item} />; }
   if (type === 'achievement') { title = item.title; sub = item.kind; body = <><p className="quote">{item.summary}</p>{item.detail && <p>{item.detail}</p>}</>; }
   if (type === 'climb') { title = run.last ? 'You made it to the top' : 'Sky Climb'; body = <ClimbBody />; }

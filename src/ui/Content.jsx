@@ -45,7 +45,7 @@ function ProjectLink({ url, label }) {
 function Media({ project }) {
   const [i, setI] = useState(0), shots = project.screenshots.map(asset);
   if (project.video) return <div className="media">{/\.(mp4|webm)$/.test(project.video) ? <video src={asset(project.video)} controls preload="none" /> : <iframe src={project.video} title={`${project.title} gameplay video`} loading="lazy" allowFullScreen />}</div>;
-  if (!shots.length) return <div className="media media--empty"><strong>{project.title}</strong><span>Screenshots coming soon</span></div>;
+  if (!shots.length) return <div className="media media--empty"><span>Screenshots coming soon</span></div>;
   return (
     <figure className="media">
       <img src={shots[i]} alt={`${project.title} screenshot ${i + 1}`} />

@@ -46,10 +46,10 @@ function Tutorial() {
 
 const MENUS = { map: MapMenu, pause: PauseMenu, settings: SettingsMenu, help: HelpMenu };
 export default function WorldUI() {
-  const menu = useStore((s) => s.menu), touch = useStore((s) => s.device === 'touch'), [delay] = useState(() => (fx.intro < 1 ? '2.2s' : '0s')), Menu = MENUS[menu];
+  const menu = useStore((s) => s.menu), under = useStore((s) => !!(s.menu || s.panel)), touch = useStore((s) => s.device === 'touch'), [delay] = useState(() => (fx.intro < 1 ? '2.2s' : '0s')), Menu = MENUS[menu];
   return (
     <>
-      <div className={`hud${touch ? ' hud--touch' : ''}`} style={{ animationDelay: delay }}>
+      <div className={`hud${touch ? ' hud--touch' : ''}${under ? ' is-under' : ''}`} style={{ animationDelay: delay }}>
         <div className="hud-tools"><SoundToggle compact /><button className="chip-button" onClick={() => press('pause')} aria-label="Menu" title="Menu (Esc)"><MenuLines /></button></div>
         <PlaceName /><ClimbHud /><Minimap />{touch ? <TouchControls /> : <Tutorial />}<Prompt /><Toast />
       </div>

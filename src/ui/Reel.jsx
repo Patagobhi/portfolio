@@ -29,7 +29,7 @@ export default function Reel() {
             <img src={asset(TRAILER_POSTER)} alt="" loading="lazy" />
             {video
               ? <button className="reel__play" onClick={() => setState('playing')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.200v13.600L19 12Z" fill="currentColor" /></svg><span>Play the reel</span></button>
-              : <p className="reel__soon"><b>Premiering soon</b><span>The gameplay trailer will play here once it is ready.</span></p>}
+              : <p className="reel__soon"><b>Premiering soon</b><span>The gameplay trailer will play here once it is ready</span></p>}
           </>
         )}
         {state === 'ended' && (

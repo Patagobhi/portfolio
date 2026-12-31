@@ -2,7 +2,7 @@
 :root {
   --night: #06182a; --deep: #0a2536; --teal: #0f3f4b; --teal-2: #18606a; --cream: #fff2df; --mute: #abcbc9;
   --cyan: #74ebe4; --amber: #ffb84f; --ember: #ff8a45; --brass: #c99350; --line: rgb(140 228 216 / .2);
-  --panel: linear-gradient(168deg, #124853 0%, #0b2f3f 52%, #0a2337 100%); --shade: 0 18px 50px rgb(3 10 28 / .5);
+  --panel: linear-gradient(168deg, #10404d, #0c303d); --shade: 0 18px 50px rgb(3 10 28 / .5);
   --ink: var(--cream); --ink-2: var(--mute);
   --serif: 'Bodoni Moda Variable', 'Bodoni MT', Didot, serif;
   --sans: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
@@ -22,19 +22,19 @@ img { display: block; max-width: 100%; }
 .stage { position: fixed; inset: 0; background: #1b1650; } .stage canvas { display: block; touch-action: none; }
 
 /* Shared controls. Amber is for the main action and for what is selected, cyan is for what you can touch. */
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 46px; padding: 12px 24px; border-radius: var(--cut); background: var(--amber); color: var(--night); font-weight: 700; font-size: 1rem; line-height: 1.2; text-decoration: none; transition: background .25s, color .25s, transform .35s var(--ease); }
-.button svg { flex: none; transition: transform .45s var(--ease); } .button:hover { background: #ffd083; } .button:hover svg { transform: translateX(4px); } .button:active { transform: scale(.97); }
-.button--big { min-height: 56px; padding: 16px 32px; font-size: 1.0625rem; gap: 16px; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 46px; padding: 12px 24px; border-radius: var(--cut); background: var(--amber); color: var(--night); font-weight: 600; font-size: 1rem; line-height: 1.2; text-decoration: none; transition: background .25s, color .25s, transform .35s var(--ease); }
+.button svg { flex: none; transition: transform .45s var(--ease); } .button:hover { background: #ffd083; } .button:hover svg { transform: translateX(2px); } .button:active { transform: scale(.97); }
+.button--big { min-height: 56px; padding: 16px 32px; font-size: 1rem; gap: 16px; }
 .button--quiet { background: rgb(255 242 223 / .14); color: var(--cream); } .button--quiet:hover { background: rgb(255 242 223 / .26); }
-.button--empty { background: none; color: var(--mute); box-shadow: inset 0 0 0 1.500px var(--line); font-weight: 580; } .button--empty:hover { background: none; }
-.text-button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 640; font-size: .98rem; transition: color .2s; } .text-button:hover { color: var(--amber); }
+.button--empty { background: none; color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; } .button--empty:hover { background: none; }
+.text-button { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; font-size: 0.9375rem; transition: color .2s; } .text-button:hover { color: var(--amber); }
 .round { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--cut); background: rgb(116 235 228 / .13); color: var(--cyan); transition: background .2s, color .2s; } .round:hover { background: var(--cyan); color: var(--night); }
-kbd { display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 .55em; border-radius: 7px; font: 700 .8rem/1 var(--sans); color: var(--night); background: var(--cream); box-shadow: 0 3px 0 #c9a77c; white-space: nowrap; }
+kbd { display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 .55em; border-radius: 6px; font: 600 .8125rem/1 var(--sans); color: var(--night); background: var(--cream); box-shadow: 0 3px 0 #c9a77c; white-space: nowrap; }
 .bars { display: inline-flex; align-items: center; justify-content: center; gap: 2px; width: 18px; height: 18px; }
 .bars i { width: 2px; border-radius: 2px; background: currentColor; transform: scaleY(.3); transition: transform .4s; } .bars--on i { animation: bar 1.1s ease-in-out infinite alternate; }
 @keyframes bar { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 .calm *, .calm *::before, .calm *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 @supports (corner-shape: bevel) {
   :root { --cut: 10px; --cut-l: 18px; }
-  .button, .round, .chip-button, .prompt, .prompt kbd, .toast, .tutorial, .climb-hud, .dialog, .dialog::before, .dialog__close, .segments, .segments button, .switch, .switch i, .rebind, .shelf button, .map__side button, .map__pin b, .loading, .panel__section, .skills section, .skills li, .links li > *, .media > *, .media--empty::after, .reel__screen, .touch__hint { corner-shape: bevel; }
+  .button, .round, .chip-button, .prompt, .prompt kbd, .toast, .tutorial, .climb-hud, .dialog, .dialog::before, .dialog__close, .segments, .segments button, .switch, .switch i, .rebind, .shelf button, .map__side button, .map__pin b, .loading, .panel__section, .skills section, .links li > *, .media > *, .reel__screen, .touch__hint { corner-shape: bevel; }
 }

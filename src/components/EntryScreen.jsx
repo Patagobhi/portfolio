@@ -47,7 +47,7 @@ export default function EntryScreen({ onRevealed, leaving }) {
       <section className="entry__copy">
         <p className="entry__fade entry__role">{profile.role}</p>
         <p className="entry__fade entry__tag">{profile.tagline}</p>
-        <div className="entry__fade entry__actions"><button className="button button--big" onClick={enter}><span>ENTER MY WORLD</span><Arrow /></button><button className="text-button" onClick={skip}>SKIP TO PROJECTS</button></div>
+        <div className="entry__fade entry__actions"><button className="button button--big" onClick={enter}><span>Enter my world</span><Arrow /></button><button className="text-button" onClick={skip}>Skip to projects</button></div>
       </section>
     </main>
   );
