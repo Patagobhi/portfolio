@@ -77,11 +77,11 @@ function Thing({ node, d, i, control, still, focus }) {
 /** The sculpted controller, turned a little so its depth shows. Touch it and it wakes up: it leans to the pointer, the sticks follow, the buttons ripple. */
 function Controller({ nodes, control, still, focus }) {
   const ref = useRef(), glow = useRef(), { size, camera } = useThree();
-  const { root, part, rest, leds, buttons } = useMemo(() => {
-    const root = new Group(), part = {}, rest = {}, leds = [], buttons = [];
+  const { root, part, rest } = useMemo(() => {
+    const root = new Group(), part = {}, rest = {};
     for (const n of PARTS) { const o = nodes[n]; if (!o) continue; root.add(o); part[n] = o; rest[n] = { p: o.position.clone(), q: o.quaternion.clone(), up: new Vector3(0, 0, 1).applyQuaternion(o.quaternion) }; }
-    root.traverse((o) => { if (!o.isMesh) return; const m = o.material, name = m.name.replace('C_', ''); if (['shell', 'grip', 'gloss', 'amber', 'coral', 'cyan', 'magenta'].includes(name)) { o.material = new MeshPhysicalMaterial({ color: m.color, roughness: m.roughness, clearcoat: name === 'shell' ? 0.35 : name === 'grip' ? 0.12 : 1, clearcoatRoughness: name === 'shell' ? 0.35 : 0.12, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity }); if (/^(amber|coral|cyan|magenta)$/.test(name)) buttons.push(o.material); } else if (name === 'led' || name === 'lamp') { o.material = m.clone(); leds.push([o.material, m.emissiveIntensity]); } });
-    return { root, part, rest, leds, buttons };
+    root.traverse((o) => { if (!o.isMesh) return; const m = o.material, name = m.name.replace('C_', ''); if (name === 'gloss' || name === 'bumper') o.material = new MeshPhysicalMaterial({ color: m.color, roughness: m.roughness, clearcoat: 1, clearcoatRoughness: name === 'gloss' ? 0.1 : 0.3 }); });
+    return { root, part, rest };
   }, [nodes]);
   const self = useMemo(() => ({ d: {}, radius: 1.75, ref }), []); useEffect(() => { focus.list.push(self); return () => { focus.list.splice(focus.list.indexOf(self), 1); }; }, [self, focus]);
   const q = useMemo(() => new Quaternion(), []), e3 = useMemo(() => new Euler(), []);
@@ -94,12 +94,11 @@ function Controller({ nodes, control, still, focus }) {
     for (const [n, k] of [['stickL', 0], ['stickR', 2.1]]) if (part[n]) part[n].quaternion.copy(rest[n].q).multiply(q.setFromEuler(e3.set(control.sy * 0.36 * h, control.sx * 0.36 * h, 0)));
     for (let i = 0; i < 4; i++) { const n = `btn${i}`, press = Math.max(0, Math.sin(t * 2.6 - i * 0.9)) ** 14 * h; if (part[n]) part[n].position.copy(rest[n].p).addScaledVector(rest[n].up, -0.045 * press); }
     for (const [n, k] of [['trigL', 0], ['trigR', 1.6]]) if (part[n]) part[n].position.copy(rest[n].p).setY(rest[n].p.y - Math.max(0, Math.sin(t * 1.3 + k)) ** 10 * 0.035 * h);
-    const beat = 0.72 + 0.28 * Math.sin(t * 1.9); for (const [m, base] of leds) m.emissiveIntensity = base * (0.55 + 0.1 * beat + h * 0.7 + e * 2); for (const m of buttons) m.emissiveIntensity = 0.06 + h * 0.34 + e;
-    glow.current.intensity = 1 + h * 5 + e * 20;
+    glow.current.intensity = 0.8 + h * 3 + e * 20;
   });
   return <group ref={ref}><primitive object={root} /><pointLight ref={glow} position={[0, 0.5, 1.7]} color="#ffe2b0" distance={6} /></group>;
 }
-const PARTS = ['controller', 'players', 'dpad', 'btn0', 'btn1', 'btn2', 'btn3', 'stickL', 'stickR', 'trigL', 'trigR'];
+const PARTS = ['controller', 'dpad', 'btn0', 'btn1', 'btn2', 'btn3', 'stickL', 'stickR', 'trigL', 'trigR'];
 
 function Stage({ control, onReady }) {
   const gltf = useLoader(GLTFLoader, asset('/models/entry.glb'), (l) => l.setMeshoptDecoder(MeshoptDecoder)), still = useMemo(() => calm(), []), key = useRef(), focus = useFocus(control);

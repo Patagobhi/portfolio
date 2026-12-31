@@ -1,7 +1,7 @@
 """The hero controller of the entry screen. Run in Blender with ROOT defined, after 05_entry_objects.py.
 The body is one smooth signed-distance surface; every plate, seam and button is fitted to it, so nothing floats or sinks.
 Moving parts (sticks, face buttons, d-pad, triggers, lights) stay separate objects so the site can animate them.
-Axes while modelling: x right, y up on screen, z toward the viewer. An original design: proportions follow common gamepad ergonomics only."""
+Axes while modelling: x right, y up on screen, z toward the viewer. Matte charcoal, offset sticks, round d-pad dish, glossy blank buttons: a plain gamepad without any brand marks."""
 import bpy, bmesh, math, os
 import numpy as np
 from mathutils import Vector
@@ -19,8 +19,7 @@ def mat(name, c, rough=.35, metal=0, glow=0):
     m = bpy.data.materials.get("C_" + name) or bpy.data.materials.new("C_" + name); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*lin(c), 1); b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
     b.inputs["Emission Color"].default_value = (*lin(c), 1); b.inputs["Emission Strength"].default_value = glow; return m
-M = {k: mat(k, *v) for k, v in dict(shell=("#26324a", .44), plate=("#151d2e", .5), grip=("#1d273b", .62), cream=("#fff1dc", .32), brass=("#e8a94a", .22, 1), rim=("#3d5075", .3, .35), gloss=("#0c121e", .16), rubber=("#0f1624", .78), seam=("#070c16", .85),
-    amber=("#ff8a1f", .16, 0, .10), coral=("#e8323c", .16, 0, .10), cyan=("#1f8fe0", .16, 0, .10), magenta=("#ffd83a", .16, 0, .10), led=("#7ff6ff", .4, 0, 3.2), lamp=("#ffd591", .4, 0, 1.8)).items()}
+M = {k: mat(k, *v) for k, v in dict(shell=("#303136", .50), grip=("#26272b", .62), gloss=("#141518", .20), bumper=("#1b1c20", .30), rubber=("#1a1b1e", .66), well=("#0e0f11", .8), seam=("#08090a", .9)).items()}
 NAMES = list(M)
 
 # ---- the body as a distance field ----------------------------------------------------------------------
@@ -29,14 +28,16 @@ def rbox(p, c, s, r): q = np.abs(p - c) - (np.array(s) - r); return np.linalg.no
 def cone(p, a, b, ra, rb, flat):  # rounded cone, squashed front to back
     k = np.array([1, 1, 1 / flat]); p, a, b = p * k, np.array(a) * k, np.array(b) * k; ab = b - a; t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1)
     return (np.linalg.norm(p - a - t[..., None] * ab, axis=-1) - (ra + (rb - ra) * t)) * flat
+sm = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 def F(p):
-    q = p.copy(); q[..., 0] = np.sqrt(q[..., 0] ** 2 + .012)
-    q[..., 2] = q[..., 2] + .10 * q[..., 0] ** 2 * .55                                            # the wings sweep back
-    d = rbox(q, np.array([0, .16, 0]), (1.02, .50, .27), .25)
-    d = smin(d, cone(q, (.98, .17, .0), (1.0, .10, .0), .56, .56, .52), .22)                      # shoulders
-    d = smin(d, cone(q, (1.10, -.12, -.02), (1.40, -.98, -.22), .43, .285, .74), .20)              # grips
-    d = smin(d, cone(q, (.44, -.27, -.02), (.46, -.27, -.02), .33, .33, .62), .14)                 # swell under the sticks
-    return d
+    q = p.copy(); q[..., 0] = np.sqrt(q[..., 0] ** 2 + .012); x, y = q[..., 0].copy(), p[..., 1]
+    q[..., 2] = q[..., 2] + .065 * x ** 2                                                        # the wings sweep back
+    d = rbox(q, np.array([0, .14, 0]), (1.0, .55, .29), .24)
+    d = smin(d, cone(q, (.94, .20, .0), (1.0, .10, .0), .57, .57, .54), .22)                      # shoulders
+    d = smin(d, cone(q, (1.03, -.10, -.01), (1.37, -1.00, -.17), .50, .285, .74), .24)             # long tapered grips
+    d = smin(d, cone(q, (.46, -.17, .0), (.50, -.17, .0), .36, .36, .64), .14)                     # swell under the d-pad and right stick
+    dip = sm(-.034, .034, .40 + (.70 - y) * .62 - x) * sm(.26, .58, y) * sm(-.02, .10, p[..., 2])   # the bridge lies lower than the shoulders, with a soft crease between them
+    return d + .055 * dip
 def grad(p, e=1e-3): return np.stack([(F(p + v) - F(p - v)) / (2 * e) for v in np.eye(3) * e], -1)
 def snap(p, off=0., it=7):
     p = np.asarray(p, float).copy()
@@ -81,7 +82,7 @@ def body():
         acc = np.zeros_like(V); cnt = np.zeros(len(V)); fa = np.array(faces)
         for i in range(4): np.add.at(acc, fa[:, i], V[fa].mean(1)); np.add.at(cnt, fa[:, i], 1)
         V = snap(V * .4 + acc / cnt[:, None] * .6, it=5)
-    o = link("body", V, faces, ["shell", "grip", "plate", "seam"]); m = o.modifiers.new("d", "DECIMATE"); m.ratio = .34; m.use_symmetry = True      # thin out first, so the seams stay crisp
+    o = link("body", V, faces, ["shell", "grip", "seam"]); m = o.modifiers.new("d", "DECIMATE"); m.ratio = .52; m.use_symmetry = True      # thin out first, so the seams stay crisp
     bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d"); me = o.data; me.vertices.foreach_set("co", snap(np.array([v.co for v in me.vertices]), it=4).ravel()); bm = bmesh.new(); bm.from_mesh(me)
     # seams: three parallel cuts, the middle one pressed in. Curved seams are cut in a bent space and bent back.
     def seam(h, inv, w=.011, deep=.020, keep=lambda c: True):
@@ -95,14 +96,12 @@ def body():
             for v, g_ in zip(mid, G): v.co -= Vector(g_ * deep)
         return [f for f in mark if keep(f.calc_center_median())]
     dark = []
-    k1 = lambda x: .05 - 6.2 * max(1.04 - abs(x), 0) ** 1.5 + .10 * max(abs(x) - 1.04, 0)                 # where the soft grips begin
-    dark += seam(lambda c: Vector((c.x, c.y - k1(c.x), c.z)), lambda c: Vector((c.x, c.y + k1(c.x), c.z)), keep=lambda c: abs(c.x) > .62)
-    kz = lambda c: -.13 - .055 * c.x ** 2                                                            # front and back halves
-    dark += seam(lambda c: Vector((c.x, c.z - kz(c), c.y)), lambda c: Vector((c.x, c.z, c.y - .13 - .055 * c.x ** 2)), deep=.016)
+    kz = lambda x, y: -.10 - .065 * x * x + .05 * max(-.25 - y, 0) - .03 * max(y, 0)                  # front shell and back shell: the seam comes forward along the grips
+    dark += seam(lambda c: Vector((c.x, c.z - kz(c.x, c.y), c.y)), lambda c: Vector((c.x, c.z, c.y + kz(c.x, c.z))), w=.009, deep=.018)
     bm.faces.index_update(); D = {f.index for f in dark if f.is_valid}
     for f in bm.faces:
         c = f.calc_center_median(); f.smooth = True
-        f.material_index = 3 if f.index in D else 1 if abs(c.x) > .62 and c.y < k1(c.x) else 2 if c.z < kz(c) else 0
+        f.material_index = 2 if f.index in D else 1 if c.z < kz(c.x, c.y) else 0
     bm.to_mesh(me); bm.free()
     return o
 body_ob = body()
@@ -147,69 +146,59 @@ def auto(o, deg=42):
     return o
 
 fixed, moving = [body_ob], []
-# faceplate: a dark visor that runs from stick to stick and rises into the middle
-fixed += [plate("visor", (0, -.10), ("s", .80, .36, 3.4), "plate", up=.010, bevel=.012, n=88, rings=10)]
-fixed += [plate("pad-rim", (0, .35), ("s", .47, .235, 4.6), "rim", up=.016, bevel=.012, n=72, rings=2, inner=.9), plate("pad", (0, .35), ("s", .452, .217, 4.6), "plate", up=.026, bevel=.012, n=72, rings=6)]
-star = ["....x....", "...xxx...", "xxxxxxxxx", ".xxxxxxx.", "..xxxxx..", ".xxx.xxx.", ".xx...xx."]
-def pixel_star(u, m, h):
-    V, f = [], []
-    for j, r in enumerate(star):
-        for i, c in enumerate(r):
-            if c == "x":
-                x, y, k = (i - 4) * u, (3 - j) * u, len(V); e = u * .47; V += [(x + a * e, y + b * e, z) for z in (0, h) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-                f += [(k + 4, k + 5, k + 6, k + 7)] + [(k + a, k + (a + 1) % 4, k + 4 + (a + 1) % 4, k + 4 + a) for a in range(4)]
-    return link("star", V, f, m, False)
-fixed.append(seat(pixel_star(.026, "lamp", .012), 0, .36, .026))
-# d-pad dish and cross, face-button dish, stick wells
-LX, BY, RX = -.985, .285, .985
-for x in (LX, RX): fixed += [plate("ring", (x, BY), ("o", .372, .372), "rim", up=.016, bevel=.012, n=72, rings=2, inner=.88), plate("dish", (x, BY), ("o", .352, .352), "plate", up=.022, bevel=.01, n=72, rings=6, dish=.020)]
+def socket(x, y, prof, mats, idx, hole, n=64):
+    """A round recess that follows the shell: the shell is cut, then lined from `prof` = [(radius, height over the surface)]."""
+    c = march(np.array([[x, y, 1.5]]), np.array([0, 0, -1.])); g = nrm(grad(c))[0]; r = nrm(np.cross([0, 1., 0], g)); u = np.cross(g, r); a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=hole, depth=.5, location=tuple(c[0])); k = bpy.context.object; k.rotation_euler = Vector((0, 0, 1)).rotation_difference(Vector(g)).to_euler()
+    m = body_ob.modifiers.new("hole", "BOOLEAN"); m.object = k; m.operation = "DIFFERENCE"; m.solver = "EXACT"; bpy.context.view_layer.objects.active = body_ob; bpy.ops.object.modifier_apply(modifier="hole"); bpy.data.objects.remove(k, do_unlink=True)
+    b = bmesh.new(); b.from_mesh(body_ob.data); C, G = Vector(c[0]), Vector(g)                        # the walls and floor of the cut are hidden by the lining
+    def inside(f): w = f.calc_center_median() - C; h = w.dot(G); return (w - G * h).length < hole + .002 and -.262 < h < -.03
+    bmesh.ops.delete(b, geom=[f for f in b.faces if inside(f) and all((lambda w: (w - G * w.dot(G)).length < hole + .003)(v.co - C) for v in f.verts)], context="FACES"); b.to_mesh(body_ob.data); b.free()
+    V = [c[0] + g * prof[0][1]]; F_ = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]; ix = [idx[0]] * n
+    for rad, h in prof[1:]:
+        q = c[0] + rad * (np.cos(a)[:, None] * r + np.sin(a)[:, None] * u); P = march(q + g * .6, -g); V += list(P + g * h)
+    for j in range(len(prof) - 2): p0, p1 = 1 + j * n, 1 + (j + 1) * n; F_ += [(p0 + i, p1 + i, p1 + (i + 1) % n, p0 + (i + 1) % n) for i in range(n)]; ix += [idx[j + 1]] * n
+    return link("socket", V, F_, mats, idx=ix)
+ST = [(-.93, .36), (.50, -.17)]; DP = (-.50, -.17); FB = (.93, .36)
+# stick wells: a raised collar moulded out of the shell, then a dark bowl
+for x, y in ST: fixed.append(socket(x, y, [(0, -.12), (.17, -.12), (.225, -.10), (.246, -.05), (.252, .022), (.262, .036), (.280, .040), (.300, .034), (.330, .012), (.352, -.004)], ["well", "shell"], [0, 0, 0, 0, 1, 1, 1, 1, 1], .30))
+fixed.append(socket(*DP, [(0, -.050), (.12, -.047), (.22, -.034), (.268, -.018), (.282, -.006), (.290, .001), (.297, .002), (.304, -.003)], ["shell"], [0] * 7, .290))
 def cross(a, w, h, m):
     pts = [(w, w), (w, a), (-w, a), (-w, w), (-a, w), (-a, -w), (-w, -w), (-w, -a), (w, -a), (w, -w), (a, -w), (a, w)]; bm = bmesh.new(); vs = [bm.verts.new((x, y, 0)) for x, y in pts]; f = bm.faces.new(vs); r = bmesh.ops.extrude_face_region(bm, geom=[f]); top = [v for v in r["geom"] if isinstance(v, bmesh.types.BMVert)]
     for v in top: v.co.z = h
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.bevel(bm, geom=[e for e in bm.edges if min(v.co.z for v in e.verts) > h * .9 or abs(e.verts[0].co.z - e.verts[1].co.z) > h * .5], offset=.018, segments=3, profile=.6, affect="EDGES")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.bevel(bm, geom=[e for e in bm.edges if min(v.co.z for v in e.verts) > h * .9 or abs(e.verts[0].co.z - e.verts[1].co.z) > h * .5], offset=.020, segments=4, profile=.6, affect="EDGES")
+    bmesh.ops.inset_region(bm, faces=[f for f in bm.faces if f.normal.z > .99 and f.calc_area() > .02], thickness=.012)
     me = bpy.data.meshes.new("cross"); bm.to_mesh(me); bm.free(); me.materials.append(M[m]); o = bpy.data.objects.new("cross", me); col.objects.link(o)
-    for v in me.vertices:                                                                            # arms rise, the middle is a thumb rest
-        d = math.hypot(v.co.x, v.co.y)
-        if v.co.z > h * .5: v.co.z += .026 * min(d / a, 1) ** 1.4 - .006
+    for v in me.vertices:                                                                            # the arms rise toward their ends
+        if v.co.z > h * .5: v.co.z += .030 * min(math.hypot(v.co.x, v.co.y) / a, 1) ** 1.3 - .010
     return auto(o, 35)
-def arrow(a, r, z, m="amber"): t = [(0, .034), (-.030, -.018), (.030, -.018)]; c, s = math.cos(a), math.sin(a); return link("arrow", [((x * c - (y + r) * s), (x * s + (y + r) * c), z) for x, y in t], [(0, 1, 2)], m, False)
-dp = join("dpad", [cross(.262, .092, .125, "gloss")] + [arrow(i * math.pi / 2, .185, .1405, "rim") for i in range(4)]); moving.append(("dpad", [seat(dp, LX, BY, .012)]))
-def button(m): return lathe("b", [(0, .108), (.045, .107), (.075, .102), (.094, .090), (.101, .072), (.101, .0), (.119, .0), (.119, .012), (.112, .016)][:6] + [(.101, -.01)], [m])
-def letter(ch):                                                                                      # moulded into the cap, just proud of the surface
-    cu = bpy.data.curves.new("t", "FONT"); cu.body = ch; cu.size = .105; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.extrude = .004; cu.resolution_u = 3; t = bpy.data.objects.new("t", cu); col.objects.link(t); bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t, do_unlink=True)
-    for v in me.vertices: v.co.z += .1045
-    me.materials.clear(); me.materials.append(M["seam"]); o = bpy.data.objects.new("letter", me); col.objects.link(o); return o
-for i, m in enumerate(("magenta", "coral", "amber", "cyan")):
-    a = i * math.pi / 2; x, y = RX + math.sin(a) * .208, BY + math.cos(a) * .208
-    fixed.append(seat(lathe("collar", [(0, .008), (.108, .008), (.120, .014), (.126, .006), (.126, -.01)], ["rubber"], 40), x, y, .008)); moving.append((f"btn{i}", [seat(join("b", [button(m), letter("YBAX"[i])]), x, y, -.004)]))
+moving.append(("dpad", [seat(join("dpad", [cross(.238, .084, .125, "gloss")]), *DP, -.092)]))
+dome = [(0, .100), (.030, .0985), (.060, .094), (.084, .086), (.100, .074), (.108, .058), (.110, .040), (.110, -.03)]
+for i in range(4):
+    a = i * math.pi / 2; x, y = FB[0] + math.sin(a) * .232, FB[1] + math.cos(a) * .232
+    fixed.append(seat(lathe("collar", [(0, .004), (.112, .004), (.117, .008), (.122, .006), (.126, -.012)], ["seam", "shell"], 48, [0, 0, 1, 1]), x, y, .002)); moving.append((f"btn{i}", [seat(lathe("b", dome, ["gloss"], 48), x, y, -.004)]))
+for i, (x, y) in enumerate(ST):
+    cap = lathe("cap", [(0, .200), (.050, .201), (.095, .206), (.128, .216), (.146, .227), (.158, .233), (.172, .233), (.183, .226), (.189, .212), (.189, .198), (.183, .186), (.176, .176), (.178, .164), (.174, .152), (.150, .140), (.100, .122), (.088, .08), (.110, .01), (.160, -.05), (.19, -.10)], ["rubber", "well"], 64, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1])
+    moving.append(("stickL" if i == 0 else "stickR", [seat(cap, x, y, -.030)]))
+# menu keys and the pill between them
+for s in (-1, 1): fixed += [seat(lathe("ring", [(0, .003), (.064, .003), (.069, .006), (.074, -.006)], ["seam", "shell"], 36, [0, 0, 1]), s * .235, .30, .002), seat(lathe("key", [(0, .040), (.03, .0385), (.048, .034), (.058, .024), (.060, .012), (.060, -.02)], ["gloss"], 36), s * .235, .30, 0)]
+fixed += [plate("pill-gap", (0, .085), ("s", .092, .047, 2.6), "seam", up=.004, bevel=.004, n=44, rings=3), plate("pill", (0, .085), ("s", .083, .038, 2.6), "gloss", up=.030, bevel=.018, n=44, rings=4)]
+# shoulders: bumpers wrap the top edge either side of the bridge, triggers curl out behind them
+def trigger(s):
+    path = np.array([(.40, -.06, .10, .24), (.58, -.17, .115, .265), (.70, -.31, .115, .275), (.735, -.45, .10, .27), (.70, -.57, .080, .255), (.62, -.66, .055, .235), (.55, -.70, .030, .21)]); n, k = 48, 30
+    t = np.linspace(0, len(path) - 1, k); i = np.minimum(t.astype(int), len(path) - 2); f = (t - i)[:, None]; ext = np.vstack([2 * path[0] - path[1], path, 2 * path[-1] - path[-2]]); a, b, c, d = ext[i], ext[i + 1], ext[i + 2], ext[i + 3]
+    P = .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f ** 2 + (3 * b - a - 3 * c + d) * f ** 3); T = np.gradient(P[:, :2], axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); o2 = outline(("s", 1, 1, 3.0), n); V = []
+    for (y, z, th, w), (ty, tz) in zip(P, T): V += [(s * .93 + ox * w - s * .10 * (z + .3), y - tz * -oy * th, z + ty * -oy * th) for ox, oy in o2]
+    m = len(V); V.append((s * .93 - s * .10 * (P[-1][1] + .3), P[-1][0] + T[-1][0] * .02, P[-1][1] + T[-1][1] * .02)); return link("trigger", V, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(k - 1) for i in range(n)] + [((k - 1) * n + i, (k - 1) * n + (i + 1) % n, m) for i in range(n)], "bumper")
 for s in (-1, 1):
-    x, y = s * .455, -.245
-    fixed += [plate("well-ring", (x, y), ("o", .306, .306), "rim", up=.022, bevel=.012, n=64, rings=2, inner=.86), plate("well", (x, y), ("o", .286, .286), "seam", up=.028, bevel=.008, n=64, rings=6, dish=.03)]
-    cap = lathe("cap", [(0, .216), (.06, .216), (.100, .222), (.135, .236), (.158, .243), (.176, .240), (.186, .228), (.188, .205), (.180, .188), (.150, .176), (.092, .150), (.080, .08), (.12, .02), (.19, -.012)], ["rubber", "rubber", "plate"], 60, [0, 0, 0, 1, 1, 1, 0, 0, 0, 2, 2, 2, 2])
-    grip = [];
-    for i in range(30):                                                                               # knurled rim
-        t = i / 30 * 2 * math.pi; c, q = math.cos(t), math.sin(t); r0, r1, w = .184, .196, .009; V = [(r * c - k * q, r * q + k * c, z) for z in (.196, .226) for r, k in ((r0, -w), (r1, -w * .7), (r1, w * .7), (r0, w))]; grip.append(link("k", V, [(4, 5, 6, 7), (1, 2, 6, 5), (0, 1, 5, 4), (2, 3, 7, 6), (3, 2, 1, 0)], "rubber", False))
-    st = join("stick", [cap] + grip)
-    for v in st.data.vertices: v.co.z *= .60 if v.co.z < .15 else 1; v.co.z -= .086 if v.co.z > .15 else 0
-    moving.append(("stickL" if s < 0 else "stickR", [seat(st, x, y, -.004)]))
-# small keys, speaker and player lights
-for s in (-1, 1): fixed += [plate("key", (s * .635, .475), ("s", .030, .058, 2.8), "gloss", up=.030, bevel=.012, n=28, rings=4, rot=-s * .28)]
-fixed += [plate("home", (0, .035), ("o", .062, .062), "gloss", up=.034, bevel=.012, n=36, rings=4), plate("home2", (0, .035), ("o", .036, .036), "lamp", up=.038, bevel=.004, n=28, rings=3)]
-for j in range(2):
-    for i in range(6 - j): fixed.append(plate("hole", ((i - (5 - j) / 2) * .044, -.115 - j * .038), ("o", .0105, .0105), "seam", up=.0125, bevel=.001, n=8, rings=1))
-moving.append(("players", [plate("p", ((i - 1.5) * .060, -.215), ("s", .019, .0075, 3), "led", up=.015, bevel=.003, n=16, rings=2) for i in range(4)]))
-# shoulders: bumper and trigger follow the top edge
-for s in (-1, 1):
-    v = (s * .10, .80, .60); fixed.append(plate("bumper", (s * .90, .52, .0), ("s", .40, .105, 3.6), "gloss", up=.052, bevel=.045, n=64, rings=6, view=v, rot=-s * .16))
-    t = plate("trigger", (s * .97, .56, -.16), ("s", .285, .175, 2.7), "plate", up=.165, bevel=.15, n=56, rings=5, view=(s * .14, .86, -.42), rot=-s * .12); moving.append(("trigL" if s < 0 else "trigR", [t]))
-# screws in the grips, facing out
-for s in (-1, 1): fixed.append(seat(lathe("screw", [(0, .006), (.018, .006), (.026, .012), (.032, .006), (.032, -.01)], ["rim"], 20), s * 1.415, -.86, .002))
+    v = (s * .16, .93, .30)
+    fixed += [plate("bumper-gap", (s * .82, .66, .0), ("s", .452, .150, 5.0), "seam", up=.010, bevel=.006, n=80, rings=6, view=v, rot=-s * .10), plate("bumper", (s * .82, .66, .0), ("s", .440, .138, 5.0), "bumper", up=.034, bevel=.026, n=80, rings=8, view=v, rot=-s * .10)]
+    moving.append(("trigL" if s < 0 else "trigR", [trigger(s)]))
 
 shell = auto(join("controller", fixed), 38); parts = [shell]
 for n, os_ in moving:
     o = auto(join(n, os_), 38)
-    if n.startswith(("led", "play", "trig")): bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.origin_set(type="ORIGIN_GEOMETRY", center="BOUNDS")
+    if n.startswith("trig"): bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.origin_set(type="ORIGIN_GEOMETRY", center="BOUNDS")
     parts.append(o)
 bm = bmesh.new()
 for o in parts: bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if o is not shell else None; (bm.to_mesh(o.data) if o is not shell else None); bm.clear()

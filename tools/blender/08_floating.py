@@ -24,6 +24,19 @@ def mesh(V, F, ms, idx=None, smooth=False):
     for m in ms: me.materials.append(M[m])
     if idx: me.polygons.foreach_set("material_index", idx)
     me.polygons.foreach_set("use_smooth", [smooth] * len(me.polygons)); me.update(); return o
+def curve(p, k=5):
+    """A smooth line through every point of a profile, for blown glass and liquid."""
+    p = [Vector((*q, 0)) for q in p]; e = [p[0]] + p + [p[-1]]; out = []
+    for i in range(len(p) - 1):
+        a, b, c, d = e[i:i + 4]
+        for j in range(k): t = j / k; v = .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3); out.append((max(v.x, .001), v.y))
+    return out + [(p[-1].x, p[-1].y)]
+def soften(o, w, seg=2):
+    """Break the razor edges so they catch a line of light."""
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4); b.normal_update()
+    ed = [e for e in b.edges if len(e.link_faces) == 2 and e.calc_face_angle_signed(0) > .35]
+    bmesh.ops.bevel(b, geom=ed, offset=w, segments=seg, profile=.5, affect="EDGES", clamp_overlap=True, material=-1); b.normal_update()
+    bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4]); b.to_mesh(o.data); b.free(); o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=math.radians(38))
 def lathe(prof, m, n=40, at=(0, 0, 0), smooth=True, squash=1):
     V = [(math.cos(i / n * 2 * PI) * r + at[0], y + at[1], math.sin(i / n * 2 * PI) * r * squash + at[2]) for r, y in prof for i in range(n)]
     F = [(k * n + i, (k + 1) * n + i, (k + 1) * n + (i + 1) % n, k * n + (i + 1) % n) for k in range(len(prof) - 1) for i in range(n)]
@@ -80,8 +93,8 @@ item("handheld", handheld())
 
 # ---- potion: thick glass, a glowing brew, wax, cord and a tag -------------------------------------------------
 def potion():
-    P = [lathe([(.001, -.44), (.20, -.45), (.33, -.40), (.415, -.26), (.42, -.10), (.34, .08), (.20, .20), (.135, .27), (.13, .44), (.17, .47), (.175, .53), (.13, .55), (.10, .54)], "glass", 48)]
-    P += [lathe([(.001, -.405), (.19, -.41), (.30, -.365), (.375, -.25), (.38, -.10), (.345, -.01), (.001, .0)], "brew", 48), lathe([(.345, -.012), (.20, .010), (.001, .004)], "brewL", 48)]
+    P = [lathe(curve([(.001, -.44), (.20, -.45), (.33, -.40), (.415, -.26), (.42, -.10), (.34, .08), (.20, .20), (.135, .27), (.13, .44), (.17, .47), (.175, .53), (.13, .55), (.10, .54)]), "glass", 48)]
+    P += [lathe(curve([(.001, -.405), (.19, -.41), (.30, -.365), (.375, -.25), (.38, -.10), (.345, -.01)]) + [(.001, .0)], "brew", 48), lathe([(.345, -.012), (.20, .010), (.001, .004)], "brewL", 48)]
     P += [ball(p, r, "brewL", n=12) for p, r in (((.12, -.12, .22), .035), ((-.16, -.22, .20), .045), ((.02, .06, .1), .025), ((-.06, .12, .04), .018), ((.2, -.28, .16), .025), ((-.04, -.05, .30), .02))]
     P += [cyl((0, .58, 0), .115, .22, "cork", .02, 20, UP, .13), lathe([(.18, .50), (.185, .54), (.15, .60), (.148, .585)], "roofD", 24), cyl((.10, .47, .13), .022, .14, "roofD", .008, 10, UP, .03)]
     P += [ring((0, .27 + i * .030, 0), .143, .017, "cork", UP, 32, 8) for i in range(3)] + [box((.17, .10, .30), (.17, .24, .014), "ivory", .02, (-.34, .30, .16)), cyl((.155, .175, .295), .016, .02, "brass", 0, 12, (-.34, .3, 0)), box((.17, .085, .312), (.09, .014, .008), "navy", 0, (-.34, .30, .16)), box((.175, .05, .325), (.06, .014, .008), "navy", 0, (-.34, .30, .16))]
@@ -143,6 +156,7 @@ def world():
 item("world", world())
 item("coin", [cyl((0, 0, 0), .34, .085, "gold", .018, 48)] + [box((math.cos(i / 40 * 2 * PI) * .338, math.sin(i / 40 * 2 * PI) * .338, 0), (.016, .020, .06), "goldD", 0, (0, 0, i / 40 * 2 * PI)) for i in range(40)] + [ring((0, 0, s * .040), .285, .020, "goldL", n=48, k=8) for s in (-1, 1)] + [voxels(["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..#####..", ".###.###.", ".#.....#."], .044, 4, ["goldD", "goldL", "goldD", "goldX"], set())])
 
+for o, w in ((made[0], .010), (made[1], .010), (made[2], .009), (made[6], .009)): soften(o, w)
 for o in made:
     b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5) if o.name in ("cartridge",) else None; b.to_mesh(o.data); b.free()
 keep = [o for o in sc.objects if o.type == "MESH" and (not o.users_collection or o.users_collection[0].name != "Studio")]; stash = {o.name: o.location.copy() for o in keep}
