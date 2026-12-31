@@ -93,16 +93,23 @@ function flowers(seed, cols) {
   return k;
 }
 
-const rock = (seed, o) => { const k = new Kit(seed); k.rock(0, 0.25, 0, 1, o); return k; };
+/** An outcrop: one broken mass, the pieces that came off it, a darker foot where it meets the soil, and tufts in the cracks. */
+const rock = (seed, o, chips = 3) => { const k = new Kit(seed), r = k.r, sx = o.sx ?? 1, sz = o.sz ?? 1; k.rock(0, 0.25, 0, 1.12, { crisp: true, moss: 0.3, ...o });
+  for (let i = 0; i < chips; i++) { const a = (i / chips) * 6.283 + r.range(-0.5, 0.5), s = r.range(0.2, 0.42); k.rock(Math.sin(a) * (0.72 * sx + s * 0.35), s * 0.18, Math.cos(a) * (0.72 * sz + s * 0.35), s, { sx: r.range(0.8, 1.3), sy: r.range(0.6, 1.25), sz: r.range(0.8, 1.2), detail: 1, crisp: true, moss: r.range(0.1, 0.4), c: r.pick([pal.rock, '#7b6590', '#a07f97']) }); }
+  for (let i = 0; i < 9; i++) { const a = r() * 6.283, d = r.range(0.86, 1.05), x = Math.sin(a) * d * sx, z = Math.cos(a) * d * sz, h = r.range(0.22, 0.46), lean = r.range(0.05, 0.16), w = 0.03, c = k.color(i % 3 ? pal.grass : pal.grassTip, 0.06), up = V(0, 1, 0); k.poly([V(x - Math.cos(a) * w, -0.05, z + Math.sin(a) * w), V(x + Math.cos(a) * w, -0.05, z - Math.sin(a) * w), V(x + Math.sin(a) * lean, h, z + Math.cos(a) * lean)], c, { mat: MAT.leaf, normals: [up, up, up] }); }
+  const p = k.solid.p, c = k.solid.c, m = k.solid.m; if (typeof p[0] === 'number') for (let i = 0; i < p.length / 3; i++) if (m[i] !== MAT.leaf) { const f = 0.5 + 0.5 * Math.min(1, Math.max(0, (p[i * 3 + 1] + 0.12) / 0.55)); c[i * 3] *= f; c[i * 3 + 1] *= f; c[i * 3 + 2] *= 0.25 + f * 0.75; }
+  return k; };
 function slab(seed) { const k = new Kit(seed), n = 7, r = k.r, R = Array.from({ length: n }, () => r.range(0.4, 0.56));
   const p = (i, s, y) => V(Math.sin((i / n) * 6.283) * R[i % n] * s, y, Math.cos((i / n) * 6.283) * R[i % n] * s), c = k.color(pal.pathLight, 0.1);
   k.poly(Array.from({ length: n }, (_, i) => p(i, 0.9, 0.075)), c, { mat: MAT.stone });
   for (let i = 0; i < n; i++) { k.poly([p(i, 1, 0.035), p(i + 1, 1, 0.035), p(i + 1, 0.9, 0.075), p(i, 0.9, 0.075)], c.map((v) => v * 1.1), { mat: MAT.stone }); k.poly([p(i, 1.02, -0.12), p(i + 1, 1.02, -0.12), p(i + 1, 1, 0.035), p(i, 1, 0.035)], c.map((v) => v * 0.6), { mat: MAT.stone }); }
   return k; }
-function mushrooms() { const k = new Kit(77);
-  for (const [x, z, s] of [[0, 0, 1], [0.24, 0.12, 0.62], [-0.2, 0.16, 0.48], [0.07, -0.24, 0.55]]) {
-    k.lathe(x, 0, z, [[0.05 * s, -0.05], [0.035 * s, 0.2 * s], [0.045 * s, 0.32 * s]], { n: 6, c: pal.cream, mat: MAT.smooth });
-    k.lathe(x, 0.28 * s, z, [[0.05 * s, 0], [0.2 * s, 0], [0.17 * s, 0.09 * s], [0.08 * s, 0.17 * s], [0.004, 0.19 * s]], { n: 9, c: pal.cyan, glow: true, jitter: 0.02 }); }
+function mushrooms() { const k = new Kit(77); // the glow belongs to the gills and the spots; the cap itself keeps its form
+  for (const [x, z, s, tilt] of [[0, 0, 1.1, 0.03], [0.26, 0.13, 0.66, 0.07], [-0.22, 0.17, 0.5, -0.06], [0.08, -0.26, 0.58, 0.05], [-0.15, -0.14, 0.32, -0.03]]) {
+    const cx = x + tilt, y = 0.3 * s; k.lathe(x, 0, z, [[0.062 * s, -0.05], [0.04 * s, 0.08 * s], [0.032 * s, 0.2 * s], [0.045 * s, 0.33 * s]], { n: 8, c: pal.cream, mat: MAT.smooth }); k.lathe(x + tilt * 0.4, 0.2 * s, z, [[0.036 * s, 0.03 * s], [0.075 * s, 0], [0.04 * s, 0.035 * s]], { n: 8, c: '#e9cfd8', mat: MAT.smooth });
+    k.lathe(cx, y, z, [[0.045 * s, 0.028 * s], [0.12 * s, 0.018 * s], [0.196 * s, -0.004 * s]], { n: 14, c: '#46f0e2', glow: true, jitter: 0.02 });
+    k.lathe(cx, y, z, [[0.196 * s, -0.006 * s], [0.214 * s, 0.014 * s], [0.2 * s, 0.062 * s], [0.155 * s, 0.118 * s], [0.085 * s, 0.158 * s], [0.004, 0.172 * s]], { n: 14, mat: MAT.smooth, colors: ['#7ff2e6', '#1fa9b4', '#177e9c', '#1b6a94', '#2b6ba4'], c: '#177e9c', jitter: 0.02 });
+    for (let i = 0; i < 6; i++) { const a = i * 2.4 + x * 9, e = [0.42, 0.62, 0.8, 0.5, 0.72, 0.92][i], rr = Math.cos(e * 1.25) * 0.2 * s, yy = y + (0.03 + Math.sin(e * 1.25) * 0.145) * s; k.sphere(cx + Math.sin(a) * rr, yy, z + Math.cos(a) * rr, (0.013 + 0.007 * (i % 3)) * s, { c: '#c8fff4', glow: true, n: 6 }); } }
   return k; }
 
 const np = (kit) => ({ kit, bake: false });

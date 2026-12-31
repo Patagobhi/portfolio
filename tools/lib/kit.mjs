@@ -300,12 +300,12 @@ export class Kit {
   }
 
   /** Chiselled boulder: noise-displaced sphere cut by random planes. */
-  rock(x, y, z, s, { sx = 1, sy = 0.8, sz = 1, detail = 2, moss = 0.6, c = pal.rock, strata = 0 } = {}) {
+  rock(x, y, z, s, { sx = 1, sy = 0.8, sz = 1, detail = 2, moss = 0.6, c = pal.rock, strata = 0, crisp = false } = {}) {
     const geo = icosphere(detail), r = this.r, seed = r() * 100;
-    const cuts = Array.from({ length: 11 }, () => ({ n: V(r.range(-1, 1), r.range(-0.7, 1), r.range(-1, 1)).normalize(), d: r.range(0.62, 0.88) }));
+    const cuts = Array.from({ length: 11 }, () => ({ n: V(r.range(-1, 1), r.range(-0.7, 1), r.range(-1, 1)).normalize(), d: crisp ? r.range(0.5, 0.82) : r.range(0.62, 0.88) }));
     const pts = geo.v.map((v) => {
       const p = v.clone().multiplyScalar(1 + 0.2 * fbm3(v.x * 1.6 + seed, v.y * 1.6, v.z * 1.6, 3));
-      for (const q of cuts) { const d = p.dot(q.n) - q.d; if (d > 0) p.addScaledVector(q.n, -d * 0.9); }
+      for (const q of cuts) { const d = p.dot(q.n) - q.d; if (d > 0) p.addScaledVector(q.n, -d * (crisp ? 1 : 0.9)); }
       if (strata) p.x += 0.05 * Math.sin(p.y * 14), (p.z += 0.05 * Math.sin(p.y * 14 + 1));
       return V(x + p.x * s * sx, y + p.y * s * sy, z + p.z * s * sz);
     });

@@ -43,12 +43,19 @@ function mountains() {
   const k = new Kit(9), r = rng(4), A = new Color('#e8a68c'), S = new Color('#7a5a9c'), W = new Color('#ffe3cb'), c = new Color();
   const peaks = [];
   for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283 + r.range(-0.08, 0.08), north = Math.max(0, -Math.sin(a)); peaks.push([a, r.range(225, 330), r.range(40, 74) * (0.62 + 0.75 * north), r.range(44, 74)]); }
+  const L = V(-0.8, 0.5, 0.42).normalize(), shade = new Color('#4d3c86'), n = 40, m = 16;
   for (const [a, d, h, w] of peaks) {
-    const cx = Math.cos(a) * d, cz = Math.sin(a) * d, s = r() * 90, n = 22, m = 11;
-    const pt = (i, j) => { const t = j / m, b = (i / n) * 6.283, ridge = Math.abs(noise3(Math.cos(b) * 2.6 + s, Math.sin(b) * 2.6, t * 1.4)); const rad = w * t ** 0.86 * (0.72 + 0.62 * ridge); return V(cx + Math.cos(b) * rad, -42 + (h + 42) * (1 - t) ** 1.12 + 5 * noise3(Math.cos(b) * 5 + s, Math.sin(b) * 5, t * 7) * Math.min(1, t * 5), cz + Math.sin(b) * rad); };
+    // each massif is a main summit with two shoulders; ridges run down from them, gullies cut between, snow lies on what is flat enough
+    const cx = Math.cos(a) * d, cz = Math.sin(a) * d, s = r() * 90, H = h + 42, tops = [[0, 0, 1, 1]]; for (let q = 0; q < 2; q++) { const b = a + Math.PI / 2 + q * Math.PI + r.range(-0.7, 0.7), o = w * r.range(0.32, 0.6); tops.push([Math.cos(b) * o, Math.sin(b) * o, r.range(0.5, 0.8), r.range(0.55, 0.8)]); }
+    const at = (x, z) => { let y = 0; for (const [tx, tz, th, tw] of tops) { const q = Math.hypot(x - tx, z - tz) / (w * 1.12 * tw), b = Math.atan2(z - tz, x - tx), rib = 1 - Math.abs(noise3(Math.cos(b) * 1.7 + s + tx, Math.sin(b) * 1.7, q * 2.6)) * 2; y = Math.max(y, th * (1 - Math.min(1, q * (1.02 - 0.22 * rib))) ** 1.06); } const e = Math.min(1, y * 3); const crag = (f, o) => 1 - 2 * Math.abs(noise3(x * f + s, z * f, o)); return -42 + H * (y * 0.9 + e * (1 - y * 0.6) * (0.13 * crag(0.032, 3) + 0.07 * crag(0.075, 9) + 0.03 * crag(0.16, 5))); };
+    const pt = (i, j) => { const t = (j / m) ** 1.15 * w * 1.12, b = ((i % n) / n) * 6.283 + j * 0.03, x = Math.cos(b) * t, z = Math.sin(b) * t; return V(cx + x, at(x, z), cz + z); };
+    const P = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n }, (_, i) => pt(i, j)));
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-      const q = [pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)].reverse();
-      for (const t of j ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [[q[0], q[1], q[2]]]) { const y = t[0].y; c.copy(S).lerp(A, clamp((y + 30) / 62)).lerp(W, clamp((y - h * 0.5) / (h * 0.42)) * 0.85); k.poly(t, [c.r, c.g, c.b], { mat: MAT.stone, uv: t.map((e) => [e.x * 0.04, e.y * 0.04]) }); }
+      const q = [P[j][i], P[j + 1][i], P[j + 1][(i + 1) % n], P[j][(i + 1) % n]].reverse();
+      for (const t of j ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [[q[0], q[1], q[2]]]) {
+        const y = (t[0].y + t[1].y + t[2].y) / 3, nn = t[1].clone().sub(t[0]).cross(t[2].clone().sub(t[0])).normalize(), lit = clamp(nn.dot(L) * 0.9 + 0.25), band = 0.5 + 0.5 * Math.sin(y * 0.55 + noise3(t[0].x * 0.03, t[0].z * 0.03, s) * 5);
+        c.copy(S).lerp(A, clamp((y + 30) / 62) * (0.75 + 0.25 * band)).lerp(shade, (1 - lit) * 0.85); const snow = clamp((y - h * 0.42 - 9 * noise3(t[0].x * 0.05, t[0].z * 0.05, s + 4)) / (h * 0.12)) * clamp((nn.y - 0.34) / 0.12); c.lerp(W, snow * (0.55 + 0.45 * lit));
+        k.poly(t, [c.r, c.g, c.b], { mat: MAT.stone, uv: t.map((e) => [e.x * 0.04, e.y * 0.04]) }); }
     }
   }
   return k;
