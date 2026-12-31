@@ -56,7 +56,11 @@ Put project screenshots in `public/images/projects/`.
 - `tools/models/`: buildings, plants and props, built with `npm run assets`.
 - `tools/blender/`: scripts for the character, the cinema and the rendered images. After re-exporting from Blender, run `node tools/blender/finish-export.mjs character reel` to compress the results into `public/models/`.
 
-## Deploy to Vercel
+## Publish on GitHub Pages
+
+In the repository, open Settings > Pages and set Source to **GitHub Actions** (once). Every push to `main` then builds and publishes the site at `https://<username>.github.io/<repository name>/`. The path follows the repository name automatically.
+
+## Or deploy to Vercel
 
 Import the GitHub repository in Vercel. It detects Vite: build command `npm run build`, output folder `dist`. No environment variables are needed.
 

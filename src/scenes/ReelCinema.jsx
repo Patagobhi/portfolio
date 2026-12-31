@@ -3,6 +3,7 @@ import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { model } from './assets.js';
 import { dress } from './Place.jsx';
 import { places } from '../world/generated/index.js';
+import { asset } from '../systems/asset.js';
 import { GAMEPLAY_TRAILER_URL, TRAILER_POSTER } from '../data/config.js';
 
 const { place, screen } = places.reel;
@@ -22,7 +23,7 @@ export default function ReelCinema() {
     };
     draw(); return { material: new MeshBasicMaterial({ map: texture, color: '#d8d8d8' }), texture, draw };
   }, []);
-  useEffect(() => { const i = new Image(); i.onload = () => draw(i); i.src = TRAILER_POSTER; return () => { i.onload = null; }; }, [draw]);
+  useEffect(() => { const i = new Image(); i.onload = () => draw(i); i.src = asset(TRAILER_POSTER); return () => { i.onload = null; }; }, [draw]);
   useEffect(() => () => { texture.dispose(); material.dispose(); }, [texture, material]);
   return (
     <group position={[place.x, place.y, place.z]} rotation-y={place.yaw}>

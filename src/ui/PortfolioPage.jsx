@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { profile } from '../data/profile.js';
+import { asset } from '../systems/asset.js';
 import { useStore } from '../systems/store.js';
 import { Mark, Arrow } from '../components/Icons.jsx';
 import { About, AchievementList, Contact, ExperimentList, ItchButton, ProjectBody, Skills, projects } from './Content.jsx';
@@ -43,7 +44,7 @@ export default function PortfolioPage() {
         <section id="projects" className="shelf" aria-label="Projects">
           {projects.map((p) => (
             <article key={p.id} id={p.id} style={{ '--c': p.color }}>
-              <div className="shelf__art"><img src={`/images/exhibits/${p.id}.webp`} alt={`The ${p.title} arcade machine from the Project Arcade`} loading="lazy" /></div>
+              <div className="shelf__art"><img src={asset(`/images/exhibits/${p.id}.webp`)} alt={`The ${p.title} arcade machine from the Project Arcade`} loading="lazy" /></div>
               <div className="shelf__text">
                 <h2>{p.title}</h2>
                 <p className="shelf__kind">{p.kind}</p>

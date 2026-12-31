@@ -1,6 +1,7 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RGBAFormat, BufferAttribute, BufferGeometry, Matrix4 } from 'three';
+import { asset } from '../systems/asset.js';
 import { WORLD_HALF } from '../world/terrain.js';
 
 const files = ['character', 'plaza', 'flora', 'scenery', 'studio', 'arcade', 'machines', 'lab', 'hall', 'tower', 'reel'];
@@ -40,7 +41,7 @@ export function loadAssets(onProgress = () => {}) {
   const report = (k, v) => { part[k] = v; onProgress(Object.values(part).reduce((a, b) => a + b, 0) / (files.length + 1)); };
   pending = Promise.all([
     buildGround((p) => report('ground', p)).then((g) => { assets.ground = g; }),
-    ...files.map((f) => loader.loadAsync(`/models/${f}.glb`, (e) => e.total && report(f, 0.9 * (e.loaded / e.total))).then((g) => { assets[f] = g.scene; g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); if (f === 'character') assets.characterClips = g.animations; report(f, 1); })),
+    ...files.map((f) => loader.loadAsync(asset(`/models/${f}.glb`), (e) => e.total && report(f, 0.9 * (e.loaded / e.total))).then((g) => { assets[f] = g.scene; g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); if (f === 'character') assets.characterClips = g.animations; report(f, 1); })),
   ]).then(() => assets).catch((e) => { pending = null; throw e; });
   return pending;
 }

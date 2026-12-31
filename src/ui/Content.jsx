@@ -1,5 +1,6 @@
 // Portfolio content, rendered identically in the world panels and on the plain portfolio page.
 import { useState } from 'react';
+import { asset } from '../systems/asset.js';
 import { profile } from '../data/profile.js';
 import { projects } from '../data/projects.js';
 import { achievements } from '../data/achievements.js';
@@ -56,7 +57,7 @@ function ProjectLink({ url, label }) {
 
 function Media({ project }) {
   const [i, setI] = useState(0);
-  const shots = project.screenshots;
+  const shots = project.screenshots.map(asset);
   return (
     <div className="media">
       {project.video && (/\.(mp4|webm)$/.test(project.video)

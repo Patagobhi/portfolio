@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import { profile } from '../data/profile.js';
 import { ENTRY } from '../data/entry.js';
+import { asset } from '../systems/asset.js';
 import { useStore } from '../systems/store.js';
 import SpotlightVeil from './SpotlightVeil.jsx';
 import SoundToggle from './SoundToggle.jsx';
@@ -56,8 +57,8 @@ export default function EntryScreen({ onRevealed, leaving }) {
 
   return (
     <main className={`entry${ENTRY.art ? ' entry--art' : ''}${leaving ? ' entry--leaving' : ''}`} ref={root} style={{ '--focal': `${ENTRY.focalX * 100}%` }}>
-      <div className="plate plate--world" ref={world}>{ENTRY.art && <img src="/images/entry/world.webp" alt="" fetchPriority="high" />}</div>
-      <div className="plate" ref={figure}>{ENTRY.art && <img src="/images/entry/figure.webp" alt="" fetchPriority="high" />}</div>
+      <div className="plate plate--world" ref={world}>{ENTRY.art && <img src={asset('/images/entry/world.webp')} alt="" fetchPriority="high" />}</div>
+      <div className="plate" ref={figure}>{ENTRY.art && <img src={asset('/images/entry/figure.webp')} alt="" fetchPriority="high" />}</div>
 
       <SpotlightVeil control={control} focalX={ENTRY.focalX} onFrame={onFrame} />
 
