@@ -8,7 +8,7 @@ import { pal } from '../../src/world/palette.js';
 
 const fonts = {};
 async function load(key, file) { const buf = Buffer.from(await wawoff2.decompress(readFileSync(`node_modules/@fontsource/${file}`))); fonts[key] = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)); }
-await load('serif', 'bodoni-moda/files/bodoni-moda-latin-800-normal.woff2'); await load('sans', 'plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2');
+await load('serif', 'outfit/files/outfit-latin-700-normal.woff2'); await load('sans', 'outfit/files/outfit-latin-700-normal.woff2');
 
 /** Centred on x, sitting on the baseline y = 0, facing +z. `face` glows; the sides stay solid. */
 export function letters(k, text, { size = 0.6, depth = 0.1, font = 'sans', c = pal.cream, side = pal.woodDark, glow = true, track = 0.04, power = 0 } = {}) {
