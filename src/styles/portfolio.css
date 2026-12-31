@@ -1,0 +1,36 @@
+.folio {
+  --ink: #241640; --ink-dim: #655680; --line: #cfaeb8; --accent: #b23a16; --on-accent: #fff6ea; --wash: rgb(255 255 255 / .55);
+  position: fixed; inset: 0; overflow-y: auto; scroll-behavior: smooth; z-index: 30; color: var(--ink); color-scheme: light;
+  background: linear-gradient(180deg, #ffd9b0 0, #ffe6cf 420px, #fbe3e2 1500px, #e9dff3 100%);
+}
+.folio :focus-visible { outline-color: var(--accent); }
+.folio__top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 28px; padding: 14px clamp(18px, 4vw, 60px); background: linear-gradient(rgb(255 219 180 / .97) 60%, rgb(255 219 180 / 0)); }
+.folio__brand { line-height: 0; }
+.folio__top nav { display: flex; gap: clamp(12px, 2vw, 26px); margin-right: auto; }
+.folio__top nav a { text-decoration: none; font-weight: 560; padding: 8px 0; }
+.folio__top nav a:hover { color: var(--accent); }
+.folio__enter { display: inline-flex; align-items: center; gap: 12px; padding: 11px 20px; border-radius: 99px; background: var(--ink); color: #ffe9cf; font-weight: 620; white-space: nowrap; transition: background .3s; }
+.folio__enter:hover { background: #45207a; }
+.folio main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 60px); }
+.folio__hero { padding: clamp(28px, 6vh, 72px) 0 clamp(20px, 4vh, 44px); }
+.folio__hero h1 { font: 400 clamp(3rem, 8.4vw, 7.4rem)/.98 var(--serif); letter-spacing: -.02em; }
+.folio__hero p { font-size: clamp(1.1rem, 1.7vw, 1.4rem); max-width: 40em; margin-top: 18px; line-height: 1.45; }
+.shelf article { display: grid; grid-template-columns: minmax(260px, 5fr) 7fr; gap: clamp(24px, 5vw, 76px); align-items: center; padding: clamp(28px, 5vh, 56px) 0; scroll-margin-top: 70px; }
+.shelf article:nth-child(even) .shelf__art { order: 2; }
+.shelf article:nth-child(even) { grid-template-columns: 7fr minmax(260px, 5fr); }
+.shelf__art { position: relative; }
+.shelf__art::before { content: ''; position: absolute; left: 4%; right: 4%; bottom: 2%; height: 68%; border-radius: 50% 50% 8px 8px / 42% 42% 8px 8px; background: linear-gradient(color-mix(in srgb, var(--c) 72%, #fff), color-mix(in srgb, var(--c) 38%, #6a3f8c)); }
+.shelf__art img { position: relative; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.shelf h2 { font: 400 clamp(2.1rem, 4.4vw, 3.7rem)/1.02 var(--serif); letter-spacing: -.012em; }
+.shelf__kind { color: var(--accent); font-weight: 600; margin: 8px 0 14px; }
+.folio__block { padding: clamp(36px, 7vh, 76px) 0; border-top: 1px solid rgb(90 50 110 / .22); scroll-margin-top: 60px; }
+.folio__block h2 { font: 400 clamp(1.9rem, 3.4vw, 2.8rem)/1.1 var(--serif); margin-bottom: 22px; }
+.folio__note { margin: -12px 0 24px; color: var(--ink-dim); }
+.folio__foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 30px clamp(20px, 4vw, 60px); color: var(--ink-dim); font-size: .92rem; }
+@media (max-width: 760px) {
+  .folio__top { flex-wrap: wrap; gap: 6px 18px; } .folio__top nav { order: 3; width: 100%; } .folio__brand { margin-right: auto; }
+  .folio__enter { padding: 8px 15px; font-size: .92rem; }
+  .shelf article, .shelf article:nth-child(even) { grid-template-columns: 1fr; }
+  .shelf article:nth-child(even) .shelf__art { order: 0; }
+  .shelf__art { max-width: 340px; }
+}

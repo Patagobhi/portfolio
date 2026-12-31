@@ -1,5 +1,11 @@
-import { profile } from './data/profile.js';
+import { useCallback } from 'react';
+import { useStore } from './systems/store.js';
+import EntryScreen from './components/EntryScreen.jsx';
+import PortfolioPage from './ui/PortfolioPage.jsx';
 
 export default function App() {
-  return <h1>{profile.siteName}</h1>;
+  const phase = useStore((s) => s.phase);
+  const onRevealed = useCallback(() => {}, []);
+  if (phase === 'portfolio') return <PortfolioPage />;
+  return <EntryScreen onRevealed={onRevealed} />;
 }
