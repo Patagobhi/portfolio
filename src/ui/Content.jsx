@@ -89,7 +89,7 @@ export function ClimbBody() {
       {last && <p>The crystal that follows you now is yours to keep. Press <kbd>E</kbd> up here to ride the wind back down to the island.</p>}
       {!last && best.t && <dl className="score">{row('Best time', clock(best.t))}{row('Sky crystals', `${best.shards} of ${TOTAL_SHARDS}`)}</dl>}
       <h3>What you are testing</h3>
-      <ul className="facts"><li><b>Jump</b>A short grace period after leaving an edge, a buffer before landing, and a softer top to the arc.</li><li><b>Ledges</b>Jump at an edge you cannot quite reach and he pulls himself up. His hands are placed on the real edge.</li><li><b>Moving floors</b>Lifts, sliding decks and turning gears carry you, and pass their speed on when you jump.</li><li><b>Falling</b>Three checkpoints. A fall costs seconds, not the climb.</li></ul>
+      <ul className="tests"><li><b>Jump</b>A short grace period after leaving an edge, a buffer before landing, and a softer top to the arc.</li><li><b>Ledges</b>Jump at an edge you cannot quite reach and he pulls himself up. His hands are placed on the real edge.</li><li><b>Moving floors</b>Lifts, sliding decks and turning gears carry you, and pass their speed on when you jump.</li><li><b>Falling</b>Three checkpoints. A fall costs seconds, not the climb.</li></ul>
       {!last && <button className="button" onClick={close}>Start climbing</button>}
     </>
   );

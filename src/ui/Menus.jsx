@@ -5,6 +5,7 @@ import { useSettings, keyName, calm } from '../systems/settings.js';
 import { travelTo } from '../systems/travel.js';
 import { player } from '../systems/runtime.js';
 import { locations, sections } from '../data/locations.js';
+import { useMusic } from '../systems/audio.js';
 import { coast, pathLines } from '../world/terrain.js';
 import { Arrow, Glyph, Prev } from '../components/Icons.jsx';
 import { Dialog } from './Panel.jsx';
@@ -39,6 +40,8 @@ export function PauseMenu() {
 }
 
 const Switch = ({ label, note, on, onChange }) => <div className="setting"><span id={`s-${label}`}>{label}{note && <small>{note}</small>}</span><button className="switch" role="switch" aria-checked={on} aria-labelledby={`s-${label}`} onClick={() => onChange(!on)}><i /></button></div>;
+const Slider = ({ id, label, note, min, max, step, value, onChange }) => <div className="setting"><label htmlFor={`s-${id}`}>{label}{note && <small>{note}</small>}</label><input id={`s-${id}`} type="range" min={min} max={max} step={step} value={value} style={{ '--v': `${((value - min) / (max - min)) * 100}%` }} onInput={(e) => onChange(Number(e.target.value))} onChange={() => {}} /></div>;
+const PLAYING = { idle: 'One original piece, played once', playing: 'Playing now, once through', done: 'The piece has ended. Leave and re-enter to hear it again' };
 const QUALITY = [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], TAKEN = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyM', 'Space', 'Escape', 'Tab', 'Enter'];
 export function SettingsMenu() {
   const s = useSettings(), sound = useStore((q) => q.sound), toggleSound = useStore((q) => q.toggleSound), device = useStore((q) => q.device), [asking, setAsking] = useState(false);
@@ -52,8 +55,10 @@ export function SettingsMenu() {
       <h2>Settings</h2>
       <div className="settings__list">
         <Switch label="Sound" on={sound} onChange={toggleSound} />
+        <Slider id="music" label="Music" note={PLAYING[useMusic()]} min={0} max={1} step={0.05} value={s.music} onChange={(music) => s.change({ music })} />
+        <Slider id="world" label="World sounds" note="Wind, water, footsteps" min={0} max={1} step={0.05} value={s.world} onChange={(world) => s.change({ world })} />
         <div className="setting"><span id="s-quality">Graphics<small>Auto picks what suits this device</small></span><div className="segments" role="radiogroup" aria-labelledby="s-quality">{QUALITY.map(([id, name]) => <button key={id} role="radio" aria-checked={s.quality === id} onClick={() => s.change({ quality: id })}>{name}</button>)}</div></div>
-        <div className="setting"><label htmlFor="s-look">Camera speed</label><input id="s-look" type="range" min="0.4" max="2" step="0.1" value={s.look} style={{ '--v': `${((s.look - 0.4) / 1.6) * 100}%` }} onInput={(e) => s.change({ look: Number(e.target.value) })} onChange={() => {}} /></div>
+        <Slider id="look" label="Camera speed" min={0.4} max={2} step={0.1} value={s.look} onChange={(look) => s.change({ look })} />
         <Switch label="Invert vertical look" on={s.invert} onChange={(invert) => s.change({ invert })} />
         <Switch label="Motion blur" note="Only at speed: sprinting, long jumps, the scooter" on={s.blur && !s.lean} onChange={(blur) => s.change({ blur, ...(blur ? { lean: false } : {}) })} />
         <Switch label="Reduced effects" note="Turns off contact shading, blur and glow" on={s.lean} onChange={(lean) => s.change({ lean })} />

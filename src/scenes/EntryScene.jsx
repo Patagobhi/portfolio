@@ -15,7 +15,7 @@ const THINGS = [
   { n: 'cartridge', at: [-0.80, 0.08, 0.3], tall: [-0.70, 0.21, -0.6], s: 0.86, r: [0.10, 0.42, 0.12], name: 'Cartridge', what: 'Games in the Project Arcade' },
   { n: 'world', at: [0.79, 0.02, 0.2], tall: [0.70, 0.22, -0.6], s: 0.92, r: [0.34, -0.45, -0.04], name: 'Floating cottage', what: 'The island you are about to explore' },
   { n: 'handheld', at: [0.52, -0.42, -0.4], tall: null, s: 0.72, r: [0.02, -0.46, -0.16], name: 'Pocket console', what: 'The gameplay reel' },
-  { n: 'potion', at: [-0.52, -0.34, -0.4], tall: null, s: 0.80, r: [0.12, 0.3, 0.16], name: 'Glowing brew', what: 'Experiments in the Prototype Laboratory' },
+  { n: 'potion', at: [-0.52, -0.34, -0.4], tall: null, s: 0.80, r: [0.12, 0.3, 0.16], name: 'Glowing brew', what: 'The Sky Climb at the Prototype Laboratory' },
   { n: 'chest', at: [-0.79, -0.64, 0.3], tall: [-0.66, -0.36, 0], s: 0.92, r: [0.30, 0.52, 0.04], name: 'Treasure chest', what: 'Honours in the Achievement Hall' },
   { n: 'crystal', at: [0.82, -0.68, 0.3], tall: [0.70, -0.35, 0], s: 0.92, r: [0.12, -0.3, -0.10], name: 'Sky crystal', what: 'Found on the climb above the island' },
   { n: 'star', at: [0.55, 0.20, -1.6], tall: null, s: 0.72, r: [0.06, -0.42, 0.10], name: 'Star', what: 'Skills in the Developer Studio' },
@@ -85,8 +85,8 @@ function Controller({ nodes, control, still, focus }) {
   const q = useMemo(() => new Quaternion(), []), e3 = useMemo(() => new Euler(), []);
   useFrame(({ clock }, dt) => {
     const t = still ? 0 : clock.elapsedTime, f = control.fly, e = ease(f), tall = size.height > size.width, hh = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z, inn = ease(Math.min(1, control.in * 1.25)), g = ref.current;
-    const cy = tall ? -0.05 : -0.035, h = (control.hover += ((f || focus.on === self ? 1 : 0) - control.hover) * (1 - Math.exp(-6 * Math.min(dt, 0.05))));
-    const fit = Math.min(1.12, (hh * (tall ? 0.72 : 0.68)) / 2.5, (hh * camera.aspect * (tall ? 1.30 : 0.70)) / 3.4); g.scale.setScalar(fit * (0.6 + 0.4 * inn) * (1 + h * 0.03) * (1 + e * 1.1 + Math.max(0, f - 0.55) ** 2 * 26));
+    const cy = tall ? -0.05 : -0.005, h = (control.hover += ((f || focus.on === self ? 1 : 0) - control.hover) * (1 - Math.exp(-6 * Math.min(dt, 0.05))));
+    const fit = Math.min(1.12, (hh * (tall ? 0.72 : 0.61)) / 2.5, (hh * camera.aspect * (tall ? 1.30 : 0.70)) / 3.4); g.scale.setScalar(fit * (0.6 + 0.4 * inn) * (1 + h * 0.03) * (1 + e * 1.1 + Math.max(0, f - 0.55) ** 2 * 26));
     g.position.set(control.sx * 0.10, hh * cy + Math.sin(t * 0.8) * 0.05 - control.sy * 0.06 - (1 - inn) * 0.7 + e * hh * 0.12, f * 1.2 + h * 0.12);
     g.rotation.set(-0.42 + Math.sin(t * 0.53) * 0.04 + control.sy * h * 0.30 + e * 0.46, (-0.36 + Math.sin(t * 0.34) * 0.10 * (1 - h * 0.8) + control.sx * (0.10 + h * 0.50)) * (1 - e) + (1 - inn) * -1.6 + e * Math.PI * 2, (0.10 + Math.sin(t * 0.41) * 0.02) * (1 - e));
     for (const [n, k] of [['stickL', 0], ['stickR', 2.1]]) if (part[n]) part[n].quaternion.copy(rest[n].q).multiply(q.setFromEuler(e3.set(control.sy * 0.36 * h, control.sx * 0.36 * h, 0)));
