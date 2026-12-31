@@ -36,8 +36,11 @@ Type: **Gloock** (high-contrast display serif) for titles; **Albert Sans** for e
 ```
 tools/  (Node, offline)          src/  (browser)
   models/*.mjs  modelling  -->     components/  entry screen (DOM + one tiny raw-WebGL veil)
+  blender/*.py  character, cinema, renders
   lib/bake.mjs  AO + lamps -->     scenes/      R3F world, lazily imported
   *.glb (meshopt)          -->     systems/     store, input, player, camera, collision, audio, quality
+                                   player/      character controller, follow camera
+                                   lab/         the four working prototypes
                                    ui/          HUD, panels, quick travel, portfolio page
                                    data/        ALL editable copy and links
                                    world/       pure maths shared by both sides (terrain height, layout, noise)
@@ -45,9 +48,9 @@ tools/  (Node, offline)          src/  (browser)
 
 The entry bundle contains no Three.js. The world bundle is a separate chunk.
 
-## 4. Building the world without Tripo (or Blender)
+## 4. How the world is made
 
-Models are written as code and built offline by `npm run assets`:
+No Tripo and no paid modelling service. Buildings, plants and props are modelled as code and built offline by `npm run assets`:
 planks with bent, bevelled, jittered edges; shingles laid one at a time over a curved roof profile; rocks carved from
 displaced spheres by clipping planes; trees made from hundreds of leaf cards with spherical normals; a character sculpted as a
 signed-distance field, meshed and smooth-skinned to a skeleton.
@@ -55,6 +58,11 @@ signed-distance field, meshed and smooth-skinned to a skeleton.
 Every mesh then goes through a **voxel light baker**: ambient occlusion and the warm glow of each window and lantern are
 ray-marched per vertex and stored in vertex colours. Result: one real-time shadow light, no real-time point lights, and
 one or two draw calls per building.
+
+**Blender** holds the assembled project, `blender-projects/simant-exe.blend`, organised under `SIMANT_EXE` in the collections
+`01_WORLD_ENVIRONMENT` to `11_EXPORT_ASSETS`. It owns the character (mesh, rig and the Idle, Walk, Run, Jump and Land actions),
+the gameplay-reel cinema, and every rendered image on the site. The scripts in `tools/blender/` rebuild each part.
+Buildings and plants are edited in `tools/models/`, not in Blender: the `.blend` imports them for layout, lighting and renders.
 
 ## 5. Assets
 

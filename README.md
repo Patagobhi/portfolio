@@ -2,7 +2,9 @@
 
 *A little world. A lot of imagination.*
 
-An explorable 3D portfolio for **Simant Pandit**, gameplay programmer.
+An explorable 3D portfolio for **Simant Pandit**, gameplay programmer. Walk around a small floating island, or skip straight to a normal portfolio page.
+
+![The Devgrounds](docs/renders/hero.webp)
 
 ## Run it
 
@@ -14,5 +16,48 @@ npm run preview  # serve the production build
 ```
 
 Requires Node 20.19 or newer.
+
+| Control | Action |
+| --- | --- |
+| W A S D or arrows | Move |
+| Mouse (click the world first) | Look, scroll to zoom |
+| Shift / Space | Sprint / jump |
+| E | Interact |
+| M / Esc | Quick travel / menu |
+| Touch | Tap to walk, drag to look, tap a place name to travel |
+
+## Add your links
+
+Open [`src/data/config.js`](src/data/config.js) and paste each address between the quotes. Empty values show "Link coming soon", never a dead link.
+
+## Add the gameplay reel
+
+Set `GAMEPLAY_TRAILER_URL` in the same file to any of these:
+
+- a YouTube link (`https://youtu.be/...`, `watch?v=...` or a Short)
+- a Vimeo link
+- a file you put in `public/video/`, written as `/video/reel.mp4`
+
+It then plays in the reel section, the in-world cinema and the project panels. Nothing loads until someone presses play. To change the poster, replace `public/images/reel/poster.webp` (16:9).
+
+## Edit the content
+
+| What | File |
+| --- | --- |
+| Name, about, education, skills | `src/data/profile.js` |
+| Games: text, role, tech, screenshots, play links | `src/data/projects.js` |
+| Achievements | `src/data/achievements.js` |
+
+Put project screenshots in `public/images/projects/`.
+
+## 3D assets
+
+- `blender-projects/simant-exe.blend`: the full scene, character rig and animations.
+- `tools/models/`: buildings, plants and props, built with `npm run assets`.
+- `tools/blender/`: scripts for the character, the cinema and the rendered images. After re-exporting from Blender, run `node tools/blender/finish-export.mjs character reel` to compress the results into `public/models/`.
+
+## Deploy to Vercel
+
+Import the GitHub repository in Vercel. It detects Vite: build command `npm run build`, output folder `dist`. No environment variables are needed.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the art direction and architecture.
