@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Color, HalfFloatType, Matrix4, NeutralToneMapping, NoToneMapping, Uniform, Vector3 } from 'three';
-import { BloomEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
+import { Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
+import { Glow, hdr } from './glow.js';
 import { fx, player } from '../systems/runtime.js';
 import { scooter } from '../systems/scooter.js';
 import { calm, settings } from '../systems/settings.js';
@@ -48,16 +49,22 @@ class Lens extends Effect {
   }
 }
 
+export const post = { buffer: null }; // where the scene is drawn before it is graded
+/** The composer with lighter colour buffers. */
+class Composer extends EffectComposer {
+  createBuffer(depth, stencil, type, samples) { const t = super.createBuffer(depth, stencil, type, samples); if (this.renderer) Object.assign(t.texture, hdr(this.renderer)); return t; }
+}
+
 export default function PostFX({ msaa, ao, lens }) {
   const { gl, scene, camera, size } = useThree();
   const fxs = useMemo(() => {
     gl.toneMapping = NoToneMapping;
-    const c = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
+    const c = new Composer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
     c.addPass(new RenderPass(scene, camera)); let glass = null, pass = null;
     if (lens) { glass = new Lens(); pass = new EffectPass(camera, glass); pass.enabled = false; c.addPass(pass); }
-    const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.75, luminanceThreshold: 0.95, luminanceSmoothing: 0.35, radius: 0.72 }), grade = new Grade();
-    c.addPass(new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade));
-    return { c, bloom, grade, shade: null, glass, pass, was: new Matrix4(), now: new Matrix4(), at: new Vector3(), blur: 0, dof: 0 };
+    const bloom = new Glow(gl), grade = new Grade();
+    const final = new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade); c.addPass(final); let plain = null; if (import.meta.env.DEV) { plain = new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })); plain.renderToScreen = true; plain.enabled = false; c.addPass(plain); final.renderToScreen = true; }
+    return { c, final, plain, bloom, grade, shade: null, glass, pass, was: new Matrix4(), now: new Matrix4(), at: new Vector3(), blur: 0, dof: 0 };
   }, [gl, scene, camera, msaa, lens]);
   useEffect(() => { // contact shading where things meet. The baked shading in the models does the broad work, so this stays small and light. Fetched only where it is used.
     if (!ao) return; let live = true; import('n8ao').then(({ N8AOPostPass }) => {
@@ -66,7 +73,7 @@ export default function PostFX({ msaa, ao, lens }) {
     return () => { live = false; if (fxs.shade) { fxs.c.removePass(fxs.shade); fxs.shade.dispose?.(); fxs.shade = null; } };
   }, [ao, fxs, scene, camera]);
   useEffect(() => { fxs.c.setSize(size.width, size.height); }, [fxs, size]);
-  useEffect(() => () => fxs.c.dispose(), [fxs]);
+  useLayoutEffect(() => { post.buffer = fxs.c.inputBuffer; return () => { post.buffer = null; fxs.c.dispose(); }; }, [fxs]);
   useFrame((_, dt) => {
     const { c, bloom, grade, shade, glass, pass, was, now, at } = fxs, { lean, blur } = settings();
     bloom.intensity = (lean ? 0.25 : 0.75) + fx.portal; grade.uniforms.get('uPortal').value = fx.portal; if (shade) shade.enabled = !lean;
@@ -76,6 +83,7 @@ export default function PostFX({ msaa, ao, lens }) {
       fxs.dof = damp(fxs.dof, lean ? 0 : flying ? 0.8 * (1 - fx.intro) : ride.mode === 'on' || ride.mode === 'home' || ride.mode === 'board' ? 0.55 : 0, 2, dt);
       u.get('uBack').value.copy(now).invert().premultiply(was); u.get('uBlur').value = cut ? 0 : fxs.blur * 0.55 * Math.min(2, 1 / 60 / Math.max(dt, 0.002)); u.get('uKeep').value = d + 0.9; u.get('uDof').value = fxs.dof; u.get('uFocus').value = d; pass.enabled = (fxs.blur > 0.02 && !cut) || fxs.dof > 0.02; was.copy(now); at.copy(camera.position);
     }
+    if (import.meta.env.DEV) { window.__post = fxs; if (fxs.skip) { gl.setRenderTarget(null); gl.render(scene, camera); return; } }
     c.render(dt);
   }, 1);
   return null;

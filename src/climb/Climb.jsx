@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, BoxGeometry, Color, InstancedMesh, MeshBasicMaterial, Object3D } from 'three';
 import { model } from '../scenes/assets.js';
 import { dress, Signs } from '../scenes/Place.jsx';
+import { moving } from '../scenes/shadows.js';
 import { places } from '../world/generated/index.js';
 import { byId } from '../data/locations.js';
 import { steps, place, YAW, moves } from '../data/climb.js';
@@ -20,7 +21,7 @@ const near = (d) => Math.hypot(player.x - top[0], player.z - top[2]) < d;
 function Gears() {
   const big = useRef(), small = useRef(), m = useMemo(() => ({ big: part('lab', 'gearBig'), small: part('lab', 'gearSmall') }), []), [x, y, z] = places.lab.anchors.gears.p;
   useFrame((_, dt) => { big.current.rotation.z += 0.32 * dt; small.current.rotation.z -= 0.32 * dt * (14 / 9); });
-  return <group position={[x, y, z]} rotation-y={YAW}><group ref={big}><primitive object={m.big} /></group><group position={[1.72, -0.95, 0]}><group ref={small}><primitive object={m.small} /></group></group></group>;
+  return <group userData={moving} position={[x, y, z]} rotation-y={YAW}><group ref={big}><primitive object={m.big} /></group><group position={[1.72, -0.95, 0]}><group ref={small}><primitive object={m.small} /></group></group></group>;
 }
 
 /** Everything that moves is posed from one clock before the player moves, so standing on it is exact. */
@@ -107,5 +108,5 @@ function Referee() {
 
 export default function Climb() {
   const still = useMemo(() => dress(model('climb', 'climb')), []);
-  return <><group position={[L.x, L.y, L.z]} rotation-y={L.yaw}><primitive object={still} /><Signs list={places.climb.signs} /></group><Gears /><Movers /><Arms /><Shards /><Flags /><Goal /><Companion /><Referee /></>;
+  return <><group position={[L.x, L.y, L.z]} rotation-y={L.yaw}><primitive object={still} /><Signs list={places.climb.signs} /></group><Gears /><group userData={moving}><Movers /><Arms /></group><Shards /><Flags /><Goal /><Companion /><Referee /></>;
 }

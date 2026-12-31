@@ -32,5 +32,5 @@ export default function Ground() {
     };
     return m;
   }, []);
-  return <mesh geometry={assets.ground.geometry} material={material} receiveShadow />;
+  return <mesh name="ground" geometry={assets.ground.geometry} material={material} receiveShadow />;
 }

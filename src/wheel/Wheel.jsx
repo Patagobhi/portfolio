@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { InstancedMesh, MeshBasicMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
 import { model } from '../scenes/assets.js';
 import { dress } from '../scenes/Place.jsx';
+import { moving } from '../scenes/shadows.js';
 import { shared } from '../scenes/materials.js';
 import { WHEEL } from '../data/wheel.js';
 import { byId } from '../data/locations.js';
@@ -29,7 +30,7 @@ export default function Wheel() {
     const far = Math.hypot(player.x - L.x, player.z - L.z) > 75; parts.bulbs.visible = !far;
   }, -3);
   return (
-    <group ref={place} position={[L.x, L.y, L.z]} rotation-y={L.yaw}>
+    <group userData={moving} ref={place} position={[L.x, L.y, L.z]} rotation-y={L.yaw}>
       <group ref={rotor} position-y={hub}><primitive object={parts.rotor} /><primitive object={parts.bulbs} /></group>
       {parts.cabins.map((o, i) => <group key={i} ref={(g) => { cabins.current[i] = g; }}><primitive object={o} /></group>)}
     </group>

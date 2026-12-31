@@ -13,6 +13,7 @@ import { damp, dampAngle, clamp, lerp } from '../world/math.js';
 import { roomAt } from '../systems/rooms.js';
 import { scooter, park, leaveAtDoor } from '../systems/scooter.js';
 import { locations } from '../data/locations.js';
+import { moving } from '../scenes/shadows.js';
 import { Body } from './body.js';
 
 const JOG = 4.1, SPRINT = 7.4, GRAVITY = 21, FALL = 27, JUMP = 7.9, CRUISE = 8.4, DASH = 11.4, WHEEL = 0.107, COYOTE = 0.12, BUFFER = 0.13;
@@ -150,5 +151,5 @@ export default function Player() {
     world.time = (world.time ?? 0) + dt;
   }, -2);
 
-  return <><group ref={root}><group ref={lean}><primitive object={rig} /></group></group><Landing /></>;
+  return <><group ref={root} userData={moving}><group ref={lean}><primitive object={rig} /></group></group><Landing /></>;
 }

@@ -12,7 +12,7 @@ import Grass from './Grass.jsx';
 import Flora from './Flora.jsx';
 import Lighting from './Lighting.jsx';
 import Place, { Machines, Scenery } from './Place.jsx';
-import PostFX, { PlainTone } from './PostFX.jsx';
+import PostFX, { PlainTone, post } from './PostFX.jsx';
 import ReelCinema from './ReelCinema.jsx';
 import Doors from './Doors.jsx';
 import Scooter from './Scooter.jsx';
@@ -33,19 +33,21 @@ import { scooter, park } from '../systems/scooter.js';
 import { doors } from '../systems/doors.js';
 
 function Clock() {
+  const three = useThree(); if (import.meta.env.DEV) { window.__gl = three.gl; window.__three = three; }
   useFrame((_, dt) => { shared.uTime.value += Math.min(dt, 0.1); });
   return null;
 }
+/** Nothing is drawn until every shader is compiled (in parallel, by the driver), so the opening never freezes. */
 function Ready({ onReady }) {
-  const { gl, scene, camera } = useThree();
-  useEffect(() => { let live = true; (async () => { await gl.compileAsync(scene, camera); if (live) requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, onReady]);
+  const { gl, scene, camera, setFrameloop } = useThree();
+  useEffect(() => { let live = true; (async () => { performance.mark('w:compile'); const to = post.buffer, was = gl.getRenderTarget(); gl.setRenderTarget(to); const done = gl.compileAsync(scene, camera); gl.setRenderTarget(was); await done; performance.mark('w:compiled'); if (!live) return; setFrameloop('always'); requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, setFrameloop, onReady]);
   return null;
 }
 /** Watches real frame times and trades resolution for smoothness when a machine struggles. */
 function Governor({ max }) {
   const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ t: 0, n: 0, dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90 }), [max]);
   useFrame((_, dt) => {
-    if (q.skip-- > 0 || dt > 0.25) return;
+    if (q.skip-- > 0 || dt > 0.25 || (import.meta.env.DEV && window.__hold)) return;
     q.t += dt; if (++q.n < 60) return;
     const fps = q.n / q.t; q.t = q.n = 0;
     const next = fps < 42 ? Math.max(0.6, q.dpr * 0.86) : fps > 57 ? Math.min(max, window.devicePixelRatio || 1, q.dpr * 1.06) : q.dpr;
@@ -79,7 +81,7 @@ export default function WorldCanvas({ onReady }) {
     makeDetail();
     document.fonts.load('700 40px "Bodoni Moda Variable"'); document.fonts.load('700 40px "Plus Jakarta Sans Variable"');
     Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => {
-      if (!live) return;
+      if (!live) return; performance.mark('w:assets');
       world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders), ...doors.flatMap((d) => d.leaves.map((l) => l.col))]; indexColliders(world.colliders);
       const { skip, phase } = useStore.getState(); if (phase === 'entering') placeAt(skip ? 'arcade' : 'plaza'); if (phase === 'entering' && !skip) { scooter.follow = false; park(2.5, 7.4, 0.7); } setReady(true);
     }).catch((e) => { console.error(e); if (live) set({ loadError: 'The world could not be loaded.' }); });
@@ -87,7 +89,7 @@ export default function WorldCanvas({ onReady }) {
   }, [quality, set]);
 
   return (
-    <Canvas shadows={quality.shadow ? 'soft' : false} dpr={Math.min(quality.dpr, window.devicePixelRatio || 1)} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
+    <Canvas frameloop="never" shadows={quality.shadow ? 'soft' : false} dpr={Math.min(quality.dpr, window.devicePixelRatio || 1)} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
       {assetsReady && (
         <>
           <fog attach="fog" args={['#8a6fc0', 14, 175]} />

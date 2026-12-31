@@ -52,5 +52,5 @@ export default function Flora({ lod }) {
     if (l.t < 0.25 || Math.hypot(camera.position.x - l.x, camera.position.z - l.z) < 2) return;
     l.t = 0; l.x = camera.position.x; l.z = camera.position.z; update();
   });
-  return <primitive object={group} />;
+  return <primitive name="flora" object={group} />;
 }

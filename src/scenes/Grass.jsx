@@ -68,5 +68,5 @@ export default function Grass({ count, patch }) {
     uCenter.value.copy(camera.position).addScaledVector(dir, patch * 0.4);
     shared.uPlayer.value = [player.x, player.y, player.z];
   });
-  return <mesh geometry={geometry} material={material} frustumCulled={false} receiveShadow />;
+  return <mesh name="grass" geometry={geometry} material={material} frustumCulled={false} receiveShadow />;
 }

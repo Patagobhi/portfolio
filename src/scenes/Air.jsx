@@ -59,5 +59,5 @@ export default function Air({ amount }) {
   const lean = useSettings((s) => s.lean), n = Math.round(amount * (lean ? 0.3 : 1));
   const set = useMemo(() => ({ leaves: leaves(Math.round(n * 2.6)), motes: motes(Math.round(n * 1.3)), birds: birds(9) }), [n]);
   useEffect(() => () => Object.values(set).forEach(([g, m]) => { g.dispose(); m.dispose(); }), [set]);
-  return <><mesh geometry={set.leaves[0]} material={set.leaves[1]} frustumCulled={false} /><mesh geometry={set.birds[0]} material={set.birds[1]} frustumCulled={false} /><points geometry={set.motes[0]} material={set.motes[1]} frustumCulled={false} renderOrder={3} /></>;
+  return <group name="air"><mesh geometry={set.leaves[0]} material={set.leaves[1]} frustumCulled={false} /><mesh geometry={set.birds[0]} material={set.birds[1]} frustumCulled={false} /><points geometry={set.motes[0]} material={set.motes[1]} frustumCulled={false} renderOrder={3} /></group>;
 }

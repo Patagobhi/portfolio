@@ -1,4 +1,5 @@
 // Development only: lets browser checks read and drive the live game. main.jsx loads it behind import.meta.env.DEV.
+import { addEffect, addAfterEffect } from '@react-three/fiber';
 import * as runtime from './runtime.js';
 import { useStore } from './store.js';
 import * as collision from './collision.js';
@@ -11,6 +12,7 @@ import { run } from '../climb/run.js';
 import { ride } from '../wheel/ride.js';
 import * as climb from '../data/climb.js';
 import { audioState, songElement } from './audio.js';
+import { places } from '../world/generated/index.js';
 import { cull } from '../scenes/visibility.js';
 
 window.__sim = { ...runtime, store: useStore, ...collision, placeAt, travelTo, points, interact, doors, toggleDoor, scooter, toggleScooter, roomAt, run, ride, climb, cull, audioState, songElement };
@@ -65,4 +67,37 @@ window.__cullTest = async (n = 24) => {
     let d = 0, noise = 0; for (let k = 0; k < on.length; k += 4) { if (Math.abs(on[k] - off[k]) + Math.abs(on[k + 1] - off[k + 1]) + Math.abs(on[k + 2] - off[k + 2]) > 70) d++; if (Math.abs(off2[k] - off[k]) + Math.abs(off2[k + 1] - off[k + 1]) + Math.abs(off2[k + 2] - off[k + 2]) > 70) noise++; } out.push({ i, hid, d, noise });
   }
   return { views: n, withHidden: out.filter((o) => o.hid.length).length, hiddenTotal: out.reduce((q, o) => q + o.hid.length, 0), worst: out.map((o) => o.d - o.noise).sort((p, q) => q - p).slice(0, 4), list: out.filter((o) => o.hid.length).map((o) => `${o.i}:${o.hid.join('+')} d${o.d} n${o.noise}`) };
+};
+
+/** Where the time goes: script time and graphics-card time of whole frames, separately. `off` runs with features removed one at a time, so each one shows its price. */
+const T = { js: [], gpu: [], gap: [], on: false, last: 0, start: 0, q: [], live: null };
+addEffect((t) => { if (!T.on) return; if (T.last) T.gap.push(t - T.last); T.last = t; T.start = performance.now(); const gl = window.__gl?.getContext(); T.ext ??= gl?.getExtension('EXT_disjoint_timer_query_webgl2'); if (T.ext && !T.live) { T.live = gl.createQuery(); gl.beginQuery(T.ext.TIME_ELAPSED_EXT, T.live); } });
+addAfterEffect(() => { if (!T.on) return; T.js.push(performance.now() - T.start); const gl = window.__gl?.getContext(); if (T.live) { gl.endQuery(T.ext.TIME_ELAPSED_EXT); T.q.push(T.live); T.live = null; } while (T.q.length && gl.getQueryParameter(T.q[0], gl.QUERY_RESULT_AVAILABLE)) { const q = T.q.shift(); if (!gl.getParameter(T.ext.GPU_DISJOINT_EXT)) T.gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); } });
+const mid = (a, k = 0.5) => { const s = [...a].sort((x, y) => x - y); return s.length ? +s[Math.min(s.length - 1, Math.floor(s.length * k))].toFixed(2) : null; };
+window.__profile = async (ms = 1200, during) => {
+  const info = window.__gl?.info; if (info) { info.autoReset = false; info.reset(); } Object.assign(T, { js: [], gpu: [], gap: [], last: 0, on: true }); const heap = performance.memory?.usedJSHeapSize; if (during) await during(); else await wait(ms); T.on = false;
+  const n = T.js.length || 1, r = { frames: n, fps: +(1000 / (T.gap.reduce((a, b) => a + b, 0) / T.gap.length)).toFixed(0), gap95: mid(T.gap, 0.95), worst: mid(T.gap, 1), js: mid(T.js), js95: mid(T.js, 0.95), gpu: mid(T.gpu), gpu95: mid(T.gpu, 0.95), calls: info && Math.round(info.render.calls / n), ktris: info && Math.round(info.render.triangles / n / 1000), heapMB: heap && Math.round(performance.memory.usedJSHeapSize / 1e6), geo: info?.memory.geometries, tex: info?.memory.textures, programs: info?.programs?.length }; if (info) info.autoReset = true; return r;
+};
+/** The same tour every time: stand, walk, run, ride and look round at each place. */
+window.__tour = async (list = ['idle', 'jog', 'run', 'turn', 'studio', 'arcade', 'hall', 'climb', 'wheel', 'map', 'panel']) => {
+  const p = S.player, q = S.input, st = S.store.getState, out = {}, at = async (id) => { S.placeAt(id); await wait(500); };
+  const spin = async (ms = 1500) => { const t0 = performance.now(), y = S.view.yaw; while (performance.now() - t0 < ms) { S.view.yaw = y + ((performance.now() - t0) / ms) * 6.283; await frame(); } };
+  const inside = async (id) => { const d = S.doors.find((v) => v.id === id), r = places[id].anchors.room.p; if (!d.open) S.toggleDoor(d); Object.assign(p, { x: d.x + d.s * 2, z: d.z + d.c * 2, y: d.y, yaw: Math.atan2(-d.s, -d.c), teleport: p.teleport + 1 }); S.view.yaw = p.yaw + Math.PI; await wait(350); const go = async () => { q.y = 1; await wait(900); q.y = 0; S.view.yaw += 1; await wait(600); }; return __profile(0, go); };
+  for (const k of list) {
+    if (k === 'idle') { await at('plaza'); out[k] = await __profile(); } if (k === 'jog') { await at('plaza'); q.y = 1; out[k] = await __profile(1500); q.y = 0; } if (k === 'run') { await at('studio'); S.view.yaw += 3.1; q.y = 1; q.run = true; out[k] = await __profile(1500); q.y = 0; q.run = false; }
+    if (k === 'turn') { await at('plaza'); out[k] = await __profile(0, spin); } if (['studio', 'arcade', 'hall'].includes(k)) out[k] = await inside(k);
+    if (k === 'climb') { const s = S.climb.steps[20], [x, y, z] = S.climb.place(s.x, s.y, s.z); Object.assign(p, { x, y: y + 0.05, z, vy: 0, teleport: p.teleport + 1 }); await wait(400); out[k] = await __profile(0, spin); } if (k === 'wheel') { await at('wheel'); out[k] = await __profile(0, spin); }
+    if (k === 'map' || k === 'panel') { await at('plaza'); out[k] = await __profile(0, async () => { st().set(k === 'map' ? { menu: 'map' } : { panel: { type: 'skills' } }); await wait(900); }); st().set({ menu: null, panel: null }); await wait(300); }
+  }
+  return out;
+};
+/** Remove one thing at a time and see what a frame costs without it: [without, with] in ms, measured next to each other because small graphics chips change speed as they warm up. */
+window.__price = async (names = ['shadow', 'grass', 'flora', 'dome', 'sea', 'puffs', 'ground', 'places', 'fountain', 'msaa', 'bloom', 'post'], ms = 450, warm = 2500) => {
+  const { scene, setDpr } = window.__three, out = {}, F = window.__post, set = {}; window.__hold = true; setDpr(window.__dpr ?? 1); await wait(warm);
+  const lights = []; scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) lights.push(o); }); set.shadow = (on) => lights.forEach((o) => { o.shadow.autoUpdate = on; });
+  const m = F?.c.multisampling; set.msaa = (on) => { F.c.multisampling = on ? m : 0; }; set.post = (on) => { F.skip = !on; }; set.bloom = (on) => { F.final.enabled = on; F.plain.enabled = !on; };
+  const mask = (n) => (on) => scene.traverse((o) => { if (n === 'places' ? /^place-/.test(o.name) : o.name === n) o.traverse((c) => { if (!on) { c.userData.lm ??= c.layers.mask; c.layers.mask = 0; } else if (c.userData.lm !== undefined) { c.layers.mask = c.userData.lm; delete c.userData.lm; } }); });
+  const read = async () => { await wait(120); return +(1000 / (await __profile(ms)).fps).toFixed(1); };
+  for (const n of names) { if (!F && /msaa|bloom|post/.test(n)) continue; const f = set[n] ?? mask(n); f(false); const a = await read(); f(true); out[n] = [a, await read()]; }
+  window.__hold = false; return out;
 };

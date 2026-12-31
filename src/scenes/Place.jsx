@@ -42,10 +42,10 @@ export function Signs({ list }) {
 
 export default function Place({ id }) {
   const l = byId[id], c = Math.cos(l.yaw), s = Math.sin(l.yaw), inside = useRef(), outer = useRef(), indoor = !!places[id].anchors.room;
-  const { object, room, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: dress(model(id, id)), room: indoor ? dress(model(id, `${id}In`)) : null, out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
+  const { object, room, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: dress(model(id, id)), room: indoor ? dress(model(id, `${id}In`), { cast: false }) : null, out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
   useEffect(() => watch(id, outer.current, inside.current), [id]);
   return (
-    <group ref={outer} position={[l.x, l.y, l.z]} rotation-y={l.yaw}>
+    <group name={`place-${id}`} ref={outer} position={[l.x, l.y, l.z]} rotation-y={l.yaw}>
       <primitive object={object} />
       <Signs list={out} />
       {room && <group ref={inside}><primitive object={room} /><Signs list={within} /></group>}
@@ -66,5 +66,5 @@ export function Scenery() {
     return { fixed: [pick('keel', false), pick('mountains', false)], islets: [[pick('isletA', false), [-88, 9, -66], 0.7, 1.35], [pick('isletB', false), [62, 14, -92], 2.1, 1.35], [pick('isletC', false), [98, 5, -44], -0.6, 1.4]] };
   }, []);
   useFrame(({ clock }) => refs.current.forEach((g, i) => { if (g) g.position.y = islets[i][1][1] + Math.sin(clock.elapsedTime * 0.22 + i * 2) * 1.1; }));
-  return <>{fixed.map((o) => <primitive key={o.name} object={o} />)}{islets.map(([o, p, ry, s], i) => <group key={o.name} ref={(g) => { refs.current[i] = g; }} position={p} rotation-y={ry} scale={s}><primitive object={o} /></group>)}</>;
+  return <group name="scenery">{fixed.map((o) => <primitive key={o.name} object={o} />)}{islets.map(([o, p, ry, s], i) => <group key={o.name} ref={(g) => { refs.current[i] = g; }} position={p} rotation-y={ry} scale={s}><primitive object={o} /></group>)}</group>;
 }

@@ -33,7 +33,7 @@ function Dome() {
       }`,
   }), []);
   useFrame(() => ref.current.position.copy(camera.position));
-  return <mesh ref={ref} material={mat} frustumCulled={false} renderOrder={-10}><sphereGeometry args={[700, 40, 24]} /></mesh>;
+  return <mesh name="dome" ref={ref} material={mat} frustumCulled={false} renderOrder={-10}><sphereGeometry args={[700, 40, 24]} /></mesh>;
 }
 
 /** The world floats on this. */
@@ -51,7 +51,7 @@ function CloudSea() {
         gl_FragColor = vec4(c, smoothstep(690., 560., dist));
       }`,
   }), []);
-  return <mesh material={mat} position-y={-32} rotation-x={-Math.PI / 2} renderOrder={-5}><circleGeometry args={[690, 64]} /></mesh>;
+  return <mesh name="sea" material={mat} position-y={-32} rotation-x={-Math.PI / 2} renderOrder={-5}><circleGeometry args={[690, 64]} /></mesh>;
 }
 
 function Puffs({ count }) {
@@ -74,7 +74,7 @@ function Puffs({ count }) {
     g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 1)); m.frustumCulled = false; m.renderOrder = 2;
     return m;
   }, [count]);
-  return <primitive object={mesh} />;
+  return <primitive name="puffs" object={mesh} />;
 }
 
 export default function Sky({ clouds }) {
