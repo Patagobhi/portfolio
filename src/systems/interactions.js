@@ -7,7 +7,7 @@ import { experiments } from '../data/experiments.js';
 import { links } from '../data/links.js';
 import { REEL_SPOT } from '../data/locations.js';
 import { useStore } from './store.js';
-import { player } from './runtime.js';
+import { player, world } from './runtime.js';
 import { doors, toggleDoor } from './doors.js';
 import { scooter, mount } from './scooter.js';
 import { emit } from './audio.js';
@@ -51,7 +51,8 @@ export function scan(reach = 0) {
     const rank = q === ride ? d + 2 : d; // anything else in reach comes before the scooter (R always works)
     if (d < q.r + reach && rank < bd && Math.abs(q.p[1] - player.y) < 3.2) { bd = rank; best = q; }
   }
+  world.focus = best && best !== ride ? { x: best.p[0], y: best.p[1] + (best.door ? 0.1 : 0.2), z: best.p[2] } : null;
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : '';
   if (best !== current || label !== shown || (best && !useStore.getState().prompt)) { current = best; shown = label; useStore.getState().set({ prompt: best && { id: best.id, label } }); }
 }
-export function interact() { if (!current) return; if (!current.door) emit('interact'); current.act(); }
+export function interact() { if (!current) return; if (current !== ride && player.grounded) player.reach = { x: current.p[0], y: current.p[1] + (current.door ? 0.05 : 0.15), z: current.p[2], t: 0, fresh: true }; if (!current.door) emit('interact'); current.act(); }

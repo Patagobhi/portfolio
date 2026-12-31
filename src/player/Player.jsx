@@ -5,7 +5,7 @@ import { assets } from '../scenes/assets.js';
 import { solidMaterial, glowMaterial } from '../scenes/materials.js';
 import { player, view, input, world, fx } from '../systems/runtime.js';
 import { useStore, isBlocked } from '../systems/store.js';
-import { floorAt, resolve } from '../systems/collision.js';
+import { floorAt, resolve, ceilingAt, ledgeAt } from '../systems/collision.js';
 import { attachInput } from '../systems/input.js';
 import { scan } from '../systems/interactions.js';
 import { emit } from '../systems/audio.js';
@@ -13,8 +13,19 @@ import { damp, dampAngle, clamp, lerp } from '../world/math.js';
 import { roomAt } from '../systems/rooms.js';
 import { scooter, park, leaveAtDoor } from '../systems/scooter.js';
 import { locations } from '../data/locations.js';
+import { Body } from './body.js';
 
-const JOG = 4.1, SPRINT = 7.4, GRAVITY = 21, JUMP = 7.6, CRUISE = 8.4, DASH = 11.4, WHEEL = 0.107, COYOTE = 0.1, BUFFER = 0.13;
+const JOG = 4.1, SPRINT = 7.4, GRAVITY = 21, FALL = 27, JUMP = 7.9, CRUISE = 8.4, DASH = 11.4, WHEEL = 0.107, COYOTE = 0.12, BUFFER = 0.13;
+
+const HEAD = 1.62, CLIPS = ['Idle', 'Walk', 'Run', 'Jump', 'Fall', 'Land', 'Stop', 'Look', 'Interact', 'Climb', 'Sit', 'Ride', 'Push'], ONCE = new Set(['Jump', 'Land', 'Stop', 'Look', 'Interact']);
+
+/** Pull up onto a ledge: hang, haul, step over. The ledge may be moving. */
+function climb(s, dt) {
+  const c = player.climb, m = c.ride; if (m) for (const k of ['x', 'z']) for (const p of [`${k}0`, `${k}1`, `e${k}`]) c[p] += m[`d${k}`]; if (m?.dy) { c.y0 += m.dy; c.y1 += m.dy; }
+  c.t = Math.min(1, c.t + dt / c.len); const up = clamp((c.t - 0.12) / 0.62), over = clamp((c.t - 0.5) / 0.5), e = (v) => v * v * (3 - 2 * v), bx = c.ex - Math.sin(player.yaw) * 0.36, bz = c.ez - Math.cos(player.yaw) * 0.36, near = e(clamp(c.t / 0.2));
+  player.x = lerp(lerp(c.x0, bx, near), c.x1, e(over)); player.z = lerp(lerp(c.z0, bz, near), c.z1, e(over)); player.y = lerp(c.y0, c.y1, e(up)); player.vy = 0; player.fell = 0;
+  if (c.t >= 1) { player.climb = null; player.grounded = true; player.y = c.y1; player.ride = m; player.vx = Math.sin(player.yaw) * 1.6; player.vz = Math.cos(player.yaw) * 1.6; s.high = player.y; s.air = 0; }
+}
 
 /** Scooter handling: it can only go where it points, turns wider at speed, coasts, and gets its speed from kicks. */
 function drive(s, wx, wz, target, dt) {
@@ -29,14 +40,14 @@ function drive(s, wx, wz, target, dt) {
 
 export default function Player() {
   const el = useThree((s) => s.gl.domElement);
-  const root = useRef(), lean = useRef(), state = useRef({ air: 0, buffer: 0, phase: 0, w: { Idle: 1, Walk: 0, Run: 0, Jump: 0, Land: 0, Ride: 0, Push: 0 }, foot: 0, place: 0 });
+  const root = useRef(), lean = useRef(), state = useRef({ air: 0, buffer: 0, phase: 0, w: Object.fromEntries(CLIPS.map((n) => [n, n === 'Idle' ? 1 : 0])), foot: 0, place: 0, still: 0, look: 0, stop: 0, use: 0, high: 0 });
 
-  const { rig, mixer, act } = useMemo(() => {
+  const { rig, mixer, act, body } = useMemo(() => {
     const rig = assets.character, solid = solidMaterial({ rim: 1.1 }), glow = glowMaterial({ boost: 1.6 });
     rig.traverse((o) => { if (o.isMesh) { const g = o.material.name === 'glow' || o.material.userData.glow; o.material = g ? glow : solid; o.material.userData.glow = g; o.castShadow = true; o.receiveShadow = !g; o.frustumCulled = false; } });
     const mixer = new AnimationMixer(rig), act = {};
-    for (const c of assets.characterClips) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); act[c.name] = a; if (c.name === 'Jump' || c.name === 'Land') { a.setLoop(LoopOnce); a.clampWhenFinished = true; } }
-    return { rig, mixer, act };
+    for (const c of assets.characterClips) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); act[c.name] = a; if (ONCE.has(c.name)) { a.setLoop(LoopOnce); a.clampWhenFinished = true; } }
+    return { rig, mixer, act, body: new Body(rig) };
   }, []);
   useEffect(() => attachInput(el), [el]);
   useEffect(() => () => mixer.stopAllAction(), [mixer]);
@@ -54,19 +65,27 @@ export default function Player() {
       const l = Math.hypot(input.x, input.y), push = Math.min(1, Math.max(0.34, l)), c = Math.cos(view.yaw), q = Math.sin(view.yaw), f = input.y / l, r = input.x / l;
       wx = -q * f + c * r; wz = -c * f - q * r; target = push * (scooter.riding ? (input.run ? DASH : CRUISE) : input.run ? SPRINT : JOG);
     }
-    const grip = player.grounded ? (target ? 11 : 14) : 3.2;
+    if (player.seat || player.climb) { wx = wz = target = 0; if (player.seat && free) input.jump = false; }
+    if (s.use > 0) { s.use -= dt; if (target) s.use = Math.min(s.use, 0.12); }
+    // letting go at a run: he digs his heels in instead of stopping dead
+    if (!target && s.target > 4.6 && player.grounded && player.speed > 4.4 && !scooter.riding) { s.stop = 1; act.Stop.reset().play(); emit('step'); } if (target || !player.grounded) s.stop = Math.min(s.stop, 0.2); s.stop = Math.max(0, s.stop - dt * 1.9); s.target = target;
+    const grip = player.grounded ? (target ? 11 : s.stop > 0.3 ? 6.5 : 14) : target ? 4.4 : 1.6;
     if (scooter.riding) drive(s, wx, wz, target, dt);
     else {
       player.vx = damp(player.vx, wx * target, grip, dt); player.vz = damp(player.vz, wz * target, grip, dt);
-      if (target) player.yaw = dampAngle(player.yaw, Math.atan2(wx, wz), player.grounded ? 13 : 6, dt);
+      if (target) player.yaw = dampAngle(player.yaw, Math.atan2(wx, wz), player.grounded ? 13 : 7, dt);
     }
 
     // ---- jump: a little forgiveness on both sides of the ledge ----
-    if (input.jump) { input.jump = false; if (free) s.buffer = BUFFER; }
+    if (input.jump) { input.jump = false; if (free && !player.climb && !player.seat) s.buffer = BUFFER; }
     s.buffer -= dt; s.air = player.grounded ? 0 : s.air + dt;
-    if (s.buffer > 0 && s.air < COYOTE && player.vy <= 0.01) { player.vy = scooter.riding ? JUMP * 0.78 : JUMP; player.grounded = false; s.buffer = 0; s.air = COYOTE; if (player.ride && dt) { player.vx += player.ride.dx / dt; player.vz += player.ride.dz / dt; } player.ride = null; act.Jump.reset().play(); emit('jump'); }
+    if (s.buffer > 0 && s.air < COYOTE && player.vy <= 0.01) { player.vy = scooter.riding ? JUMP * 0.78 : JUMP; player.grounded = false; s.buffer = 0; s.air = COYOTE; if (player.ride && dt) { player.vx += player.ride.dx / dt; player.vz += player.ride.dz / dt; player.vy += Math.max(0, (player.ride.dy ?? 0) / dt) * 0.6; } player.ride = null; act.Jump.reset().play(); emit('jump'); }
 
+    if (player.seat) { const q = player.seat; Object.assign(player, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, vx: 0, vy: 0, vz: 0, grounded: true, ride: null, speed: 0 }); }
+    else if (player.climb) climb(s, dt);
+    else {
     // ---- integrate in short steps so a slow frame cannot tunnel through a wall ----
+    if (player.ride) { player.x += player.ride.dx; player.z += player.ride.dz; if (player.ride.dy) player.y += player.ride.dy; }
     const travel = Math.hypot(player.vx, player.vz) * dt, n = Math.max(1, Math.ceil(travel / 0.2)), h = dt / n;
     for (let i = 0; i < n; i++) {
       const p = resolve(player.x + player.vx * h, player.z + player.vz * h, player.y);
@@ -74,20 +93,35 @@ export default function Player() {
       player.x = p.x; player.z = p.z;
     }
     if (scooter.riding) scooter.v = Math.max(0, player.vx * Math.sin(player.yaw) + player.vz * Math.cos(player.yaw)); // walls take the speed away
-    if (player.ride) { player.x += player.ride.dx; player.z += player.ride.dz; }
     const floor = floorAt(player.x, player.z, player.y), ride = floorAt.ride;
-    if (player.grounded && player.y - floor < 0.42) { player.y = player.y > floor ? floor : damp(player.y, floor, 22, dt); player.vy = 0; player.ride = ride; } else {
-      const fall = player.vy; player.grounded = false; player.ride = null; player.vy -= GRAVITY * dt; player.y += player.vy * dt;
-      if (player.y <= floor && player.vy <= 0) { player.y = floor; player.vy = 0; player.grounded = true; player.ride = ride; if (fall < -4) { player.land = clamp(-fall / 13, 0.35, 1); act.Land.reset().play(); emit('land'); if (fx.intro < 1) fx.landed = world.time; } }
+    if (player.grounded && player.y - floor < 0.42) { player.y = player.y > floor ? floor : damp(player.y, floor, 22, dt); player.vy = 0; player.ride = ride; s.high = player.y; } else {
+      // the arc: light near the top, heavier on the way down
+      const fall = player.vy, g = fall > 1.6 ? GRAVITY : fall > -1.2 ? GRAVITY * 0.72 : FALL; if (player.grounded) s.high = player.y; player.grounded = false; player.ride = null; player.vy = Math.max(-26, player.vy - g * dt);
+      const roof = player.vy > 0 ? ceilingAt(player.x, player.z, player.y) : 1e9; player.y += player.vy * dt; if (player.y + HEAD > roof) { player.y = roof - HEAD; player.vy = Math.min(0, player.vy); }
+      s.high = Math.max(s.high, player.y); player.fell = s.high - player.y;
+      if (player.y <= floor && player.vy <= 0) { player.y = floor; player.vy = 0; player.grounded = true; player.ride = ride; player.fell = 0; if (fall < -4) { player.land = clamp(-fall / 13, 0.35, 1); act.Land.reset().play(); emit('land'); if (fx.intro < 1) fx.landed = world.time; } }
+      else if (target > 0 && !scooter.riding && player.vy < 4.2 && s.air > 0.08) { // a ledge within reach: hands on it and up
+        const l = ledgeAt(player.x, player.z, player.y, player.yaw); if (l) { player.climb = { t: 0, len: l.y - player.y > 1.05 ? 0.62 : 0.46, x0: player.x, y0: player.y, z0: player.z, x1: l.x, y1: l.y, z1: l.z, ex: player.x + Math.sin(player.yaw) * l.d, ez: player.z + Math.cos(player.yaw) * l.d, ride: l.ride }; player.vx = player.vy = player.vz = 0; emit('climb'); }
+      }
+    }
     }
     player.land = damp(player.land, 0, 5.5, dt); player.speed = Math.hypot(player.vx, player.vz);
 
     // ---- animation: walk and run share one phase so the feet never fight ----
     const v = player.speed, run = clamp((v - 2.2) / 3.0), move = clamp(v / 1.1), air = player.grounded || s.air < 0.06 ? 0 : 1, land = player.grounded ? player.land * (1 - move * 0.75) : 0;
-    s.phase = (s.phase + (v * dt) / lerp(1.35, 3.15, run)) % 1;
-    const want = scooter.riding ? { Jump: 0, Land: 0, Idle: 0, Walk: 0, Run: 0, Ride: 1 - s.kick, Push: s.kick } : { Jump: air, Land: land * (1 - air), Idle: (1 - move) * (1 - air) * (1 - land), Walk: move * (1 - run) * (1 - air) * (1 - land), Run: move * run * (1 - air) * (1 - land), Ride: 0, Push: 0 };
-    if (act.Push) { act.Push.setEffectiveTimeScale(0); act.Push.time = scooter.push * act.Push.getClip().duration; }
-    let sum = 0; for (const k in want) { s.w[k] = damp(s.w[k], want[k], k === 'Jump' ? 16 : 12, dt); sum += s.w[k]; }
+    const spin = dt ? Math.atan2(Math.sin(player.yaw - (s.yaw ?? player.yaw)), Math.cos(player.yaw - (s.yaw ?? player.yaw))) / dt : 0; s.yaw = player.yaw;
+    const shuffle = player.grounded && !scooter.riding && !player.seat ? clamp((Math.abs(spin) - 1.2) / 4) * (1 - move) * 0.75 : 0; // turning on the spot takes small steps
+    s.phase = (s.phase + (v * dt) / lerp(1.35, 3.15, run) + shuffle * dt * 1.5) % 1;
+    // standing about for a while: he looks around. Any input ends it.
+    s.still = free && !store.prompt && v < 0.1 && player.grounded && !scooter.riding && !player.seat && !shuffle ? s.still + dt : 0; if (s.still > 6) { s.still = -9; s.look = 5.3; act.Look.reset().play(); } if (v > 0.1 || !player.grounded) s.look = Math.min(s.look, 0.15); s.look = Math.max(0, s.look - dt);
+    if (player.reach?.fresh) { player.reach.fresh = false; s.use = 0.8; act.Interact.reset().play(); } if (s.use <= 0) player.reach = null; else if (player.reach) player.yaw = dampAngle(player.yaw, Math.atan2(player.reach.x - player.x, player.reach.z - player.z), 10, dt);
+    const want = Object.fromEntries(CLIPS.map((n) => [n, 0])), g = (1 - air) * (1 - land), stop = clamp(s.stop * 1.6), use = clamp(s.use * 5), idle = (1 - move) * g;
+    if (player.seat) want.Sit = 1; else if (player.climb) want.Climb = 1; else if (scooter.riding) { want.Ride = 1 - s.kick; want.Push = s.kick; } else {
+      want.Jump = air * (player.vy > -2 ? 1 : 0); want.Fall = air - want.Jump; want.Land = land * (1 - air); want.Stop = stop * g; want.Interact = use * idle; const rest = 1 - Math.max(stop, use * (1 - move));
+      want.Look = clamp(s.look * 3) * idle * rest; want.Idle = idle * rest * (1 - shuffle) * (1 - clamp(s.look * 3)); want.Walk = (move * (1 - run) * g + shuffle * idle) * rest; want.Run = move * run * g * rest;
+    }
+    if (act.Push) { act.Push.setEffectiveTimeScale(0); act.Push.time = scooter.push * act.Push.getClip().duration; } act.Climb.setEffectiveTimeScale(0); if (player.climb) act.Climb.time = player.climb.t * act.Climb.getClip().duration;
+    let sum = 0; for (const k in want) { s.w[k] = damp(s.w[k], want[k], k === 'Climb' ? 26 : k === 'Jump' ? 18 : k === 'Fall' ? 7 : 11, dt); sum += s.w[k]; }
     for (const k in want) act[k]?.setEffectiveWeight(s.w[k] / sum);
     for (const k of ['Walk', 'Run']) { act[k].setEffectiveTimeScale(0); act[k].time = s.phase * act[k].getClip().duration; }
     mixer.update(dt);
@@ -100,9 +134,10 @@ export default function Player() {
     if (scooter.riding) Object.assign(scooter, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
     else if (scooter.follow && player.grounded) { scooter.follow = false; park(player.x - Math.cos(player.yaw) * 1.7, player.z + Math.sin(player.yaw) * 1.7); } // close by, but not in the way of the door
     // he leans into a turn: hard on wheels, a little on foot
-    const spin = dt ? Math.atan2(Math.sin(player.yaw - (s.yaw ?? player.yaw)), Math.cos(player.yaw - (s.yaw ?? player.yaw))) / dt : 0; s.yaw = player.yaw; s.turn = damp(s.turn ?? 0, player.grounded ? clamp(-spin * player.speed * 0.0062, -0.2, 0.2) : 0, 9, dt);
+    s.turn = damp(s.turn ?? 0, player.grounded ? clamp(-spin * player.speed * 0.0062, -0.2, 0.2) : 0, 9, dt);
     lean.current.rotation.z = damp(lean.current.rotation.z, scooter.riding ? scooter.lean : s.turn, 12, dt);
-    if (free) scan();
+    body.update({ root: root.current, lean: lean.current, dt, spin, still: idle * (1 - shuffle) });
+    if (free && !player.climb && !player.seat) scan();
     if ((s.place += dt) > 0.3) { s.place = 0; let id = null; for (const l of locations) if (Math.hypot(player.x - l.x, player.z - l.z) < l.radius + 1.5) id = l.id; if (id && id !== store.location) store.set({ location: id }); }
     world.time = (world.time ?? 0) + dt;
   }, -2);
