@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SIMANT.EXE - an explorable 3D portfolio for gameplay programmer Simant Pandit",
+  "description": "Simant's Arcade - an explorable 3D portfolio for gameplay programmer Simant Pandit",
   "engines": {
     "node": ">=20.19"
   },
