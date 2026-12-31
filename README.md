@@ -72,6 +72,7 @@ Put project screenshots in `public/images/projects/`.
 - `blender-projects/simant-exe.blend`: the full scene, character rig and animations.
 - `blender-projects/controller.blend`: the title-screen controller. Rebuild it with `tools/blender/07_controller.py`, then run `node tools/blender/finish-export.mjs entry`.
 - `tools/blender/09_props.py`: rounds the edges of the scooter and game cabinets. Its first lines list the steps, starting from `npm run assets -- scooter machines`.
+- To bring the Blender project up to date after `npm run assets`: run `node tools/blender/prepare-import.mjs`, then `02_character.py` (with `REBUILD = True`), `06_refresh_places.py` and `09_props.py` in Blender with `ROOT` set to the project folder. Interiors and moving machinery also have their own collections, `12_INTERIORS` and `13_MECHANICAL`.
 - `tools/models/`: buildings with their interiors, doors, the fountain, the scooter, the climb, the Ferris wheel, plants and props, built with `npm run assets`.
 - `tools/blender/`: scripts for the character, the cinema, the entry controller and its floating objects. After re-exporting from Blender, run `node tools/blender/finish-export.mjs character reel entry` to compress the results into `public/models/`.
 
