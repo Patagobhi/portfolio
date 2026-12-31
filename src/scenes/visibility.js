@@ -13,6 +13,12 @@ export const cull = { hidden: [], indoors: false, queries: 0, off: false }; // r
 export function watch(id, outer, inside, room = id) { items.set(id, { id, outer, inside, door: doors.find((d) => d.id === room), room }); return () => items.delete(id); }
 export function Outdoors({ children }) { const ref = useRef(); useEffect(() => { outdoors = ref.current; return () => { outdoors = null; }; }, []); return createElement('group', { ref }, children); }
 
+/** Runs `fn` with every building standing, seen or not: a hidden one still keeps the sun out. */
+export function withAllStanding(fn) {
+  const back = []; for (const o of [outdoors, ...[...items.values()].map((i) => i.outer)]) if (o && !o.visible) { o.visible = true; back.push(o); }
+  try { fn(); } finally { for (const o of back) o.visible = false; }
+}
+
 const GLASS = { arcade: 34 }; // buildings with open windows: seen into from this many metres, and seen out of
 const SHADOW = 42; // a building nearer than this may be out of sight and still throw a shadow you can see
 class Probe {
