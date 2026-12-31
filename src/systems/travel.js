@@ -6,8 +6,11 @@ import { calm } from './settings.js';
 import { player, view, fx, world } from './runtime.js';
 import { emit } from './audio.js';
 import { scooter } from './scooter.js';
+import { reset } from '../wheel/ride.js';
+import { quit } from '../climb/run.js';
 
 export function placeAt(id) {
+  reset(); quit(); player.climb = null; player.glide = false;
   scooter.follow = !scooter.riding; scooter.v = scooter.push = 0; // on foot, it waits near you wherever you arrive
   const l = byId[id], x = l.x + l.spawn[0], z = l.z + l.spawn[1];
   Object.assign(player, { x, z, y: world.ground ? world.ground.at(x, z) + 0.05 : l.y, vx: 0, vy: 0, vz: 0, yaw: l.face + Math.PI, speed: 0, grounded: true, auto: null, teleport: player.teleport + 1 });

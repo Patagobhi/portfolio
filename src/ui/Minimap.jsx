@@ -20,7 +20,7 @@ function paintIsland() {
   shore(1.6); g.fillStyle = '#5fc9b9'; g.fill(); shore(0); g.fillStyle = '#176f72'; g.fill();
   g.strokeStyle = '#e8c49b'; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round';
   for (const l of pathLines) { g.beginPath(); for (const p of l.pts) g.lineTo(p[0], p[1]); g.stroke(); }
-  for (const l of locations) { g.beginPath(); g.arc(l.x, l.z, l.id === 'plaza' ? 5.8 : l.id === 'lab' ? 9.4 : 5.6, 0, 7); g.fillStyle = '#e8c49b'; g.fill(); }
+  for (const l of locations) { g.beginPath(); g.arc(l.x, l.z, l.id === 'plaza' ? 5.8 : l.id === 'lab' ? 9.4 : l.id === 'wheel' ? 8.4 : 5.6, 0, 7); g.fillStyle = '#e8c49b'; g.fill(); }
   g.beginPath(); g.arc(0, 0, 2.6, 0, 7); g.fillStyle = '#74ebe4'; g.fill();
   for (const l of locations) {
     const room = places[l.id].anchors.room; if (!room) continue;

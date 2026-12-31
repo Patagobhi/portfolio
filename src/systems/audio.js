@@ -21,6 +21,8 @@ const sounds = {
   enter: (t) => [262, 392, 523, 659, 784].forEach((f, i) => tone(f, t + i * 0.13, 1.6, 0.06)),
   doorOpen: (t) => { puff(t, 0.08, 0.9, 1400, 3); puff(t + 0.05, 0.75, 0.5, 260, 5, 520); tone(96, t + 0.06, 0.6, 0.05, 'sawtooth', 128); }, doorClose: (t) => { puff(t, 0.5, 0.35, 480, 5, 260); puff(t + 0.52, 0.2, 1.3, 170, 1); },
   mount: (t) => { puff(t, 0.1, 0.6, 1500, 3); tone(1568, t + 0.05, 0.3, 0.05); tone(2093, t + 0.14, 0.4, 0.045); }, dismount: (t) => { puff(t, 0.16, 0.7, 520, 2); tone(420, t + 0.04, 0.12, 0.05, 'triangle', 300); }, push: (t) => puff(t, 0.26, 0.42, 700, 1.1, 1500),
+  climb: (t) => { puff(t, 0.2, 0.6, 700, 1.4, 380); puff(t + 0.26, 0.16, 0.5, 340, 1); }, wind: (t) => puff(t, 1.6, 0.9, 380, 0.8, 1500), back: (t) => { puff(t, 0.4, 0.5, 900, 1, 300); tone(392, t + 0.1, 0.5, 0.05); }, knock: (t) => { puff(t, 0.14, 1.2, 260, 1.2); tone(150, t, 0.2, 0.12, 'triangle', 80); },
+  shard: (t) => [1318, 1760, 2349].forEach((f, i) => tone(f, t + i * 0.06, 0.7, 0.045)), check: (t) => [587, 880].forEach((f, i) => tone(f, t + i * 0.13, 1.4, 0.07, 'triangle')), win: (t) => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, t + i * 0.12, 2.2, 0.06, 'triangle')),
   step: (t) => puff(t, 0.09, 0.34, 420 + Math.random() * 260, 0.9), jump: (t) => { puff(t, 0.18, 0.4, 500, 1, 1100); tone(260, t, 0.16, 0.05, 'sine', 420); }, land: (t) => { puff(t, 0.16, 0.8, 240, 0.8); },
 };
 export function emit(name) { if (ctx && useStore.getState().sound && ctx.state === 'running') sounds[name]?.(ctx.currentTime); }

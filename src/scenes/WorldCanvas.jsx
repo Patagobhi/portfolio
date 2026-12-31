@@ -18,7 +18,8 @@ import Doors from './Doors.jsx';
 import Scooter from './Scooter.jsx';
 import Arrival from './Arrival.jsx';
 import Fountain from './Fountain.jsx';
-import Lab from '../lab/Lab.jsx';
+import Climb from '../climb/Climb.jsx';
+import Wheel from '../wheel/Wheel.jsx';
 import Player from '../player/Player.jsx';
 import CameraRig from '../player/CameraRig.jsx';
 import { assets } from './assets.js';
@@ -95,14 +96,15 @@ export default function WorldCanvas({ onReady }) {
           <Grass count={quality.grass} patch={quality.patch} />
           <Flora lod={quality.treeLod} />
           <Scenery />
-          {['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower'].map((id) => <Place key={id} id={id} />)}
+          {['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'wheel'].map((id) => <Place key={id} id={id} />)}
           <Machines />
           <Doors />
           <Fountain />
           <Scooter />
           <Arrival />
           <ReelCinema />
-          <Lab />
+          <Climb />
+          <Wheel />
           <Player />
           {!LOOK && <CameraRig />}
           <Governor max={quality.dpr} />

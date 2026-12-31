@@ -12,13 +12,15 @@ export const useStore = create((set, get) => ({
   loadProgress: 0,
   loadError: null,
   sound: false,
-  panel: null, // { type: 'about' | 'skills' | 'project' | 'achievement' | 'experiment' | 'reel' | 'contact', id? }
+  panel: null, // { type: 'about' | 'skills' | 'project' | 'achievement' | 'climb' | 'reel' | 'contact', id? }
   menu: null, // 'map' | 'pause' | 'settings' | 'help' | null
   prompt: null, // { label, id }
   toast: null, // { text, url?, key }
   location: null,
   room: null, // id of the building the player is standing in
   riding: false,
+  climb: null, // { t, check, shards, high } while an attempt at the Sky Climb is running
+  champion: false, // has reached the top at least once
   travelling: null,
   quality: null,
   hintsSeen: false,

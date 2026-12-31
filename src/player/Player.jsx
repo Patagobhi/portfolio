@@ -69,10 +69,10 @@ export default function Player() {
     if (s.use > 0) { s.use -= dt; if (target) s.use = Math.min(s.use, 0.12); }
     // letting go at a run: he digs his heels in instead of stopping dead
     if (!target && s.target > 4.6 && player.grounded && player.speed > 4.4 && !scooter.riding) { s.stop = 1; act.Stop.reset().play(); emit('step'); } if (target || !player.grounded) s.stop = Math.min(s.stop, 0.2); s.stop = Math.max(0, s.stop - dt * 1.9); s.target = target;
-    const grip = player.grounded ? (target ? 11 : s.stop > 0.3 ? 6.5 : 14) : target ? 4.4 : 1.6;
+    const grip = player.grounded ? (target ? 11 : s.stop > 0.3 ? 6.5 : 14) : player.glide ? 0.9 : target ? 4.4 : 1.6;
     if (scooter.riding) drive(s, wx, wz, target, dt);
     else {
-      player.vx = damp(player.vx, wx * target, grip, dt); player.vz = damp(player.vz, wz * target, grip, dt);
+      player.vx = damp(player.vx, wx * target * (player.glide ? 1.7 : 1), grip, dt); player.vz = damp(player.vz, wz * target * (player.glide ? 1.7 : 1), grip, dt);
       if (target) player.yaw = dampAngle(player.yaw, Math.atan2(wx, wz), player.grounded ? 13 : 7, dt);
     }
 
@@ -96,7 +96,7 @@ export default function Player() {
     const floor = floorAt(player.x, player.z, player.y), ride = floorAt.ride;
     if (player.grounded && player.y - floor < 0.42) { player.y = player.y > floor ? floor : damp(player.y, floor, 22, dt); player.vy = 0; player.ride = ride; s.high = player.y; } else {
       // the arc: light near the top, heavier on the way down
-      const fall = player.vy, g = fall > 1.6 ? GRAVITY : fall > -1.2 ? GRAVITY * 0.72 : FALL; if (player.grounded) s.high = player.y; player.grounded = false; player.ride = null; player.vy = Math.max(-26, player.vy - g * dt);
+      const fall = player.vy, g = fall > 1.6 ? GRAVITY : fall > -1.2 ? GRAVITY * 0.72 : FALL; if (player.grounded) s.high = player.y; player.grounded = false; player.ride = null; player.vy = Math.max(player.glide ? -3.6 : -26, player.vy - g * dt);
       const roof = player.vy > 0 ? ceilingAt(player.x, player.z, player.y) : 1e9; player.y += player.vy * dt; if (player.y + HEAD > roof) { player.y = roof - HEAD; player.vy = Math.min(0, player.vy); }
       s.high = Math.max(s.high, player.y); player.fell = s.high - player.y;
       if (player.y <= floor && player.vy <= 0) { player.y = floor; player.vy = 0; player.grounded = true; player.ride = ride; player.fell = 0; if (fall < -4) { player.land = clamp(-fall / 13, 0.35, 1); act.Land.reset().play(); emit('land'); if (fx.intro < 1) fx.landed = world.time; } }

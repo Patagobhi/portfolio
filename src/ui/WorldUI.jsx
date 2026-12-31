@@ -5,6 +5,8 @@ import { useSettings } from '../systems/settings.js';
 import { press } from '../systems/controls.js';
 import { fx } from '../systems/runtime.js';
 import { byId } from '../data/locations.js';
+import { HEIGHT, TOTAL_SHARDS } from '../data/climb.js';
+import { checks, clock } from '../climb/run.js';
 import SoundToggle from '../components/SoundToggle.jsx';
 import { ArrowOut, MenuLines } from '../components/Icons.jsx';
 import Minimap from './Minimap.jsx';
@@ -17,6 +19,12 @@ function PlaceName() {
   useEffect(() => { if (!id) return; const a = setTimeout(() => setShow(id), 350), b = setTimeout(() => setShow(null), 3400); return () => { clearTimeout(a); clearTimeout(b); }; }, [id]);
   const l = byId[show ?? id];
   return <div className={`place-name${show && !busy ? ' is-on' : ''}`} aria-live="polite">{l && <><strong>{l.place}</strong><span>{l.blurb}</span></>}</div>;
+}
+
+/** The climb's own readout: time, height, crystals, checkpoints. Only there while you climb. */
+function ClimbHud() {
+  const c = useStore((s) => (s.panel || s.menu ? null : s.climb)); if (!c) return null;
+  return <div className="climb-hud" role="timer" aria-label="Sky Climb"><strong>{clock(c.t)}</strong><span><i style={{ '--at': Math.min(1, c.high / HEIGHT) }} />{Math.round(c.high)} m</span><span className="climb-hud__marks">{checks.map((k, i) => <b key={k.i} className={c.check >= i ? 'is-on' : ''} />)}</span><span>{c.shards}/{TOTAL_SHARDS} crystals</span></div>;
 }
 
 function Prompt() {
@@ -43,7 +51,7 @@ export default function WorldUI() {
     <>
       <div className={`hud${touch ? ' hud--touch' : ''}`} style={{ animationDelay: delay }}>
         <div className="hud-tools"><SoundToggle compact /><button className="chip-button" onClick={() => press('pause')} aria-label="Menu" title="Menu (Esc)"><MenuLines /></button></div>
-        <PlaceName /><Minimap />{touch ? <TouchControls /> : <Tutorial />}<Prompt /><Toast />
+        <PlaceName /><ClimbHud /><Minimap />{touch ? <TouchControls /> : <Tutorial />}<Prompt /><Toast />
       </div>
       {Menu && <Menu key={menu} />}
     </>

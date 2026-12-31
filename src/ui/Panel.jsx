@@ -5,10 +5,10 @@ import { calm } from '../systems/settings.js';
 import { profile } from '../data/profile.js';
 import { projects } from '../data/projects.js';
 import { achievements } from '../data/achievements.js';
-import { experiments } from '../data/experiments.js';
 import { byId, REEL_SPOT } from '../data/locations.js';
 import { Close, Glyph, Next, Prev } from '../components/Icons.jsx';
-import { About, LinkList, ProjectBody, Skills } from './Content.jsx';
+import { About, ClimbBody, LinkList, ProjectBody, Skills } from './Content.jsx';
+import { run } from '../climb/run.js';
 import Reel from './Reel.jsx';
 import '../styles/ui.css';
 import '../styles/content.css';
@@ -38,8 +38,8 @@ export function Dialog({ label, className = '', style, onClose, children, footer
   );
 }
 
-const series = { project: projects, achievement: achievements, experiment: experiments };
-const place = { about: 'plaza', skills: 'studio', project: 'arcade', achievement: 'hall', experiment: 'lab', contact: 'tower' };
+const series = { project: projects, achievement: achievements };
+const place = { about: 'plaza', skills: 'studio', project: 'arcade', achievement: 'hall', climb: 'lab', contact: 'tower' };
 
 export default function Panel({ backLabel = 'Back to the world' }) {
   const panel = useStore((s) => s.panel), close = useStore((s) => s.closePanel), open = useStore((s) => s.openPanel);
@@ -50,7 +50,7 @@ export default function Panel({ backLabel = 'Back to the world' }) {
   if (type === 'skills') { title = profile.skills.find((g) => g.id === id)?.title ?? 'What I work with'; body = <Skills focus={id} />; }
   if (type === 'project') { title = item.title; sub = item.kind; body = <ProjectBody project={item} />; }
   if (type === 'achievement') { title = item.title; sub = item.kind; body = <><p className="quote">{item.summary}</p>{item.detail && <p>{item.detail}</p>}</>; }
-  if (type === 'experiment') { title = item.title; sub = `Demonstrates: ${item.system.toLowerCase().replace('ai', 'AI')}`; body = <p className="lead">{item.text}</p>; }
+  if (type === 'climb') { title = run.last ? 'You made it to the top' : 'Sky Climb'; body = <ClimbBody />; }
   if (type === 'contact') { title = 'Say hello'; body = <LinkList />; }
   if (type === 'reel') { title = 'Gameplay Reel'; body = <Reel />; }
   const go = (d) => open({ type, id: list[(i + d + list.length) % list.length].id });

@@ -8,11 +8,13 @@ import { byId } from '../src/data/locations.js';
 import * as yard from './models/places.mjs';
 import * as buildings from './models/buildings.mjs';
 import { plaza } from './models/plaza.mjs';
+import { climb } from './models/climb.mjs';
+import { wheel } from './models/wheel.mjs';
 import { scooterParts } from './models/scooter.mjs';
 import { flora } from './models/flora.mjs';
 import { scenery } from './models/scenery.mjs';
 
-const P = { ...yard, ...buildings, plaza };
+const P = { ...yard, ...buildings, plaza, climb, wheel };
 const OUT = 'public/models', GEN = 'src/world/generated';
 mkdirSync(OUT, { recursive: true }); mkdirSync(GEN, { recursive: true });
 
@@ -36,10 +38,10 @@ const jobs = {
   scooter: async () => writeGLB(`${OUT}/scooter.glb`, scooterParts()),
   // character.glb is owned by Blender (rig + animations): see tools/blender/
 };
-for (const id of ['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower']) jobs[id] = async () => {
+for (const id of ['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'climb', 'wheel']) jobs[id] = async () => {
   const made = P[id](), kit = made.kit ?? made;
   await writeGLB(`${OUT}/${id}.glb`, { [id]: { kit }, ...(made.parts ?? {}) });
-  return toWorld(kit, byId[id]);
+  return toWorld(kit, byId[id === 'climb' ? 'lab' : id]);
 };
 
 const want = process.argv.slice(2);

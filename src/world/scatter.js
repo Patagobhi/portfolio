@@ -69,7 +69,7 @@ export function flagstones(lines) {
     for (const s of [-0.95, -0.32, 0.32, 0.95]) {
       if (r() < (Math.abs(s) > 0.5 ? 0.34 : 0.1)) continue;
       const o = s + r.range(-0.12, 0.12), x = a[0] + (b[0] - a[0]) * t + (nx / n) * o + r.range(-0.1, 0.1), z = a[1] + (b[1] - a[1]) * t + (nz / n) * o + r.range(-0.1, 0.1);
-      if (locations.some((l) => Math.hypot(x - l.x, z - l.z) < { plaza: 5.6, studio: 6, arcade: 6, lab: 9.5, hall: 6.5, tower: 7.5 }[l.id])) continue;
+      if (locations.some((l) => Math.hypot(x - l.x, z - l.z) < { plaza: 5.6, studio: 6, arcade: 6, lab: 9.5, hall: 6.5, tower: 7.5, wheel: 8.6 }[l.id])) continue;
       out[r() < 0.5 ? 'slabA' : 'slabB'].push(x, groundHeight(x, z) - 0.035, z, r() * 6.283, r.range(0.55, 0.78));
     }
   }

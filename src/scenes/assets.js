@@ -4,7 +4,7 @@ import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilte
 import { asset } from '../systems/asset.js';
 import { WORLD_HALF } from '../world/terrain.js';
 
-const files = ['character', 'plaza', 'flora', 'scenery', 'studio', 'arcade', 'machines', 'lab', 'hall', 'tower', 'reel', 'scooter'];
+const files = ['character', 'plaza', 'flora', 'scenery', 'studio', 'arcade', 'machines', 'lab', 'hall', 'tower', 'climb', 'wheel', 'reel', 'scooter'];
 export const assets = {};
 const index = new Map();
 /** Look a model up by file and node name. Indexed at load, so it still works after the object joins the live scene. */

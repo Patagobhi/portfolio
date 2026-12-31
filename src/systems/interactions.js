@@ -3,7 +3,6 @@ import { places } from '../world/generated/index.js';
 import { profile } from '../data/profile.js';
 import { projects } from '../data/projects.js';
 import { achievements } from '../data/achievements.js';
-import { experiments } from '../data/experiments.js';
 import { links } from '../data/links.js';
 import { REEL_SPOT } from '../data/locations.js';
 import { useStore } from './store.js';
@@ -11,8 +10,10 @@ import { player, world } from './runtime.js';
 import { doors, toggleDoor } from './doors.js';
 import { scooter, mount } from './scooter.js';
 import { emit } from './audio.js';
+import { steps } from '../data/climb.js';
+import { run, windDown } from '../climb/run.js';
+import { call, getOff, ride as wheel } from '../wheel/ride.js';
 
-export const lab = { on: false };
 const add = (place, id, label, act) => { const p = places[place], a = p.anchors[id]; return a ? [{ id: `${place}:${id}`, p: a.p, r: a.r ?? 2, label, act, room: p.anchors.room && !a.outside ? place : null }] : []; };
 const open = (type, id) => () => useStore.getState().openPanel({ type, id });
 
@@ -33,8 +34,10 @@ export const points = [
   { id: 'reel', p: REEL_SPOT.point, r: REEL_SPOT.r, label: 'Watch the gameplay reel', act: open('reel') },
   ...achievements.flatMap((a) => add('hall', a.id, a.title, open('achievement', a.id))),
   ...links.flatMap((l) => add('tower', l.id, l.url ? `Open ${l.label}` : `${l.label}: coming soon`, () => openLink(l))),
-  ...experiments.flatMap((e) => add('lab', `${e.id === 'switch' ? 'none' : `${e.id}-info`}`, e.title, open('experiment', e.id))),
-  ...add('lab', 'switch', 'Pull the lever', () => { lab.on = !lab.on; emit('switch'); }),
+  ...add('climb', 'start', 'About the Sky Climb', open('climb')),
+  ...steps.filter((q) => q.check).flatMap((q) => add('climb', `flag${q.i}`, 'Ride the wind down', windDown)).map((q) => ({ ...q, r: 1.5, high: 2.9, quiet: true })),
+  ...add('climb', 'goal', 'Ride the wind down', windDown).map((q) => ({ ...q, r: 3.4, high: 2.6, quiet: true, get off() { return run.on; } })),
+  { ...add('wheel', 'board', '', call)[0], label: () => (wheel.mode === 'call' ? 'Your cabin is coming' : 'Take a seat on the wheel') },
   ...doors.map((d) => ({ id: `door:${d.id}`, p: [d.x, d.y + 1, d.z], r: 2.1, label: () => (d.open ? 'Close the door' : 'Open the door'), act: () => toggleDoor(d), room: null, door: true })),
   { id: 'scooter', p: [0, 0, 0], r: 1.35, label: 'Ride the scooter', act: mount, quiet: true, room: null, get off() { return scooter.riding || !!player.room; } },
 ];
@@ -49,10 +52,10 @@ export function scan(reach = 0) {
     if (q.off || (q.room && q.room !== player.room)) continue; // no reading exhibits through walls
     const d = Math.hypot(q.p[0] - player.x, q.p[2] - player.z);
     const rank = q === ride ? d + 2 : d; // anything else in reach comes before the scooter (R always works)
-    if (d < q.r + reach && rank < bd && Math.abs(q.p[1] - player.y) < 3.2) { bd = rank; best = q; }
+    if (d < q.r + reach && rank < bd && Math.abs(q.p[1] - player.y) < (q.high ?? 3.2)) { bd = rank; best = q; }
   }
   world.focus = best && best !== ride ? { x: best.p[0], y: best.p[1] + (best.door ? 0.1 : 0.2), z: best.p[2] } : null;
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : '';
   if (best !== current || label !== shown || (best && !useStore.getState().prompt)) { current = best; shown = label; useStore.getState().set({ prompt: best && { id: best.id, label } }); }
 }
-export function interact() { if (!current) return; if (current !== ride && player.grounded) player.reach = { x: current.p[0], y: current.p[1] + (current.door ? 0.05 : 0.15), z: current.p[2], t: 0, fresh: true }; if (!current.door) emit('interact'); current.act(); }
+export function interact() { if (player.seat) return getOff(); if (!current) return; if (current !== ride && player.grounded) player.reach = { x: current.p[0], y: current.p[1] + (current.door ? 0.05 : 0.15), z: current.p[2], t: 0, fresh: true }; if (!current.door) emit('interact'); current.act(); }

@@ -1,4 +1,7 @@
 // What goes inside each information panel. One component per section; nothing here knows about the 3D world.
+import { useStore } from '../systems/store.js';
+import { run, clock } from '../climb/run.js';
+import { HEIGHT, TOTAL_SHARDS } from '../data/climb.js';
 import { useState } from 'react';
 import { asset } from '../systems/asset.js';
 import { profile } from '../data/profile.js';
@@ -73,5 +76,21 @@ export function LinkList() {
     <ul className="links">
       {links.map((l) => <li key={l.id}>{l.url ? <a href={l.url} {...external(l.url)}><b>{l.label}</b><span>{l.note}</span><ArrowOut /></a> : <div><b>{l.label}</b><span>Coming soon</span></div>}</li>)}
     </ul>
+  );
+}
+
+/** Before a climb: what it is. After one: how it went. */
+export function ClimbBody() {
+  const { last, best } = run, close = useStore((s) => s.closePanel);
+  const row = (k, v, note) => <div key={k}><dt>{k}</dt><dd>{v}{note && <em>{note}</em>}</dd></div>;
+  return (
+    <>
+      {last ? <dl className="score">{row('Your time', clock(last.t), last.record ? 'New best' : `Best ${clock(best.t)}`)}{row('Sky crystals', `${last.shards} of ${TOTAL_SHARDS}`)}{row('Falls', last.falls)}</dl> : <p className="lead">A route round the old signal mast, {HEIGHT} metres to the top. It is optional, and you can ride the wind down from any checkpoint.</p>}
+      {last && <p>The crystal that follows you now is yours to keep. Press <kbd>E</kbd> up here to ride the wind back down to the island.</p>}
+      {!last && best.t && <dl className="score">{row('Best time', clock(best.t))}{row('Sky crystals', `${best.shards} of ${TOTAL_SHARDS}`)}</dl>}
+      <h3>What you are testing</h3>
+      <ul className="facts"><li><b>Jump</b>A short grace period after leaving an edge, a buffer before landing, and a softer top to the arc.</li><li><b>Ledges</b>Jump at an edge you cannot quite reach and he pulls himself up. His hands are placed on the real edge.</li><li><b>Moving floors</b>Lifts, sliding decks and turning gears carry you, and pass their speed on when you jump.</li><li><b>Falling</b>Three checkpoints. A fall costs seconds, not the climb.</li></ul>
+      {!last && <button className="button" onClick={close}>Start climbing</button>}
+    </>
   );
 }

@@ -75,7 +75,6 @@ const art = {
     sky(g, '#ff9a5e', '#ffe08a', 60); g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(112, 38, 15, 0, 7); g.fill(); const wave = (c, y, a, f, s) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 3) g.lineTo(x, y + Math.sin(x * f + t * s) * a); g.lineTo(W, H); g.fill(); }; wave('#2fb8c9', 58, 6, 0.045, 1.4); const x = 56 + Math.sin(t * 0.8) * 24, y = 66 + Math.sin(x * 0.06 + t * 2) * 8; g.save(); g.translate(x, y); g.rotate(Math.cos(x * 0.06 + t * 2) * 0.3); bar(g, '#ff5a4a', -15, 0, 30, 4); bar(g, '#2a1a4a', -4, -12, 7, 12); bar(g, '#c98a62', -3, -18, 6, 6); bar(g, '#c98a62', -11, -11, 18, 3); g.restore(); wave('#1583a8', 74, 7, 0.06, 2); wave('#0d5f88', 90, 4, 0.08, 2.6); label(g, title('modi-surf'), 108, '#fff6da', 22);
   },
 };
-for (const [id, a, b] of [['platform', 'Moving platform', 'Hop on'], ['sentry', 'Sentry AI', 'Stay out of the light'], ['balls', 'Physics pit', 'Run through it']]) art[`info-${id}`] = (g, t) => { bar(g, '#0d2347', 0, 0, W, H); label(g, a, 48, '#c8fff0', 21); label(g, b, 76, '#ffc46b', 13, SANS); bar(g, '#45e6ee', 80 - 30 * Math.abs(Math.sin(t)), 92, 60 * Math.abs(Math.sin(t)), 3); };
 
 /** Returns { material, draw(t) }. Draw is called ~10 times a second while the player is near. */
 export function screenMaterial({ id, v = 0 }) {

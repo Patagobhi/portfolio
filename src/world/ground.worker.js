@@ -47,6 +47,7 @@ self.onmessage = () => {
   for (const c of solids) {
     const big = c.t === 'c' ? c.r : Math.hypot(c.hw, c.hd), R = 1.5;
     splat(c.x, c.z, big + R, (q, x, z) => {
+      if (c.y0 > height[q] + 2.2) return; // far overhead: no contact shadow
       let d;
       if (c.t === 'c') d = Math.hypot(x - c.x, z - c.z) - c.r;
       else { const s = Math.sin(c.a), k = Math.cos(c.a), dx = x - c.x, dz = z - c.z, u = Math.abs(dx * k - dz * s) - c.hw, v = Math.abs(dx * s + dz * k) - c.hd; d = Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); }
@@ -55,7 +56,7 @@ self.onmessage = () => {
       if (d < 0.12 && height[q] + 0.5 > c.y0 && height[q] < c.y1) surface[q * 4 + 2] = 0;
     });
   }
-  for (const l of locations) if (l.id === 'lab' || l.id === 'tower') splat(l.x, l.z, 10, (q, x, z) => { if (Math.hypot(x - l.x, z - l.z) < (l.id === 'lab' ? 9.8 : 7.8)) surface[q * 4 + 2] = 0; });
+  for (const l of locations) if (l.id === 'lab' || l.id === 'tower' || l.id === 'wheel') splat(l.x, l.z, 10, (q, x, z) => { if (Math.hypot(x - l.x, z - l.z) < ({ lab: 9.8, wheel: 8.9 }[l.id] ?? 7.8)) surface[q * 4 + 2] = 0; });
   const light = new Uint8Array(N * N * 4);
   for (let q = 0; q < N * N; q++) for (let a = 0; a < 3; a++) light[q * 4 + a] = 255 * Math.sqrt(clamp(lamp[q * 3 + a] / 4));
   self.postMessage({ progress: 0.8 });
