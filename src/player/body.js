@@ -15,7 +15,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Body {
   constructor(rig) {
     this.rig = rig; this.b = {}; rig.traverse((o) => { if (o.isBone) this.b[o.name.replace(/\W/g, '')] = o; });
-    this.feet = ['L', 'R'].map((s) => ({ s, off: 0, pitch: 0, roll: 0, w: 0 })); this.drop = 0; this.on = 0; this.head = { yaw: 0, pitch: 0 }; this.acc = 0; this.bob = 0; this.bv = 0; this.vy = 0; this.sp = 0;
+    this.feet = ['L', 'R'].map((s) => ({ s, off: 0, pitch: 0, roll: 0, h: 0 })); this.drop = 0; this.on = 0; this.head = { yaw: 0, pitch: 0 }; this.acc = 0; this.bob = 0; this.bv = 0; this.vy = 0; this.sp = 0;
     this.rest = bars(0, new Matrix4()).invert(); this.hold = [1, -1].map((m) => wrist(m).applyMatrix4(this.rest)); this.grip = 0; this.hands = 0;
     this.v = new Vector3(); this.t = new Vector3(); this.pole = new Vector3(); this.q = new Quaternion(); this.q2 = new Quaternion(); this.m = new Matrix4(); this.f = new Vector3(); this.r = new Vector3();
   }
@@ -27,9 +27,12 @@ export class Body {
     // ---- the ground under each foot ----
     const kept = floorAt.ride, under = (x, z) => { const h = floorAt(x, z, player.y) - player.y; return h < -0.44 ? null : h; }; let low = 0;
     for (const o of this.feet) {
-      const foot = b[`foot${o.s}`]; boneAt(foot, v); const h = this.on > 0.02 ? under(v.x, v.z) : 0; let off = clamp(h ?? 0, -0.36, 0.4), pitch = 0, roll = 0;
-      if (h !== null && this.on > 0.02) { const toe = under(v.x + f.x * 0.12, v.z + f.z * 0.12), heel = under(v.x - f.x * 0.06, v.z - f.z * 0.06), a = under(v.x + r.x * 0.06, v.z + r.z * 0.06), c = under(v.x - r.x * 0.06, v.z - r.z * 0.06); if (toe !== null && heel !== null && Math.abs(toe - heel) < 0.13) pitch = Math.atan2(toe - heel, 0.18); if (a !== null && c !== null && Math.abs(a - c) < 0.09) roll = Math.atan2(a - c, 0.12); }
-      o.off = damp(o.off, off * this.on, 18, dt); o.pitch = damp(o.pitch, pitch * this.on, 14, dt); o.roll = damp(o.roll, roll * this.on, 14, dt); low = Math.min(low, o.off);
+      const foot = b[`foot${o.s}`]; boneAt(foot, v); const h = this.on > 0.02 ? under(v.x, v.z) : 0; let off = clamp(h ?? 0, -0.36, 0.4), pitch = 0, roll = 0; o.h = v.y - player.y;
+      // open ground may be steep; on built things a big difference is a step, not a slope
+      const earth = h !== null && Math.abs(world.ground.at(v.x, v.z) - player.y - h) < 0.01, most1 = earth ? 0.24 : 0.13, most2 = earth ? 0.16 : 0.09;
+      if (h !== null && this.on > 0.02) { const toe = under(v.x + f.x * 0.12, v.z + f.z * 0.12), heel = under(v.x - f.x * 0.06, v.z - f.z * 0.06), a = under(v.x + r.x * 0.06, v.z + r.z * 0.06), c = under(v.x - r.x * 0.06, v.z - r.z * 0.06); if (toe !== null && heel !== null && Math.abs(toe - heel) < most1) pitch = Math.atan2(toe - heel, 0.18); if (a !== null && c !== null && Math.abs(a - c) < most2) roll = Math.atan2(a - c, 0.12); }
+      // follows a slope exactly, and takes a few frames over a step
+      const to = off * this.on, most = 4 * dt; o.off += clamp(to - o.off, -most, most); o.pitch = damp(o.pitch, pitch * this.on, 14, dt); o.roll = damp(o.roll, roll * this.on, 14, dt); low = Math.min(low, o.off);
     }
     floorAt.ride = kept;
     // the pelvis sinks until the lower foot reaches, and rides a soft spring when he lands
@@ -39,13 +42,15 @@ export class Body {
     // ---- spine: leans into acceleration, follows turns and slopes a beat late ----
     if (onFoot) {
       const acc = dt ? (player.speed - this.sp) / dt : 0; this.sp = player.speed; this.acc = damp(this.acc, player.grounded ? clamp(acc * 0.010, -0.16, 0.16) : 0, 8, dt); const slope = clamp((this.feet[0].pitch + this.feet[1].pitch) * 0.5, -0.4, 0.4);
-      turn(b.hips, q.setFromAxisAngle(r, this.acc * 0.4)); turn(b.chest, q.setFromAxisAngle(r, this.acc * 0.6 + slope * 0.30 * clamp(player.speed / 2))); b.hips.updateMatrixWorld(true);
+      // from the waist up: the hips carry the legs, and the feet are already placed
+      turn(b.chest, q.setFromAxisAngle(r, this.acc + slope * 0.30 * clamp(player.speed / 2))); b.chest.updateMatrixWorld(true);
     } else this.sp = player.speed;
 
     // ---- legs ----
     for (const o of this.feet) {
       const lift = o.off; if (!onFoot || (Math.abs(lift - sink) < 0.002 && Math.abs(o.pitch) + Math.abs(o.roll) < 0.01)) continue;
-      const foot = b[`foot${o.s}`]; boneAt(foot, t); t.y += lift - sink; q.setFromAxisAngle(r, -o.pitch).multiply(q2.setFromAxisAngle(f, o.roll)); reach(b[`leg${o.s}`], b[`shin${o.s}`], foot, t, 1, null, q);
+      // the ankle stands square to the slope, not straight up
+      const foot = b[`foot${o.s}`]; boneAt(foot, t); t.y += lift - sink; q.setFromAxisAngle(r, -o.pitch).multiply(q2.setFromAxisAngle(f, o.roll)); t.addScaledVector(v.copy(UP).applyQuaternion(q).sub(UP), o.h); reach(b[`leg${o.s}`], b[`shin${o.s}`], foot, t, 1, null, q);
     }
 
     // ---- hands: on the bars, on the ledge, or toward what he is using ----
