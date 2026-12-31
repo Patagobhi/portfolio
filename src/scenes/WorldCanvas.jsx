@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { DoubleSide, ShaderMaterial, WebGLRenderTarget } from 'three';
 import { useStore } from '../systems/store.js';
-import { detectQuality } from '../systems/quality.js';
+import { detectQuality, repick } from '../systems/quality.js';
 import { ENTRY } from '../data/entry.js';
 import { loadAssets } from './assets.js';
 import { makeDetail, shared } from './materials.js';
@@ -31,26 +31,33 @@ import { world } from '../systems/runtime.js';
 import { placeAt } from '../systems/travel.js';
 import { scooter, park } from '../systems/scooter.js';
 import { doors } from '../systems/doors.js';
+import { settings } from '../systems/settings.js';
 
 function Clock() {
   const three = useThree(); if (import.meta.env.DEV) { window.__gl = three.gl; window.__three = three; }
   useFrame((_, dt) => { shared.uTime.value += Math.min(dt, 0.1); });
   return null;
 }
+/** Draws everything once, seen or not, behind the loading screen: models and textures reach the graphics card here instead of the first time you look at them. */
+function warm(gl, scene, camera) {
+  const was = []; scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  const to = gl.getRenderTarget(); try { gl.setRenderTarget(post.buffer); gl.render(scene, camera); } finally { gl.setRenderTarget(to); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }
+}
 /** Nothing is drawn until every shader is compiled (in parallel, by the driver), so the opening never freezes. */
 function Ready({ onReady }) {
   const { gl, scene, camera, setFrameloop } = useThree();
-  useEffect(() => { let live = true; (async () => { performance.mark('w:compile'); const to = post.buffer, was = gl.getRenderTarget(); gl.setRenderTarget(to); const done = gl.compileAsync(scene, camera); gl.setRenderTarget(was); await done; performance.mark('w:compiled'); if (!live) return; setFrameloop('always'); requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, setFrameloop, onReady]);
+  useEffect(() => { let live = true; (async () => { performance.mark('w:compile'); const to = post.buffer, was = gl.getRenderTarget(); gl.setRenderTarget(to); const done = gl.compileAsync(scene, camera); gl.setRenderTarget(was); await done; performance.mark('w:compiled'); if (!live) return; warm(gl, scene, camera); performance.mark('w:warm'); setFrameloop('always'); requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, setFrameloop, onReady]);
   return null;
 }
 /** Watches real frame times and trades resolution for smoothness when a machine struggles. */
-function Governor({ max }) {
-  const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ t: 0, n: 0, dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90 }), [max]);
+function Governor({ max, name }) {
+  const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ t: 0, n: 0, dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90, slow: 0 }), [max]);
   useFrame((_, dt) => {
     if (q.skip-- > 0 || dt > 0.25 || (import.meta.env.DEV && window.__hold)) return;
     q.t += dt; if (++q.n < 60) return;
     const fps = q.n / q.t; q.t = q.n = 0;
-    const next = fps < 42 ? Math.max(0.6, q.dpr * 0.86) : fps > 57 ? Math.min(max, window.devicePixelRatio || 1, q.dpr * 1.06) : q.dpr;
+    if (fps < 26 && q.dpr <= 0.61 && name !== 'low' && settings().quality === 'auto' && ++q.slow === 4) { settings().change({ fit: name === 'high' ? 'medium' : 'low' }); useStore.getState().set({ toast: { text: 'Lighter graphics will be used next time. You can change this in Settings' } }); }
+    const next = fps < 48 ? Math.max(0.6, q.dpr * 0.86) : fps > 57 ? Math.min(max, window.devicePixelRatio || 1, q.dpr * 1.06) : q.dpr;
     if (Math.abs(next - q.dpr) > 0.02) { q.dpr = next; setDpr(next); q.skip = 30; }
   });
   return null;
@@ -71,7 +78,7 @@ function DevCamera() { // look-dev only: window.__cam([x,y,z],[x,y,z],fov)
 const LOOK = import.meta.env.DEV && new URLSearchParams(location.search).has('look');
 
 export default function WorldCanvas({ onReady }) {
-  const quality = useMemo(detectQuality, []);
+  const quality = useMemo(() => { repick(); return detectQuality(); }, []);
   const [assetsReady, setReady] = useState(false);
   const set = useStore((s) => s.set);
   useEffect(() => {
@@ -99,7 +106,7 @@ export default function WorldCanvas({ onReady }) {
           <Ground />
           <Outdoors>
             <Grass count={quality.grass} patch={quality.patch} />
-            <Flora lod={quality.treeLod} />
+            <Flora lod={quality.treeLod} view={quality.view} />
             <Scenery />
             <Fountain />
             <Air amount={quality.particles} />
@@ -115,7 +122,7 @@ export default function WorldCanvas({ onReady }) {
           <Player />
           {!LOOK && <CameraRig />}
           <Visibility />
-          <Governor max={quality.dpr} />
+          <Governor max={quality.dpr} name={quality.name} />
           {quality.post ? <PostFX msaa={quality.msaa} ao={quality.ao} lens={quality.lens} /> : <PlainTone />}
           {LOOK && <DevCamera />}
           <Ready onReady={onReady} />

@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Color, HalfFloatType, Matrix4, NeutralToneMapping, NoToneMapping, Uniform, Vector3 } from 'three';
 import { Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { Glow, hdr } from './glow.js';
 import { fx, player } from '../systems/runtime.js';
 import { scooter } from '../systems/scooter.js';
+import { useStore } from '../systems/store.js';
 import { calm, settings } from '../systems/settings.js';
 import { ride } from '../wheel/ride.js';
 import { clamp, damp } from '../world/math.js';
@@ -74,7 +75,9 @@ export default function PostFX({ msaa, ao, lens }) {
   }, [ao, fxs, scene, camera]);
   useEffect(() => { fxs.c.setSize(size.width, size.height); }, [fxs, size]);
   useLayoutEffect(() => { post.buffer = fxs.c.inputBuffer; return () => { post.buffer = null; fxs.c.dispose(); }; }, [fxs]);
+  const still = useRef(0);
   useFrame((_, dt) => {
+    const { panel, menu } = useStore.getState(); if ((panel || menu) && still.current++ % 4) return; // behind an open window the last picture stays up, and the graphics card is left to the window
     const { c, bloom, grade, shade, glass, pass, was, now, at } = fxs, { lean, blur } = settings();
     bloom.intensity = (lean ? 0.25 : 0.75) + fx.portal; grade.uniforms.get('uPortal').value = fx.portal; if (shade) shade.enabled = !lean;
     if (glass) {
