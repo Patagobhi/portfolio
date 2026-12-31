@@ -5,7 +5,7 @@ import { pal } from '../../src/world/palette.js';
 
 export const MAT = { stone: 0, wood: 0.25, slate: 0.5, leaf: 0.75, smooth: 1 };
 const V = (x, y, z) => new Vector3(x, y, z);
-const _c = new Color(), _hsl = {};
+const _c = new Color(), _hsl = {}, S1 = { mat: MAT.smooth, bow: 0, seg: 1, wobble: 0.01 };
 
 export class Kit {
   constructor(seed = 1) {
@@ -162,17 +162,25 @@ export class Kit {
     return this;
   }
 
-  /** A wall of individually cut stones in the plane z = 0, x centred. `skip(x, y)` leaves holes. */
+  /** A wall of cut stones bedded in mortar, in the plane z = 0, x centred. `skip(x, y)` leaves holes; stones are cut to the edge of a hole and the mortar behind them closes every joint. */
   stoneWall(w, h, { d = 0.34, course = 0.42, c = [pal.stone, pal.stoneWarm, pal.stone, pal.rock], skip = null, back = true } = {}) {
-    const r = this.r;
+    const r = this.r, bed = this.color(pal.mortar, 0.02), J = 0.013, o = { c, mat: MAT.stone, bow: 0, wobble: 0.055, chamfer: 0.15, seg: 1, jitter: 0.09 };
     if (back) this.beam([-w / 2, h / 2, 0], [w / 2, h / 2, 0], d * 0.7, h, { c: pal.mortar, mat: MAT.stone, bow: 0, wobble: 0, seg: Math.ceil(w / 0.8), chamfer: 0.02 });
+    const open = (x0, x1, y) => { // the solid stretches of a course between two x positions
+      if (!skip) return [[x0, x1]]; const out = [], n = Math.max(1, Math.round((x1 - x0) / 0.05)), at = (i) => x0 + ((x1 - x0) * i) / n; let s = null;
+      for (let i = 0; i <= n; i++) { const solid = i < n && !skip(at(i + 0.5), y); if (solid && s === null) s = at(i); if (!solid && s !== null) { out.push([s, at(i)]); s = null; } } return out;
+    };
+    const stone = (x0, x1, y0, y1) => { if (x1 - x0 > 0.07 && y1 - y0 > 0.05) this.beam([x0 + J, (y0 + y1) / 2, 0], [x1 - J, (y0 + y1) / 2, 0], d * r.range(0.97, 1.2), y1 - y0 - J * 2, o); };
     for (let y = 0; y < h - 0.08;) {
-      const ch = Math.min(course * r.range(0.78, 1.25), h - y);
+      let ch = Math.min(course * r.range(0.78, 1.25), h - y); if (h - y - ch < 0.12) ch = h - y;
+      if (!back) for (let i = 0; i < 3; i++) for (const [a, b] of open(-w / 2, w / 2, y + (ch * (i + 0.5)) / 3)) for (const s of [1, -1]) {
+        const y0 = y + (ch * i) / 3, y1 = y + (ch * (i + 1)) / 3, z = s * d * 0.36, q = [V(a, y0, z), V(b, y0, z), V(b, y1, z), V(a, y1, z)]; this.poly(s > 0 ? q : q.reverse(), bed, { mat: MAT.stone });
+      }
       for (let x = -w / 2; x < w / 2 - 0.05;) {
         let cw = Math.min(course * r.range(0.9, 2.1), w / 2 - x);
         if (w / 2 - x - cw < 0.2) cw = w / 2 - x;
-        const cx = x + cw / 2, cy = y + ch / 2;
-        if (!skip?.(cx, cy)) this.beam([x + 0.025, cy, 0], [x + cw - 0.025, cy, 0], d * r.range(0.95, 1.25), ch - 0.05, { c, mat: MAT.stone, bow: 0, wobble: 0.09, chamfer: 0.2, seg: 1, jitter: 0.09 });
+        const pair = r() < 0.16 && ch > 0.3 && cw < course * 1.5, cut = r.range(0.42, 0.58); // now and then two thin stones make up one course
+        for (const [a, b] of open(x, x + cw, y + ch / 2)) if (pair) { stone(a, b, y, y + ch * cut); stone(a, b, y + ch * cut, y + ch); } else stone(a, b, y, y + ch);
         x += cw;
       }
       y += ch;
@@ -202,7 +210,7 @@ export class Kit {
    * One roof slope laid shingle by shingle. Ridge runs along x at height 0; the slope falls toward +z.
    * `flare` lifts the eaves, `sag` dips the ridge, which gives the storybook silhouette.
    */
-  roofSlope(w, run, rise, { flare = 0.35, sag = 0.12, c = [pal.slate, pal.slate, pal.slateDark, pal.slateWarm], row = 0.44, tile = 0.42, over = 0.06, thick = 0.07, taper = 0, under = pal.woodDark, lift: corner = 0.16 } = {}) {
+  roofSlope(w, run, rise, { flare = 0.35, sag = 0.12, c = [pal.slate, pal.slate, pal.slateDark, pal.slateWarm], row = 0.44, tile = 0.42, over = 0.06, thick = 0.07, taper = 0, under = pal.woodDark, lift: corner = 0.16, rafters = run > 1.5, trim = pal.wood } = {}) {
     const r = this.r, rows = Math.round(Math.hypot(run, rise) / row);
     const surf = (x, t) => {
       const drop = lerp(t, 1 - (1 - t) ** 2, flare);               // steep at the ridge, flatter at the eaves
@@ -222,16 +230,21 @@ export class Kit {
         const tw = tl * r.range(0.75, 1.3), xa = Math.max(-w / 2, x), xb = Math.min(w / 2, x + tw - 0.05 * tl);
         x += tw;
         if (xb - xa < 0.18 * tl) continue;
-        const col = this.color(c, 0.1), lift = over + r.range(0, 0.035), te = t1 + r.range(-0.012, 0.012);
+        const col = this.color(c, 0.1), lift = over + r.range(0, 0.035), te = j === rows - 1 ? 1.03 : t1 + r.range(-0.012, 0.012);
         const A = surf(xa, t0), B = surf(xb, t0), C = surf(xb, te), D = surf(xa, te);
         A.y += 0.01; B.y += 0.01; C.y += lift; D.y += lift + r.range(-0.012, 0.012);
         const dn = (p) => p.clone().add(V(0, -thick, 0));
         const uv = [[xa, t0 * run], [xb, t0 * run], [xb, t1 * run], [xa, t1 * run]].map(([a, b]) => [a + j * 0.7, b]);
         this.poly([A, D, C, B], col, { mat: MAT.slate, uv: [uv[0], uv[3], uv[2], uv[1]], shade: [0.82, 1.12, 1.12, 0.82] });
         this.poly([D, dn(D), dn(C), C], col.map((v) => v * 1.25), { mat: MAT.slate });
+        if (j === rows - 1) this.poly([dn(A), dn(B), dn(C), dn(D)], col.map((v) => v * 0.7), { mat: MAT.slate });
         this.poly([A, dn(A), dn(D), D], col, { mat: MAT.slate }); this.poly([B, C, dn(C), dn(B)], col, { mat: MAT.slate });
       }
     }
+    // the edge is built like an edge: a fascia board closes the tiles off, and rafter tails carry it
+    const span = w * (1 + taper), at = (X, t, y) => surf(X / (1 + taper * t), t).add(V(0, y, 0)), size = Math.min(0.15, 0.05 + run * 0.03), nf = Math.max(2, Math.round(span / 1.3));
+    for (let i = 0; i < nf; i++) this.beam(at(-span / 2 + (span * i) / nf, 1.0, -0.07), at(-span / 2 + (span * (i + 1.01)) / nf, 1.0, -0.07), size * 0.55, size * 1.35, { c: trim, bow: 0, seg: 1, wobble: 0, jitter: 0.02, caps: i === 0 || i === nf - 1 });
+    if (rafters) { const n = Math.floor((span - 0.5) / 0.78); for (let i = 0; i <= n; i++) { const X = -span / 2 + 0.25 + ((span - 0.5) * i) / Math.max(1, n); if (Math.abs(X) > (w * (1 + taper * 0.8)) / 2) continue; this.beam(at(X, 0.8, -0.08 - size * 0.5), at(X, 0.985, -0.08 - size * 0.5), size * 0.72, size, { c: pal.woodDark, bow: 0, seg: 1, wobble: 0.03 }); } }
     return surf;
   }
   /** Gable roof with bargeboards and ridge beam. Ridge along x at (0, y, 0). */
@@ -252,16 +265,46 @@ export class Kit {
     return s;
   }
 
-  /** Glowing mullioned window in the plane z = 0 centred on (x, y). */
-  window(x, y, w, h, { c = pal.ember, cols = 2, rows = 2, power = 1, frame = pal.woodLight, arch = false, reach = 5 } = {}) {
-    const hot = this.color(c, 0).map((v) => v * 1), hw = w / 2, hh = h / 2;
-    this.poly([V(x - hw, y - hh, 0.05), V(x + hw, y - hh, 0.05), V(x + hw, y + hh, 0.05), V(x - hw, y + hh, 0.05)], hot, { glow: true, uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
-    const f = 0.13, o = { c: frame, bow: 0.004, wobble: 0.05 };
-    this.beam([x - hw - f, y - hh, 0.08], [x + hw + f, y - hh, 0.08], 0.26, 0.15, o).beam([x - hw - f, y + hh, 0.08], [x + hw + f, y + hh, 0.08], 0.22, 0.17, o);
-    this.beam([x - hw, y - hh, 0.08], [x - hw, y + hh, 0.08], 0.14, 0.2, o).beam([x + hw, y - hh, 0.08], [x + hw, y + hh, 0.08], 0.14, 0.2, o);
-    for (let i = 1; i < cols; i++) this.beam([x - hw + (w * i) / cols, y - hh, 0.08], [x - hw + (w * i) / cols, y + hh, 0.08], 0.055, 0.07, { ...o, c: pal.woodDark });
-    for (let i = 1; i < rows; i++) this.beam([x - hw, y - hh + (h * i) / rows, 0.08], [x + hw, y - hh + (h * i) / rows, 0.08], 0.07, 0.055, { ...o, c: pal.woodDark });
+  /** A lit window in the plane z = 0 centred on (x, y): glass set back in its frame, curtains, a sill on corbels and a drip cap. Options: `shutters` and `box` (flowers). */
+  window(x, y, w, h, { c = pal.ember, cols = 2, rows = 2, power = 1, frame = pal.woodLight, reach = 5, shutters = null, box = false, curtains = w > 0.8 && h > 0.8 } = {}) {
+    const hot = this.color(c, 0), hw = w / 2, hh = h / 2, g = 0.095, r = this.r;
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { // every pane is its own piece of old glass, brighter towards the lamp inside
+      const X = (q) => x - hw + (w * q) / cols, Y = (q) => y - hh + (h * q) / rows, tone = r.range(0.93, 1.03), s = (a, b) => tone * (1.06 - 0.34 * Math.hypot((a / cols - 0.5) * 1.1, b / rows - 0.55));
+      this.poly([V(X(i), Y(j), g), V(X(i + 1), Y(j), g), V(X(i + 1), Y(j + 1), g), V(X(i), Y(j + 1), g)], hot, { glow: true, uv: [[0, 0], [1, 0], [1, 1], [0, 1]], shade: [s(i, j), s(i + 1, j), s(i + 1, j + 1), s(i, j + 1)] });
+    }
+    if (curtains) { const cc = hot.map((v, i) => v * [0.72, 0.5, 0.44][i]); for (const e of [-1, 1]) for (let k = 0; k < 4; k++) { // drawn to the side and tied two thirds down
+      const at = (q, t) => V(x + e * (hw - (q / 4) * w * 0.3 * (t > 0.66 ? 1 - (t - 0.66) * 0.5 : 1 - 0.62 * Math.sin((t / 0.66) * 1.5708) ** 2 * 1)), y + hh - h * t, g + 0.004 + (q % 2) * 0.002);
+      for (let j = 0; j < 4; j++) { const p = [at(k, j / 4), at(k, (j + 1) / 4), at(k + 1, (j + 1) / 4), at(k + 1, j / 4)], f = k % 2 ? 1.08 : 0.88; this.poly(e < 0 ? p : p.reverse(), cc, { glow: true, shade: [f, f, f, f] }); } } }
+    const f = 0.13, o = { c: frame, bow: 0.004, wobble: 0.04 }, bar = { ...o, c: pal.woodDark, bow: 0, wobble: 0.02 };
+    this.beam([x - hw - f * 1.5, y - hh - 0.03, 0.12], [x + hw + f * 1.5, y - hh - 0.03, 0.12], 0.32, 0.11, { ...o, chamfer: 0.28 }).beam([x - hw - f, y + hh + 0.03, 0.09], [x + hw + f, y + hh + 0.03, 0.09], 0.22, 0.16, o).beam([x - hw - f * 1.5, y + hh + 0.135, 0.11], [x + hw + f * 1.5, y + hh + 0.135, 0.11], 0.32, 0.055, { ...o, chamfer: 0.3 });
+    this.beam([x - hw - 0.02, y - hh, 0.09], [x - hw - 0.02, y + hh, 0.09], 0.13, 0.2, o).beam([x + hw + 0.02, y - hh, 0.09], [x + hw + 0.02, y + hh, 0.09], 0.13, 0.2, o);
+    for (const e of [-1, 1]) this.beam([x + e * (hw - 0.02), y - hh - 0.25, 0.06], [x + e * (hw - 0.02), y - hh - 0.08, 0.17], 0.1, 0.1, { ...o, seg: 1, taper: 1.3 });
+    for (let i = 1; i < cols; i++) this.beam([x - hw + (w * i) / cols, y - hh, g + 0.02], [x - hw + (w * i) / cols, y + hh, g + 0.02], 0.055, 0.065, bar);
+    for (let i = 1; i < rows; i++) this.beam([x - hw, y - hh + (h * i) / rows, g + 0.02], [x + hw, y - hh + (h * i) / rows, g + 0.02], 0.065, 0.05, bar);
+    if (shutters) for (const e of [-1, 1]) this.at(x + e * (hw + 0.1), y, 0.2, (q) => { const sw = Math.min(0.62, w * 0.36), m = e * sw / 2; q.beam([m, -hh, 0], [m, hh, 0], sw, 0.05, { ...S1, c: shutters, up: [0, 0, 1] }); // framed leaf with louvres and strap hinges
+      for (const a of [0.045, sw - 0.045]) q.beam([e * a, -hh, 0.03], [e * a, hh, 0.03], 0.09, 0.05, { ...S1, c: shutters, up: [0, 0, 1] }); for (const b of [-hh + 0.05, 0, hh - 0.05]) q.beam([0.02 * e, b, 0.03], [e * (sw - 0.02), b, 0.03], 0.05, 0.1, { ...S1, c: shutters });
+      const n = Math.round(h / 0.15); for (let i = 0; i < n; i++) { const b = -hh + 0.14 + ((h - 0.28) * i) / (n - 1); if (Math.abs(b) > 0.07) q.at(m, b, 0.028, (l) => l.beam([-sw / 2 + 0.08, 0, 0], [sw / 2 - 0.08, 0, 0], 0.012, 0.085, { ...S1, c: shutters, caps: false }), { rx: 0.5 }); } for (const b of [-hh * 0.62, hh * 0.62]) q.beam([0, b, 0.065], [e * sw * 0.62, b, 0.065], 0.015, 0.045, { ...S1, c: pal.iron, taper: 0.5 }); }, { ry: -e * 0.16 });
+    if (box) this.at(x, y - hh - 0.34, 0.3, (q) => { q.beam([-hw * 0.96, 0, 0], [hw * 0.96, 0, 0], 0.27, 0.25, { c: pal.wood, chamfer: 0.12 }); for (const e of [-0.7, 0.7]) q.beam([e * hw, -0.02, 0.145], [e * hw, -0.02, 0.12], 0.05, 0.3, { ...S1, c: pal.iron }); q.beam([-hw * 0.92, 0.12, 0], [hw * 0.92, 0.12, 0], 0.2, 0.03, { ...S1, c: '#4a2a3a' }); q.blooms(-hw * 0.86, hw * 0.86, 0.13, 0.1, Math.round(w * 9)); });
     this.light(x, y, 0.75, c, 1.1 * power, reach);
+    return this;
+  }
+  /** A bed of leafy stems with five-petalled flowers between two x positions. */
+  blooms(x0, x1, y, depth, n, cols = [pal.magenta, pal.crimsonTip, '#ffd9ec', pal.emberHot]) {
+    const r = this.r;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + ((x1 - x0) * (i + 0.5)) / n + r.range(-0.04, 0.04), z = r.range(-depth, depth), h = r.range(0.14, 0.3), lx = r.range(-0.06, 0.06), lz = z * 0.5 + 0.03;
+      this.beam([x, y - 0.02, z], [x + lx, y + h, z + lz], 0.014, 0.014, { c: pal.leafVine, seg: 1, bow: 0, caps: false, mat: MAT.leaf });
+      for (let j = 0; j < 4; j++) this.at(x + lx * j * 0.2, y + 0.03 + j * h * 0.2, z + lz * j * 0.2, (q) => q.at(0, 0.07, 0.05, (l) => l.leaf(0.17, [pal.leafVine, pal.moss, pal.grassTip])), { ry: i * 2.4 + j * 1.7, rx: 0.75 });
+      if (i % 3 !== 2) this.at(x + lx, y + h, z + lz, (q) => { const c = q.color(r.pick(cols), 0.06), R = r.range(0.055, 0.085), up = V(0, 1, 0); for (let p = 0; p < 5; p++) { const a = p * 1.2566, f = (b, k, t) => V(Math.sin(b) * k * R, t * R, Math.cos(b) * k * R), P = [f(a, 0.1, 0), f(a - 0.55, 0.85, 0.35), f(a, 1.25, 0.3), f(a + 0.55, 0.85, 0.35)]; q.poly(P, c, { mat: MAT.leaf, normals: [up, up, up, up], shade: [0.7, 1.1, 1.25, 1.1] }); q.poly([...P].reverse(), c, { mat: MAT.leaf, normals: [up, up, up, up], shade: [0.8, 0.9, 0.8, 0.6] }); } q.sphere(0, R * 0.12, 0, R * 0.3, { c: pal.emberHot, rings: 3, n: 6 }); }, { ry: r() * 6, rx: r.range(0.1, 0.7), rz: r.range(-0.4, 0.4) });
+    }
+    return this;
+  }
+  /** Something stuffed: a box with the air of a cushion. Centred on (x, y, z). `soft` 0.3 is firm, 0.8 is a pillow. */
+  cushion(x, y, z, w, h, d, { c = pal.cloth, soft = 0.45, n = 20, rings = 10, piping = null, jitter = 0.02, mat = MAT.smooth } = {}) {
+    const p = (v, e) => Math.sign(v) * Math.abs(v) ** e, col = this.color(c, jitter), f = 2 - soft;
+    const pt = (i, j) => { const u = (i / n) * 6.28318, t = (j / rings - 0.5) * 3.14159, ct = Math.cos(t), st = Math.sin(t), cu = Math.cos(u), su = Math.sin(u); return [V(x + (w / 2) * p(ct, soft) * p(cu, soft), y + (h / 2) * p(st, soft), z + (d / 2) * p(ct, soft) * p(su, soft)), V((p(ct, f) * p(cu, f)) / w, p(st, f) / h, (p(ct, f) * p(su, f)) / d).normalize()]; };
+    for (let j = 0; j < rings; j++) for (let i = 0; i < n; i++) { const q = [pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)]; this.poly(q.map((e) => e[0]), col, { mat, normals: q.map((e) => e[1]) }); }
+    if (piping) for (let i = 0; i < n; i++) { const a = pt(i, rings * 0.74)[0], b = pt(i + 1, rings * 0.74)[0]; if (a.distanceTo(b) > 0.004) this.beam(a, b, 0.016, 0.016, { c: piping, round: 5, mat: MAT.smooth, bow: 0, seg: 1, wobble: 0, caps: false, jitter: 0 }); }
     return this;
   }
   lantern(x, y, z, { s = 1, c = pal.emberHot, power = 1, chain = 0, reach = 5.5 } = {}) {
@@ -277,6 +320,7 @@ export class Kit {
     return this.at(x, 0, z, (k) => {
       k.block(0, -0.2, 0, 0.5, 0.45, 0.5, { c: pal.stone, mat: MAT.stone, wobble: 0.06 });
       k.beam([0, 0, 0], [0, h, 0], 0.17, 0.17, { c: pal.woodDark, bow: 0.02, taper: 0.8 });
+      k.block(0, 0.24, 0, 0.34, 0.09, 0.34, { c: pal.stoneWarm, mat: MAT.stone, chamfer: 0.25 }); for (const y of [0.42, h - 0.78]) k.beam([0, y, 0], [0, y + 0.06, 0], 0.2, 0.2, { ...S1, c: pal.iron }); k.sphere(0, h + 0.06, 0, 0.09, { c: pal.iron, rings: 5, n: 10 });
       k.beam([0, h - 0.12, -0.12], [0, h + 0.06, 0.72], 0.1, 0.12, { c: pal.woodDark });
       k.beam([0, h - 0.7, 0], [0, h - 0.08, 0.42], 0.07, 0.07, { c: pal.woodDark });
       k.lantern(0, h - 0.52, 0.62, { s: 1.15, chain: 0.12, c, power: 1.2, reach: 7 });
@@ -293,10 +337,10 @@ export class Kit {
     }
     return this;
   }
+  /** A pointed leaf folded along its midrib, so it catches the light on one side. */
   leaf(s, c, normal = null) {
-    const col = this.color(c, 0.12), p = [V(0, -s * 0.62, 0), V(s * 0.42, -s * 0.05, s * 0.1), V(0, s * 0.55, 0.02), V(-s * 0.42, -s * 0.05, s * 0.1)];
-    const n = normal ?? V(0, 0.35, 0.94).normalize();
-    this.poly(p, col, { mat: MAT.leaf, normals: [n, n, n, n], shade: [0.75, 1, 1.2, 1] });
+    const col = this.color(c, 0.12), a = V(0, -s * 0.62, 0), m = V(0, -s * 0.02, -s * 0.03), t = V(0, s * 0.66, s * 0.1), n = normal ?? V(0, 0.35, 0.94);
+    for (const e of [-1, 1]) { const p = [a, V(e * s * 0.32, -s * 0.24, s * 0.09), V(e * s * 0.27, s * 0.18, s * 0.11), t, m], q = n.clone().add(V(e * -0.32, 0, 0)).normalize(), sh = [0.68, 0.95, 1.08, 1.22, 0.86].map((v) => v * (e > 0 ? 1.06 : 0.92)); this.poly(e > 0 ? p : p.reverse(), col, { mat: MAT.leaf, normals: [q, q, q, q, q], shade: e > 0 ? sh : sh.reverse() }); }
   }
 
   /** Chiselled boulder: noise-displaced sphere cut by random planes. */
