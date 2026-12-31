@@ -27,6 +27,8 @@ const ell = (c, r) => (x, y, z) => { const a = (x - c[0]) / r[0], b = (y - c[1])
 const box = (c, h, r, rx = 0) => { const cs = Math.cos(rx), sn = Math.sin(rx); return (x, y, z) => { x -= c[0]; y -= c[1]; z -= c[2]; const yy = y * cs + z * sn, zz = -y * sn + z * cs, a = Math.abs(x) - h[0] + r, b = Math.abs(yy) - h[1] + r, d = Math.abs(zz) - h[2] + r; return len(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)) + Math.min(Math.max(a, b, d), 0) - r; }; };
 const ringSDF = (c, R, r, tilt = 0, sy = 1) => { const cs = Math.cos(tilt), sn = Math.sin(tilt); return (x, y, z) => { x -= c[0]; y -= c[1]; z -= c[2]; const yy = y * cs + z * sn, zz = (-y * sn + z * cs) / sy; return len(len(x, zz) - R, yy) - r; }; };
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+/** Cloth that gathers: ripples along `dir`, strongest at `at`, fading over `reach`. Kept shallow so the silhouette stays his. */
+const folds = (f, list) => (x, y, z) => { let d = f(x, y, z); if (d > 0.06) return d; for (const { at, dir, reach, wave, amp, twist = 14 } of list) { const u = (x - at[0]) * dir[0] + (y - at[1]) * dir[1] + (z - at[2]) * dir[2], q = u / reach; if (q * q < 6) d -= amp * Math.exp(-q * q) * Math.sin((u / wave) * 6.283 + twist * (z + x * 0.4)); } return d; };
 const both = (f) => [f(1), f(-1)];
 
 const hairLocks = [
@@ -35,23 +37,23 @@ const hairLocks = [
   [[-0.1, 1.6, 0.03], [-0.225, 1.53, 0.14], 0.08, 0.016], [[0, 1.64, 0], [-0.1, 1.78, 0.12], 0.09, 0.012], [[0.03, 1.64, -0.03], [0.09, 1.79, 0.03], 0.085, 0.01],
   [[0, 1.6, -0.08], [0.02, 1.74, -0.17], 0.1, 0.01], [[0.1, 1.55, -0.08], [0.21, 1.62, -0.16], 0.09, 0.012], [[-0.1, 1.55, -0.08], [-0.21, 1.63, -0.15], 0.09, 0.012],
   [[0.06, 1.45, -0.13], [0.12, 1.35, -0.2], 0.085, 0.014], [[-0.06, 1.45, -0.13], [-0.13, 1.36, -0.2], 0.085, 0.014], [[0, 1.47, -0.14], [0, 1.32, -0.21], 0.09, 0.014],
-  [[0.16, 1.52, 0], [0.205, 1.4, 0.06], 0.05, 0.014], [[-0.16, 1.52, 0], [-0.205, 1.4, 0.06], 0.05, 0.014],
+  [[0.155, 1.52, 0.02], [0.168, 1.4, 0.082], 0.05, 0.014], [[-0.155, 1.52, 0.02], [-0.168, 1.4, 0.082], 0.05, 0.014],
 ];
 const HEAD = ['head'], ARMS = ['chest', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR'], LEGS = ['hips', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
 // name, colour, smoothness inside the group, allowed bones, primitives
 const groups = [
   { c: '#d3936c', k: 0.03, b: HEAD, mat: MAT.smooth, f: [ell([0, 1.44, 0.005], [0.178, 0.185, 0.175]), ell([0, 1.355, 0.06], [0.115, 0.085, 0.105]), ell([0, 1.405, 0.182], [0.021, 0.02, 0.024]), ...both((s) => ell([s * 0.178, 1.425, 0.0], [0.028, 0.045, 0.03]))] },
   { c: '#c5845f', k: 0.03, b: ['chest', 'head'], mat: MAT.smooth, f: [cone([0, 1.14, -0.01], [0, 1.3, 0.0], 0.062, 0.062)] },
-  { c: '#d3936c', k: 0.022, b: ['handL', 'handR', 'foreL', 'foreR'], mat: MAT.smooth, f: both((s) => (x, y, z) => { let d = ell([s * 0.482, 0.742, 0.012], [0.044, 0.05, 0.038])(x, y, z); d = smin(d, cone([s * 0.5, 0.722, 0.022], [s * 0.532, 0.672, 0.026], 0.021, 0.017)(x, y, z), 0.02); d = smin(d, cone([s * 0.496, 0.716, -0.012], [s * 0.522, 0.668, -0.012], 0.021, 0.017)(x, y, z), 0.02); return smin(d, cone([s * 0.462, 0.75, 0.04], [s * 0.468, 0.705, 0.068], 0.019, 0.016)(x, y, z), 0.02); }) },
+  { c: '#d3936c', k: 0.022, b: ['handL', 'handR', 'foreL', 'foreR'], mat: MAT.smooth, f: both((s) => (x, y, z) => { let d = ell([s * 0.482, 0.742, 0.012], [0.044, 0.05, 0.038])(x, y, z); for (const [z0, z1, dy] of [[0.032, 0.037, 0], [0.007, 0.009, -0.007], [-0.018, -0.02, 0.003]]) d = smin(d, cone([s * 0.499, 0.722, z0], [s * 0.53, 0.668 + dy, z1], 0.0165, 0.0135)(x, y, z), 0.009); return smin(d, cone([s * 0.462, 0.75, 0.04], [s * 0.468, 0.705, 0.068], 0.019, 0.016)(x, y, z), 0.02); }) },
   { c: '#241b3f', k: 0.045, b: HEAD, mat: MAT.wood, f: [(x, y, z) => Math.max(ell([0, 1.475, -0.02], [0.2, 0.19, 0.19])(x, y, z), -(y - 1.475 + (z - 0.02) * -0.9 + 0.0) , z - 0.13), ...hairLocks.map((l) => cone(...l))] },
   // hoodie
-  { c: '#f58a34', k: 0.055, b: ['hips', ...ARMS], mat: MAT.smooth, f: [ell([0, 1.03, 0], [0.175, 0.17, 0.128]), ell([0, 0.86, 0.004], [0.168, 0.15, 0.13]), ...both((s) => cone([s * 0.14, 1.115, 0], [s * 0.32, 0.93, 0], 0.076, 0.07)), ...both((s) => cone([s * 0.32, 0.93, 0], [s * 0.43, 0.803, 0.006], 0.07, 0.062))] },
+  { c: '#f58a34', k: 0.055, b: ['hips', ...ARMS], mat: MAT.smooth, f: [ell([0, 1.03, 0], [0.175, 0.17, 0.128]), folds(ell([0, 0.86, 0.004], [0.168, 0.15, 0.13]), [{ at: [0, 0.8, 0], dir: [0, 1, 0], reach: 0.045, wave: 0.04, amp: 0.004, twist: 24 }]), ...both((s) => folds(cone([s * 0.14, 1.115, 0], [s * 0.32, 0.93, 0], 0.076, 0.07), [{ at: [s * 0.31, 0.945, 0], dir: [s * 0.697, -0.717, 0], reach: 0.045, wave: 0.036, amp: 0.0042 }])), ...both((s) => folds(cone([s * 0.32, 0.93, 0], [s * 0.43, 0.803, 0.006], 0.07, 0.062), [{ at: [s * 0.33, 0.925, 0], dir: [s * 0.655, -0.756, 0], reach: 0.03, wave: 0.036, amp: 0.004 }, { at: [s * 0.415, 0.82, 0], dir: [s * 0.655, -0.756, 0], reach: 0.03, wave: 0.03, amp: 0.0045 }]))] },
   { c: '#ff9f46', k: 0.05, b: ['chest'], mat: MAT.smooth, f: [ringSDF([0, 1.185, -0.025], 0.105, 0.046, -0.32, 1.05), ell([0, 1.12, -0.13], [0.115, 0.1, 0.06])] },
   { c: '#ffe6c4', k: 0.02, b: ['hips', ...ARMS], mat: MAT.smooth, f: [ringSDF([0, 0.745, 0.004], 0.137, 0.024, 0, 0.8), ...both((s) => cone([s * 0.425, 0.809, 0.006], [s * 0.449, 0.781, 0.01], 0.053, 0.05))] },
   { c: '#ffe6c4', k: 0.01, b: ['chest'], mat: MAT.smooth, f: both((s) => cone([s * 0.042, 1.13, 0.128], [s * 0.05, 1.01, 0.142], 0.0095, 0.012)) },
   { c: '#d96f22', k: 0.02, b: ['chest', 'hips'], mat: MAT.smooth, f: [(x, y, z) => Math.max(ell([0, 0.86, 0.012], [0.176, 0.158, 0.138])(x, y, z), box([0, 0.86, 0.12], [0.1, 0.055, 0.08], 0.02)(x, y, z))] },
   // trousers
-  { c: '#2d2f63', k: 0.05, b: LEGS, mat: MAT.smooth, f: [ell([0, 0.71, 0], [0.142, 0.1, 0.115]), ...both((s) => cone([s * 0.082, 0.68, 0], [s * 0.115, 0.4, 0.008], 0.086, 0.072)), ...both((s) => cone([s * 0.115, 0.4, 0.008], [s * 0.12, 0.175, -0.008], 0.072, 0.066))] },
+  { c: '#2d2f63', k: 0.05, b: LEGS, mat: MAT.smooth, f: [ell([0, 0.71, 0], [0.142, 0.1, 0.115]), ...both((s) => folds(cone([s * 0.082, 0.68, 0], [s * 0.115, 0.4, 0.008], 0.086, 0.072), [{ at: [0, 0.62, 0], dir: [0, 1, 0], reach: 0.05, wave: 0.05, amp: 0.0035, twist: 30 }, { at: [0, 0.42, 0], dir: [0, 1, 0], reach: 0.045, wave: 0.04, amp: 0.004, twist: -18 }])), ...both((s) => folds(cone([s * 0.115, 0.4, 0.008], [s * 0.12, 0.175, -0.008], 0.072, 0.066), [{ at: [0, 0.39, 0], dir: [0, 1, 0], reach: 0.04, wave: 0.04, amp: 0.004, twist: -18 }, { at: [0, 0.225, 0], dir: [0, 1, 0], reach: 0.045, wave: 0.036, amp: 0.0055, twist: 22 }]))] },
   { c: '#45488c', k: 0.02, b: LEGS, mat: MAT.smooth, f: [...both((s) => ringSDF([s * 0.12, 0.165, -0.008], 0.05, 0.023)), ...both((s) => box([s * 0.17, 0.47, 0.0], [0.03, 0.06, 0.05], 0.018))] },
   // shoes
   { c: '#2fc4bd', k: 0.04, b: ['footL', 'footR', 'shinL', 'shinR'], mat: MAT.smooth, f: [...both((s) => ell([s * 0.122, 0.085, 0.075], [0.066, 0.056, 0.1])), ...both((s) => cone([s * 0.12, 0.085, -0.015], [s * 0.12, 0.135, -0.012], 0.06, 0.055))] },
@@ -107,20 +109,33 @@ function weightsFor(x, y, z, allowed) {
 
 /** raw: leave it uncompressed so Blender gets the exact bind pose. */
 export async function buildCharacter(file, { raw = false } = {}) {
-  const { P, T } = surfaceNets(0.0135), n = P.length / 3, e = 0.004;
+  const net = surfaceNets(0.012), e = 0.004, P = [], T = [], own = [], share = []; let n = 0;
+  // settle every point on the surface, then cut the triangles exactly where one material ends and the next begins: a cuff ends in an edge, not in a smear
+  const gap = (g, p) => { let d = 1e9; for (const f of groups[g].f) d = d > 1e8 ? f(...p) : smin(d, f(...p), groups[g].k); return d; };
+  const settle = (p) => { for (let s = 0; s < 2; s++) { const d = clamp(sample(...p), -0.006, 0.006), g = grad(...p); p = p.map((v, a) => v - g[a] * d); } return p; }, seen = new Map();
+  const put = (key, p, g, gs) => { const k = `${key}:${g}`; if (!seen.has(k)) { seen.set(k, n++); P.push(...p); own.push(g); share.push(gs); } return seen.get(k); };
+  const V0 = [], G0 = []; for (let i = 0; i < net.P.length / 3; i++) { const p = settle([net.P[i * 3], net.P[i * 3 + 1], net.P[i * 3 + 2]]); sample(...p); V0.push(p); G0.push(sample.g); }
+  const cuts = new Map(), cut = (a, b) => { const [i, j] = a < b ? [a, b] : [b, a], k = `${i}_${j}`; if (!cuts.has(k)) { let lo = 0, hi = 1; const at = (t) => V0[i].map((v, q) => lerp(v, V0[j][q], t)); for (let s = 0; s < 9; s++) { const m = (lo + hi) / 2, p = at(m); if (gap(G0[i], p) < gap(G0[j], p)) lo = m; else hi = m; } cuts.set(k, at(clamp((lo + hi) / 2, 0.04, 0.96))); } return [k, cuts.get(k)]; };
+  for (let t = 0; t < net.T.length; t += 3) {
+    const q = [net.T[t], net.T[t + 1], net.T[t + 2]], g = q.map((i) => G0[i]), base = (i) => put(`v${q[i]}`, V0[q[i]], g[i], [g[i]]);
+    if (g[0] === g[1] && g[1] === g[2]) { T.push(base(0), base(1), base(2)); continue; }
+    if (g[0] !== g[1] && g[1] !== g[2] && g[0] !== g[2]) { const c = V0[q[0]].map((v, a) => (v + V0[q[1]][a] + V0[q[2]][a]) / 3); for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, l = (i + 2) % 3, A = cut(q[i], q[j]), B = cut(q[l], q[i]), v = base(i), x = put(...A, g[i], [g[i], g[j]]), y = put(...B, g[i], [g[i], g[l]]), z = put(`c${t}`, c, g[i], g); T.push(v, x, z, v, z, y); } continue; }
+    const i = g[1] === g[2] ? 0 : g[0] === g[2] ? 1 : 2, j = (i + 1) % 3, l = (i + 2) % 3, A = cut(q[i], q[j]), B = cut(q[l], q[i]), gs = [g[i], g[j]];
+    T.push(base(i), put(...A, g[i], gs), put(...B, g[i], gs)); const x = put(...A, g[j], gs), y = put(...B, g[j], gs); T.push(x, base(j), base(l), x, base(l), y);
+  }
   const N = new Float32Array(n * 3), C = new Uint8Array(n * 4), L = new Uint8Array(n * 4), J = [], W = [], UV = new Float32Array(n * 2);
   const b8 = (v) => Math.round(clamp(v) * 255);
-  const grad = (x, y, z) => { const g = [sample(x + e, y, z) - sample(x - e, y, z), sample(x, y + e, z) - sample(x, y - e, z), sample(x, y, z + e) - sample(x, y, z - e)], l = len(...g) || 1; return g.map((v) => v / l); };
+  const gradOf = (g, p) => { const v = [0, 1, 2].map((a) => { const u = [...p], w = [...p]; u[a] += e; w[a] -= e; return gap(g, u) - gap(g, w); }), l = len(...v) || 1; return v.map((q) => q / l); };
+  function grad(x, y, z) { const g = [sample(x + e, y, z) - sample(x - e, y, z), sample(x, y + e, z) - sample(x, y - e, z), sample(x, y, z + e) - sample(x, y, z - e)], l = len(...g) || 1; return g.map((v) => v / l); }
   for (let i = 0; i < n; i++) {
-    let p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
-    for (let s = 0; s < 2; s++) { const d = clamp(sample(...p), -0.006, 0.006), g = grad(...p); p = p.map((v, a) => v - g[a] * d); }
-    const g = grad(...p); sample(...p); const G = groups[sample.g];
+    const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], G = groups[own[i]], g = share[i].length > 1 ? gradOf(own[i], p) : grad(...p);
     p.forEach((v, a) => { P[i * 3 + a] = v; N[i * 3 + a] = g[a]; });
     let ao = 0; for (const [h, k] of [[0.02, 1.6], [0.05, 1.1], [0.11, 0.6]]) ao += k * Math.max(0, h - sample(p[0] + g[0] * h, p[1] + g[1] * h, p[2] + g[2] * h)) / h;
     const shade = 1 - clamp(ao * 0.33, 0, 0.75);
     G.rgb.forEach((v, a) => { C[i * 4 + a] = b8(Math.sqrt(v)); L[i * 4 + a] = G.e ? b8(Math.sqrt(0.9 * (v + 0.1))) : 0; });
     C[i * 4 + 3] = b8(shade); L[i * 4 + 3] = b8(G.mat); UV[i * 2] = p[0] * 2 + p[2]; UV[i * 2 + 1] = p[1] * 2;
-    const w = weightsFor(...p, G.idx); while (w.length < 4) w.push([0, 0]); J.push(...w.map((q) => q[0])); W.push(...w.map((q) => q[1]));
+    // both sides of a cut follow the same joints, so it never opens
+    const w = weightsFor(...p, [...new Set(share[i].flatMap((q) => groups[q].idx))]); while (w.length < 4) w.push([0, 0]); J.push(...w.map((q) => q[0])); W.push(...w.map((q) => q[1]));
   }
   // small rigid details on the head: eyes, brows, smile
   const k = new Kit(3), dark = '#1c1533', S = { mat: MAT.smooth, bow: 0, wobble: 0, jitter: 0 };
@@ -129,13 +144,20 @@ export async function buildCharacter(file, { raw = false } = {}) {
     k.sphere(s * 0.068 + 0.009, 1.446, 0.18, 0.0078, { c: '#ffffff', rings: 5, n: 8, jitter: 0 });
     k.beam([s * 0.036, 1.487, 0.176], [s * 0.106, 1.495, 0.153], 0.013, 0.016, { ...S, c: dark, bow: 0.1, bowDir: 1, seg: 4, chamfer: 0.4 });
   }
-  const mouth = Array.from({ length: 7 }, (_, i) => { const t = (i / 6) * 2 - 1; return [t * 0.034 + 0.006, 1.349 + t * t * 0.011 + t * 0.004, 0.1655 - t * t * 0.008]; });
-  for (let i = 0; i < 6; i++) k.beam(mouth[i], mouth[i + 1], 0.0085, 0.0085, { ...S, c: '#7a2f35', round: 6, seg: 1 });
-  const extra = k.solid.p.length / 3, head = names.indexOf('head');
+  const mouth = Array.from({ length: 7 }, (_, i) => { const t = (i / 6) * 2 - 1; return [t * 0.034 + 0.006, 1.349 + t * t * 0.013 + t * 0.004, 0.1705 - t * t * 0.006]; });
+  for (let i = 0; i < 6; i++) k.beam(mouth[i], mouth[i + 1], 0.0095, 0.0095, { ...S, c: '#7a2f35', round: 6, seg: 1 });
+  const parts = [['head', k]], on = (bone, fn) => { const q = new Kit(5); fn(q); parts.push([bone, q]); };
+  for (const s of [-1, 1]) on(s > 0 ? 'footL' : 'footR', (q) => { // laces, a stripe round the sole, a heel tab
+    for (const z of [0.04, 0.066, 0.092]) { const y = (x) => 0.0865 + 0.056 * Math.sqrt(Math.max(0, 1 - ((z - 0.075) / 0.1) ** 2 - (x / 0.066) ** 2)); for (const e of [-1, 1]) q.beam([s * 0.122, y(0), z], [s * 0.122 + e * 0.026, y(0.026), z - 0.004], 0.0105, 0.008, { ...S, c: '#fff3df', seg: 1, chamfer: 0.35 }); }
+    q.beam([s * 0.12, 0.1, -0.076], [s * 0.12, 0.142, -0.071], 0.022, 0.008, { ...S, c: '#fff3df', seg: 1, chamfer: 0.3 });
+  });
+  on('chest', (q) => { for (const s of [-1, 1]) { q.torus(s * 0.042, 1.134, 0.1375, 0.0095, 0.0035, { c: pal.brass, axis: 'z', n: 12, k: 5, jitter: 0 }); q.lathe(s * 0.0505, 0.984, 0.1445, [[0.001, 0], [0.0125, 0.003], [0.0125, 0.02], [0.001, 0.023]], { n: 10, c: pal.brass, mat: MAT.smooth, jitter: 0 }); q.beam([s * 0.07, 0.8, -0.262], [s * 0.07, 0.99, -0.297], 0.02, 0.01, { ...S, c: '#5a2a80', seg: 2 }); q.beam([s * 0.07, 0.885, -0.297], [s * 0.07, 0.91, -0.301], 0.03, 0.012, { ...S, c: pal.brass, seg: 1 }); } q.beam([-0.05, 0.945, -0.3], [0.05, 0.945, -0.3], 0.008, 0.01, { ...S, c: pal.brass, seg: 1 }); q.beam([0.045, 0.942, -0.303], [0.045, 0.915, -0.305], 0.009, 0.006, { ...S, c: pal.brass, seg: 1 }); q.torus(0, 1.138, -0.2, 0.026, 0.007, { c: '#5a2a80', axis: 'x', n: 16, k: 6, arc: 0.5, jitter: 0 }); });
+  const all = (key) => { const o = []; for (const [, q] of parts) for (const v of q.solid[key]) o.push(v); return o; }, bone = parts.flatMap(([b, q]) => Array(q.solid.p.length / 3).fill(names.indexOf(b)));
+  k.solid = { p: all('p'), n: all('n'), c: all('c') }; const extra = k.solid.p.length / 3;
 
   const tot = n + extra, cat = (A, B) => { const o = new A.constructor(A.length + B.length); o.set(A); o.set(B, A.length); return o; };
   const C2 = new Uint8Array(extra * 4), L2 = new Uint8Array(extra * 4), J2 = [], W2 = [];
-  for (let i = 0; i < extra; i++) { for (let a = 0; a < 3; a++) C2[i * 4 + a] = b8(Math.sqrt(k.solid.c[i * 3 + a])); C2[i * 4 + 3] = 255; L2[i * 4 + 3] = 255; J2.push(head, 0, 0, 0); W2.push(1, 0, 0, 0); }
+  for (let i = 0; i < extra; i++) { for (let a = 0; a < 3; a++) C2[i * 4 + a] = b8(Math.sqrt(k.solid.c[i * 3 + a])); C2[i * 4 + 3] = 255; L2[i * 4 + 3] = 255; J2.push(bone[i], 0, 0, 0); W2.push(1, 0, 0, 0); }
   const doc = new Document().setLogger(new Logger(Logger.Verbosity.WARN)), buf = doc.createBuffer(), scene = doc.createScene(), acc = (type, arr, norm = false) => doc.createAccessor().setBuffer(buf).setType(type).setArray(arr).setNormalized(norm);
   const w8 = (w) => { const o = new Uint8Array(w.length); for (let i = 0; i < w.length; i += 4) { let s = 0; for (let a = 1; a < 4; a++) s += o[i + a] = Math.round(w[i + a] * 255); o[i] = 255 - s; } return o; };
   const prim = doc.createPrimitive().setMaterial(doc.createMaterial('solid')).setIndices(acc('SCALAR', new Uint32Array([...T, ...Array.from({ length: extra }, (_, i) => n + i)])))
