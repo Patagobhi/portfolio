@@ -96,7 +96,7 @@ export default function WorldCanvas({ onReady }) {
   }, [quality, set]);
 
   return (
-    <Canvas frameloop="never" shadows={quality.shadow ? 'soft' : false} dpr={Math.min(quality.dpr, window.devicePixelRatio || 1)} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
+    <Canvas frameloop="never" shadows={quality.shadow ? 'percentage' : false} dpr={Math.min(quality.dpr, window.devicePixelRatio || 1)} gl={{ antialias: !quality.post, powerPreference: 'high-performance', stencil: false }} camera={{ fov: ENTRY.fov, near: 0.12, far: 900, position: ENTRY.camera }}>
       {assetsReady && (
         <>
           <fog attach="fog" args={['#8a6fc0', 14, 175]} />
