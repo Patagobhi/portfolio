@@ -11,3 +11,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea
 *.local
+blender-projects/_import
+blender-projects/_export
+*.blend1

@@ -1,6 +1,6 @@
 // npm run assets            build everything
 // npm run assets -- studio  build only some files
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeGLB } from './lib/export.mjs';
@@ -29,7 +29,7 @@ const jobs = {
   flora: async () => { const f = flora(); await writeGLB(`${OUT}/flora.glb`, f); },
   scenery: async () => writeGLB(`${OUT}/scenery.glb`, scenery()),
   machines: async () => { const m = P.machines(); await writeGLB(`${OUT}/machines.glb`, m); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { signs: v.kit.signs }])); },
-  character: async () => { const { buildCharacter } = await import('./models/character.mjs'); await buildCharacter(`${OUT}/character.glb`); },
+  // character.glb is owned by Blender (rig + animations): see tools/blender/
 };
 for (const id of ['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower']) jobs[id] = async () => {
   const made = P[id](), kit = made.kit ?? made;
@@ -42,7 +42,7 @@ if (want.length === 1) {
   const data = await jobs[want[0]]();
   if (data) writeFileSync(`${GEN}/${want[0]}.json`, JSON.stringify(data));
 } else { // one process per file: baking is CPU-bound and independent
-  const list = (want.length ? want : Object.keys(jobs)).filter((n) => n !== 'character' || existsSync('tools/models/character.mjs'));
+  const list = (want.length ? want : Object.keys(jobs));
   const codes = await Promise.all(list.map((n) => new Promise((res) => spawn(process.execPath, [fileURLToPath(import.meta.url), n], { stdio: 'inherit' }).on('exit', res))));
   if (codes.some(Boolean)) process.exit(1);
 }

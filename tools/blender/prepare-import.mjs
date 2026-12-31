@@ -1,0 +1,48 @@
+// Web models -> plain GLB that Blender can open, plus the terrain and planting list.
+//   node tools/blender/prepare-import.mjs   writes blender-projects/_import/ (not committed)
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { Document } from '@gltf-transform/core';
+import { dequantize } from '@gltf-transform/functions';
+import { io } from '../lib/export.mjs';
+import { groundHeight, coast, pathMask, pathLines } from '../../src/world/terrain.js';
+import { scatter, flagstones } from '../../src/world/scatter.js';
+import { locations } from '../../src/data/locations.js';
+import { clamp, lerp, noise3, smooth } from '../../src/world/math.js';
+import { pal } from '../../src/world/palette.js';
+import { Color } from 'three';
+
+const places = Object.fromEntries(['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower'].map((id) => [id, JSON.parse(readFileSync(`src/world/generated/${id}.json`))]));
+const OUT = 'blender-projects/_import';
+mkdirSync(OUT, { recursive: true });
+// The base sculpt comes from tools/models/character.mjs; Blender rigs, animates and exports the shipped file.
+const { buildCharacter } = await import('../models/character.mjs');
+await buildCharacter(`${OUT}/character.glb`, { raw: true });
+for (const f of readdirSync('public/models').filter((n) => n.endsWith('.glb') && n !== 'character.glb')) {
+  const doc = await io.read(`public/models/${f}`);
+  await doc.transform(dequantize({ pattern: /^(POSITION|NORMAL)$/ }));
+  for (const e of doc.getRoot().listExtensionsUsed()) if (/meshopt/i.test(e.extensionName)) e.dispose();
+  await io.write(`${OUT}/${f}`, doc);
+}
+
+// Terrain mesh with painted vertex colours (sqrt encoded like every other model)
+const SEG = 260, RING = 104, pos = [0, groundHeight(0, 0), 0], idx = [], col = [], c = Object.fromEntries(['grassDeep', 'grass', 'grassTip', 'path', 'soil', 'rock', 'rockDark'].map((k) => [k, new Color(pal[k]).toArray()]));
+const paint = (x, y, z, cliff) => {
+  const p = smooth(0.3, 0.65, pathMask(x, z)), n = 0.5 + 0.5 * noise3(x * 0.4, z * 0.4, 3);
+  for (let a = 0; a < 3; a++) { let v = lerp(lerp(c.grassDeep[a], c.grass[a], n), c.grassTip[a], n * 0.18); v = lerp(v, lerp(c.soil[a], c.path[a], n), p); v = lerp(v, lerp(c.rockDark[a], c.rock[a], n), cliff); col.push(Math.round(255 * Math.sqrt(clamp(v)))); }
+  col.push(Math.round(255 * (1 - smooth(0.05, 0.4, pathMask(x, z))) * (1 - cliff) * smooth(coast(Math.atan2(z, x)) - 1, coast(Math.atan2(z, x)) - 3.5, Math.hypot(x, z)))); // alpha = where grass grows
+};
+paint(0, 0, 0, 0);
+for (let j = 1; j <= RING; j++) for (let i = 0; i < SEG; i++) {
+  const a = (i / SEG) * Math.PI * 2, r = (coast(a) + 0.25) * (j / RING), x = Math.cos(a) * r, z = Math.sin(a) * r, y = groundHeight(x, z), e = 0.5;
+  const slope = Math.hypot(groundHeight(x + e, z) - groundHeight(x - e, z), groundHeight(x, z + e) - groundHeight(x, z - e));
+  pos.push(x, y, z); paint(x, y, z, smooth(0.65, 1.1, slope));
+}
+for (let i = 0; i < SEG; i++) idx.push(0, 1 + ((i + 1) % SEG), 1 + i);
+for (let j = 0; j < RING - 1; j++) for (let i = 0; i < SEG; i++) { const a = 1 + j * SEG + i, b = 1 + j * SEG + ((i + 1) % SEG); idx.push(a, b, a + SEG, b, b + SEG, a + SEG); }
+const d = new Document(), b = d.createBuffer(), acc = (t, v, n) => d.createAccessor().setBuffer(b).setType(t).setArray(v).setNormalized(!!n);
+d.createScene().addChild(d.createNode('terrain').setMesh(d.createMesh('terrain').addPrimitive(d.createPrimitive().setMaterial(d.createMaterial('solid')).setIndices(acc('SCALAR', new Uint32Array(idx))).setAttribute('POSITION', acc('VEC3', new Float32Array(pos))).setAttribute('COLOR_0', acc('VEC4', new Uint8Array(col), true)))));
+await io.write(`${OUT}/terrain.glb`, d);
+
+const inst = { ...scatter().instances, ...flagstones(pathLines) };
+writeFileSync(`${OUT}/layout.json`, JSON.stringify({ locations, machines: Object.fromEntries(Object.entries(places.arcade.anchors).filter(([k]) => k.startsWith('machine:')).map(([k, v]) => [k.slice(8), v])), lights: Object.values(places).flatMap((p) => p.lights), signs: Object.fromEntries(Object.entries(places).map(([k, p]) => [k, p.signs.filter((q) => q.type === 'text')])), instances: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, Array.from(v, (n) => Math.round(n * 1e3) / 1e3)])) }));
+console.log('ready', readdirSync(OUT).join(' '));

@@ -61,7 +61,7 @@ const groups = [
   { c: pal.cyan, k: 0.01, b: HEAD, mat: MAT.smooth, e: 1, f: both((s) => (x, y, z) => Math.max(Math.abs(len(y - 1.44, z + 0.004) - 0.045) - 0.009, Math.abs(x - s * 0.236) - 0.006)) },
   // cartridge backpack
   { c: '#7d3fa6', k: 0.02, b: ['chest'], mat: MAT.smooth, f: [box([0, 0.965, -0.198], [0.135, 0.165, 0.068], 0.03), box([0, 0.9, -0.268], [0.098, 0.075, 0.03], 0.02)] },
-  { c: '#5a2a80', k: 0.015, b: ['chest'], mat: MAT.smooth, f: [box([0, 1.075, -0.24], [0.115, 0.042, 0.04], 0.015), ...both((s) => ringSDF([s * 0.098, 1.0, -0.055], 0.13, 0.017, Math.PI / 2, 1.05)).map((f, i) => (x, y, z) => { const s = i ? -1 : 1; const dx = x - s * 0.105, r = len(y - 1.0, (z + 0.01) * 0.86) - 0.158; return Math.max(len(Math.max(0, Math.abs(dx) - 0.014), r) - 0.011, z - 0.2); })] },
+  { c: '#5a2a80', k: 0.015, b: ['chest'], mat: MAT.smooth, f: [box([0, 1.075, -0.24], [0.115, 0.042, 0.04], 0.015), ...both((s) => ringSDF([s * 0.098, 1.0, -0.055], 0.13, 0.017, Math.PI / 2, 1.05)).map((f, i) => (x, y, z) => { const s = i ? -1 : 1; const dx = x - s * 0.105, r = len(y - 1.0, (z + 0.006) * 1.3) - 0.158; return Math.max(len(Math.max(0, Math.abs(dx) - 0.014), r) - 0.011, z - 0.2); })] },
   { c: pal.cyan, k: 0.01, b: ['chest'], mat: MAT.smooth, e: 1, f: [box([0, 1.076, -0.284], [0.07, 0.013, 0.008], 0.005)] },
 ];
 for (const g of groups) { g.rgb = new Color(g.c).toArray(); g.idx = g.b.map((n) => names.indexOf(n)); }
@@ -105,7 +105,8 @@ function weightsFor(x, y, z, allowed) {
   w.sort((a, b) => b[1] - a[1]); const top = w.slice(0, 3), s = top.reduce((q, e) => q + e[1], 0); return top.map(([b, v]) => [b, v / s]);
 }
 
-export async function buildCharacter(file) {
+/** raw: leave it uncompressed so Blender gets the exact bind pose. */
+export async function buildCharacter(file, { raw = false } = {}) {
   const { P, T } = surfaceNets(0.0135), n = P.length / 3, e = 0.004;
   const N = new Float32Array(n * 3), C = new Uint8Array(n * 4), L = new Uint8Array(n * 4), J = [], W = [], UV = new Float32Array(n * 2);
   const b8 = (v) => Math.round(clamp(v) * 255);
@@ -160,7 +161,8 @@ export async function buildCharacter(file) {
   const cm = doc.createMesh('cursor');
   for (const kind of ['solid', 'glow']) { const g = cur[kind], m = g.p.length / 3, c = new Uint8Array(m * 4), l = new Uint8Array(m * 4); for (let i = 0; i < m; i++) { for (let a = 0; a < 3; a++) c[i * 4 + a] = b8(Math.sqrt(g.c[i * 3 + a])); c[i * 4 + 3] = 255; l[i * 4 + 3] = 255; } cm.addPrimitive(doc.createPrimitive().setMaterial(doc.createMaterial(kind)).setAttribute('POSITION', acc('VEC3', new Float32Array(g.p))).setAttribute('NORMAL', acc('VEC3', new Float32Array(g.n))).setAttribute('TEXCOORD_0', acc('VEC2', packUV(new Float32Array(g.u)), true)).setAttribute('COLOR_0', acc('VEC4', c, true)).setAttribute('_LIGHT', acc('VEC4', l, true))); }
   scene.addChild(doc.createNode('cursor').setMesh(cm));
-  await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
+  await doc.transform(weld());
+  if (!raw) await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
   await io.write(file, doc);
   console.log(`character.glb    ${String(T.length / 3 + extra / 3).padStart(7)} tris  ${String(Math.round(statSync(file).size / 1024)).padStart(5)} KB`);
 }
