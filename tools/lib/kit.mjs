@@ -1,0 +1,379 @@
+// A small modelling kit. Everything a building is made of starts as a bent, chamfered, slightly wrong-sized plank.
+import { Matrix4, Vector3, Color, Euler, Quaternion } from 'three';
+import { rng, noise3, fbm3, lerp, clamp } from '../../src/world/math.js';
+import { pal } from '../../src/world/palette.js';
+
+export const MAT = { stone: 0, wood: 0.25, slate: 0.5, leaf: 0.75, smooth: 1 };
+const V = (x, y, z) => new Vector3(x, y, z);
+const _c = new Color(), _hsl = {};
+
+export class Kit {
+  constructor(seed = 1) {
+    this.r = rng(seed);
+    this.solid = { p: [], n: [], u: [], c: [], m: [] };
+    this.glow = { p: [], n: [], u: [], c: [], m: [] };
+    this.lights = [];
+    this.colliders = [];
+    this.anchors = {};
+    this.signs = [];
+    this.stack = [new Matrix4()];
+  }
+  get m() { return this.stack[this.stack.length - 1]; }
+
+  /** Run fn inside a local transform. */
+  at(x, y, z, fn, { ry = 0, rx = 0, rz = 0, s = 1 } = {}) {
+    const q = new Quaternion().setFromEuler(new Euler(rx, ry, rz, 'YXZ'));
+    this.stack.push(this.m.clone().multiply(new Matrix4().compose(V(x, y, z), q, V(s, s, s))));
+    fn(this);
+    this.stack.pop();
+    return this;
+  }
+
+  color(c, jitter = 0.05) {
+    if (Array.isArray(c)) c = this.r.pick(c);
+    _c.set(c);
+    if (jitter) {
+      _c.getHSL(_hsl);
+      _c.setHSL(_hsl.h + (this.r() - 0.5) * jitter * 0.5, clamp(_hsl.s * (1 + (this.r() - 0.5) * jitter * 2)), clamp(_hsl.l * (1 + (this.r() - 0.5) * jitter * 4)));
+    }
+    return [_c.r, _c.g, _c.b];
+  }
+
+  /** Flat polygon (fan) with an optional explicit normal per vertex. */
+  poly(pts, col, { mat = MAT.wood, uv = null, normals = null, glow = false, shade = null } = {}) {
+    const B = glow ? this.glow : this.solid;
+    const w = pts.map((p) => p.clone().applyMatrix4(this.m));
+    let N = null;
+    if (!normals) {
+      N = V(0, 0, 0);
+      for (let i = 0; i < w.length; i++) { // Newell: robust for slightly bent quads
+        const a = w[i], b = w[(i + 1) % w.length];
+        N.x += (a.y - b.y) * (a.z + b.z); N.y += (a.z - b.z) * (a.x + b.x); N.z += (a.x - b.x) * (a.y + b.y);
+      }
+      if (N.lengthSq() < 1e-14) return;
+      N.normalize();
+    }
+    const nn = normals?.map((n) => n.clone().transformDirection(this.m));
+    const put = (i) => {
+      const n = N || nn[i], s = shade ? shade[i] : 1;
+      B.p.push(w[i].x, w[i].y, w[i].z); B.n.push(n.x, n.y, n.z);
+      B.u.push(uv ? uv[i][0] : pts[i].x, uv ? uv[i][1] : pts[i].y);
+      B.c.push(col[0] * s, col[1] * s, col[2] * s); B.m.push(mat);
+    };
+    for (let i = 1; i < pts.length - 1; i++) { put(0); put(i); put(i + 1); }
+  }
+
+  /**
+   * The workhorse: a beam from a to b. Chamfered rectangle (or round) section swept along the length,
+   * with bow, taper, twist and knife-cut irregularity.
+   */
+  beam(a, b, w, h, { c = pal.wood, mat = MAT.wood, seg, bow = 0.02, taper = 1, wobble = 0.05, chamfer = 0.16, round = 0, up = null, glow = false, jitter = 0.06, bowDir = null, caps = true, endColor = null, twist = 0 } = {}) {
+    a = Array.isArray(a) ? V(...a) : a; b = Array.isArray(b) ? V(...b) : b;
+    const r = this.r, dir = b.clone().sub(a), len = dir.length();
+    if (len < 1e-4) return this;
+    dir.normalize();
+    const ref = up ? V(...up) : Math.abs(dir.y) > 0.9 ? V(0, 0, 1) : V(0, 1, 0);
+    const X = ref.clone().cross(dir).normalize(), Y = dir.clone().cross(X).normalize();
+    seg = seg ?? Math.max(1, Math.min(6, Math.round(len / 1.1)));
+    const ch = Math.min(w, h) * chamfer;
+    const section = round
+      ? Array.from({ length: round }, (_, i) => { const t = (i / round) * Math.PI * 2; return [Math.cos(t) * w / 2, Math.sin(t) * h / 2]; })
+      : [[w / 2, -h / 2 + ch], [w / 2, h / 2 - ch], [w / 2 - ch, h / 2], [-w / 2 + ch, h / 2], [-w / 2, h / 2 - ch], [-w / 2, -h / 2 + ch], [-w / 2 + ch, -h / 2], [w / 2 - ch, -h / 2]];
+    const col = this.color(c, jitter), bd = bowDir ?? r.range(-1, 1), be = r.range(-1, 1) * 0.5, uo = r() * 7, vo = r() * 7;
+    const wob = section.map(() => 1 + r.range(-wobble, wobble));
+    const ring = (t, inset = 0, back = 0) => {
+      const k = lerp(1, taper, t) * (1 - inset), s = Math.sin(t * Math.PI) * len * bow;
+      const o = a.clone().addScaledVector(dir, len * t + back).addScaledVector(Y, s * bd).addScaledVector(X, s * be);
+      const ct = Math.cos(twist * t), st = Math.sin(twist * t);
+      return section.map(([x, y], i) => {
+        const j = 1 + r.range(-wobble, wobble) * 0.4;
+        const px = (x * ct - y * st) * k * wob[i] * j, py = (x * st + y * ct) * k * wob[i] * j;
+        return o.clone().addScaledVector(X, px).addScaledVector(Y, py);
+      });
+    };
+    const e = Math.min(ch, len * 0.2);
+    const rings = [];
+    if (caps && !round) rings.push([ring(0, 0.16), 0]);
+    for (let i = 0; i <= seg; i++) {
+      let t = i / seg;
+      if (caps && !round) t = i === 0 ? e / len : i === seg ? 1 - e / len : t;
+      rings.push([ring(t), t * len]);
+    }
+    if (caps && !round) rings.push([ring(1, 0.16), len]);
+    const n = section.length, per = 2 * (w + h);
+    for (let i = 0; i < rings.length - 1; i++) {
+      const [A, ua] = rings[i], [B, ub] = rings[i + 1];
+      for (let k = 0; k < n; k++) {
+        const k2 = (k + 1) % n, v0 = vo + (k / n) * per, v1 = vo + ((k + 1) / n) * per;
+        const normals = round ? [A[k], A[k2], B[k2], B[k]].map((p, q) => p.clone().sub((q < 2 ? A : B).reduce((s, v) => s.add(v), V(0, 0, 0)).divideScalar(n)).normalize()) : null;
+        this.poly([A[k], A[k2], B[k2], B[k]], col, { mat, glow, normals, uv: [[ua + uo, v0], [ua + uo, v1], [ub + uo, v1], [ub + uo, v0]] });
+      }
+    }
+    if (caps) {
+      const cc = endColor ? this.color(endColor, jitter) : mat === MAT.wood ? col.map((v) => Math.min(1, v * 1.35 + 0.02)) : col;
+      const F = rings[0][0], L = rings[rings.length - 1][0];
+      this.poly([...F].reverse(), cc, { mat: MAT.smooth, glow });
+      this.poly(L, cc, { mat: MAT.smooth, glow });
+    }
+    return this;
+  }
+  /** Axis-aligned chamfered block, centred on x/z, sitting on y. */
+  block(x, y, z, w, h, d, o = {}) {
+    return this.beam([x, y, z], [x, y + h, z], w, d, { bow: 0, wobble: 0.015, chamfer: 0.1, seg: Math.max(1, Math.round(h / 0.8)), up: [0, 0, 1], ...o });
+  }
+  log(a, b, d, o = {}) { return this.beam(a, b, d, d, { round: 9, ...o }); }
+
+  /** Surface of revolution. profile: [[radius, y], ...] bottom to top. */
+  lathe(x, y, z, profile, { n = 14, c = pal.stone, mat = MAT.stone, glow = false, jitter = 0.03, wobble = 0, colors = null } = {}) {
+    const base = this.color(c, jitter);
+    const P = profile.map(([r, h], j) => Array.from({ length: n }, (_, i) => {
+      const t = (i / n) * Math.PI * 2, k = r * (1 + wobble * noise3(Math.cos(t) * 2, h * 1.5, Math.sin(t) * 2 + j * 0.1));
+      return V(x + Math.sin(t) * k, y + h, z + Math.cos(t) * k);
+    }));
+    let v = 0;
+    for (let j = 0; j < P.length - 1; j++) {
+      const dr = profile[j + 1][0] - profile[j][0], dh = profile[j + 1][1] - profile[j][1], L = Math.hypot(dr, dh) || 1;
+      const col = colors?.[j] ? this.color(colors[j], jitter) : base;
+      for (let i = 0; i < n; i++) {
+        const i2 = (i + 1) % n, nrm = (k) => { const t = (k / n) * Math.PI * 2; return V(Math.sin(t) * dh / L, -dr / L, Math.cos(t) * dh / L); };
+        this.poly([P[j][i], P[j][i2], P[j + 1][i2], P[j + 1][i]], col, { mat, glow, normals: [nrm(i), nrm(i + 1), nrm(i + 1), nrm(i)], uv: [[i * 0.3, v], [i * 0.3 + 0.3, v], [i * 0.3 + 0.3, v + L], [i * 0.3, v + L]] });
+      }
+      v += L;
+    }
+    return this;
+  }
+  sphere(x, y, z, r, o = {}) {
+    const k = o.rings ?? 7, sy = o.sy ?? 1;
+    return this.lathe(x, y, z, Array.from({ length: k + 1 }, (_, i) => { const t = -Math.PI / 2 + (i / k) * Math.PI; return [Math.max(0.0005, Math.cos(t) * r), Math.sin(t) * r * sy]; }), { mat: MAT.smooth, ...o });
+  }
+  torus(x, y, z, R, r, { n = 24, k = 7, c = pal.brass, mat = MAT.smooth, glow = false, axis = 'y', arc = 1, start = 0, jitter = 0.03 } = {}) {
+    const col = this.color(c, jitter);
+    const pt = (i, j) => {
+      const a = (start + (i / n) * arc) * Math.PI * 2, b = (j / k) * Math.PI * 2, q = R + Math.cos(b) * r, h = Math.sin(b) * r;
+      const f = (u, v, w) => (axis === 'y' ? V(u, w, v) : axis === 'z' ? V(u, v, w) : V(w, u, v));
+      const p = f(Math.cos(a) * q, Math.sin(a) * q, h), nn = f(Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b));
+      return [p.add(V(x, y, z)), nn];
+    };
+    for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) {
+      let q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)];
+      if (axis === 'y') q = q.reverse();
+      this.poly(q.map((e) => e[0]), col, { mat, glow, normals: q.map((e) => e[1]) });
+    }
+    return this;
+  }
+
+  /** A wall of individually cut stones in the plane z = 0, x centred. `skip(x, y)` leaves holes. */
+  stoneWall(w, h, { d = 0.34, course = 0.42, c = [pal.stone, pal.stoneWarm, pal.stone, pal.rock], skip = null, back = true } = {}) {
+    const r = this.r;
+    if (back) this.beam([-w / 2, h / 2, 0], [w / 2, h / 2, 0], d * 0.7, h, { c: pal.mortar, mat: MAT.stone, bow: 0, wobble: 0, seg: Math.ceil(w / 0.8), chamfer: 0.02 });
+    for (let y = 0; y < h - 0.08;) {
+      const ch = Math.min(course * r.range(0.78, 1.25), h - y);
+      for (let x = -w / 2; x < w / 2 - 0.05;) {
+        let cw = Math.min(course * r.range(0.9, 2.1), w / 2 - x);
+        if (w / 2 - x - cw < 0.2) cw = w / 2 - x;
+        const cx = x + cw / 2, cy = y + ch / 2;
+        if (!skip?.(cx, cy)) this.beam([x + 0.025, cy, 0], [x + cw - 0.025, cy, 0], d * r.range(0.95, 1.25), ch - 0.05, { c, mat: MAT.stone, bow: 0, wobble: 0.09, chamfer: 0.2, seg: 1, jitter: 0.09 });
+        x += cw;
+      }
+      y += ch;
+    }
+    return this;
+  }
+  /** Vertical planks in the plane z = 0, x centred. */
+  plankWall(w, h, { c = [pal.wood, pal.wood, pal.woodLight], d = 0.1, pw = 0.34, skip = null, horizontal = false } = {}) {
+    const r = this.r, L = horizontal ? h : w;
+    for (let x = -L / 2; x < L / 2 - 0.04;) {
+      const p = Math.min(pw * r.range(0.8, 1.25), L / 2 - x), cx = x + p / 2, z = r.range(-0.02, 0.03);
+      if (horizontal) this.beam([-w / 2, cx + h / 2, z], [w / 2, cx + h / 2, z], d, p - 0.02, { c, bow: 0.004, jitter: 0.1 });
+      else {
+        let runs = [[0, h]];
+        if (skip) { // break planks around openings
+          runs = []; let s = null;
+          for (let y = 0; y <= h + 0.001; y += 0.1) { const hole = skip(cx, y); if (!hole && s === null) s = y; if ((hole || y + 0.1 > h + 0.001) && s !== null) { if (y - s > 0.12) runs.push([s, hole ? y - 0.1 : h]); s = null; } }
+        }
+        for (const [y0, y1] of runs) this.beam([cx, y0, z], [cx, y1, z], p - 0.02, d, { c, up: [0, 0, 1], bow: 0.003, jitter: 0.1 });
+      }
+      x += p;
+    }
+    return this;
+  }
+
+  /**
+   * One roof slope laid shingle by shingle. Ridge runs along x at height 0; the slope falls toward +z.
+   * `flare` lifts the eaves, `sag` dips the ridge, which gives the storybook silhouette.
+   */
+  roofSlope(w, run, rise, { flare = 0.35, sag = 0.12, c = [pal.slate, pal.slate, pal.slateDark, pal.slateWarm], row = 0.44, tile = 0.42, over = 0.06, thick = 0.07, taper = 0, under = pal.woodDark, lift: corner = 0.16 } = {}) {
+    const r = this.r, rows = Math.round(Math.hypot(run, rise) / row);
+    const surf = (x, t) => {
+      const drop = lerp(t, 1 - (1 - t) ** 2, flare);               // steep at the ridge, flatter at the eaves
+      const e = Math.abs(x) / (w / 2);
+      return V(x * (1 + taper * t), -rise * drop - sag * (1 - e * e) * (1 - t * 0.6) + corner * e ** 4 * t, run * t);
+    };
+    const N = Math.max(2, Math.round((w * (1 + taper * 0.6)) / 0.9)), M = 5, uc = this.color(under, 0);
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { // sarking board below the tiles
+      const f = (a, b) => surf(-w / 2 + (a / N) * w, b / M).add(V(0, -0.08, 0));
+      const q = [f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j)];
+      this.poly(q, uc); this.poly([...q].reverse(), uc);
+    }
+    for (let j = rows - 1; j >= 0; j--) {
+      const t0 = j / rows, t1 = Math.min(1.03, (j + 1.42) / rows);
+      const tl = tile / (1 + taper * (t0 + t1) / 2);
+      for (let x = -w / 2 - (j % 2 ? tl * 0.5 : 0); x < w / 2;) {
+        const tw = tl * r.range(0.75, 1.3), xa = Math.max(-w / 2, x), xb = Math.min(w / 2, x + tw - 0.05 * tl);
+        x += tw;
+        if (xb - xa < 0.18 * tl) continue;
+        const col = this.color(c, 0.1), lift = over + r.range(0, 0.035), te = t1 + r.range(-0.012, 0.012);
+        const A = surf(xa, t0), B = surf(xb, t0), C = surf(xb, te), D = surf(xa, te);
+        A.y += 0.01; B.y += 0.01; C.y += lift; D.y += lift + r.range(-0.012, 0.012);
+        const dn = (p) => p.clone().add(V(0, -thick, 0));
+        const uv = [[xa, t0 * run], [xb, t0 * run], [xb, t1 * run], [xa, t1 * run]].map(([a, b]) => [a + j * 0.7, b]);
+        this.poly([A, D, C, B], col, { mat: MAT.slate, uv: [uv[0], uv[3], uv[2], uv[1]], shade: [0.82, 1.12, 1.12, 0.82] });
+        this.poly([D, dn(D), dn(C), C], col.map((v) => v * 1.25), { mat: MAT.slate });
+        this.poly([A, dn(A), dn(D), D], col, { mat: MAT.slate }); this.poly([B, C, dn(C), dn(B)], col, { mat: MAT.slate });
+      }
+    }
+    return surf;
+  }
+  /** Gable roof with bargeboards and ridge beam. Ridge along x at (0, y, 0). */
+  gable(w, run, rise, o = {}) {
+    let s;
+    this.at(0, 0, 0, (k) => { s = k.roofSlope(w, run, rise, o); });
+    this.at(0, 0, 0, (k) => k.roofSlope(w, run, rise, o), { ry: Math.PI });
+    const board = o.board ?? pal.woodLight, bt = o.boardSize ?? 0.2;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const pts = [-0.05, 0.25, 0.5, 0.75, 1.07].map((t) => { const p = s(sx * (w / 2), Math.max(0, t)); if (t < 0) p.y += 0.25; return V(sx * (w / 2 + 0.08), p.y + 0.02, sz * p.z); });
+      for (let i = 0; i < 4; i++) this.beam(pts[i], pts[i + 1], bt * 0.7, bt * 1.7, { c: board, seg: 1, caps: true, wobble: 0.03, bow: 0 });
+    }
+    const n = 4, sag = o.sag ?? 0.12;
+    for (let i = 0; i < n; i++) {
+      const y = (e) => 0.1 - sag * (1 - e * e), e0 = -1.05 + (2.1 * i) / n, e1 = -1.05 + (2.1 * (i + 1)) / n;
+      this.log([e0 * w / 2, y(e0), 0], [e1 * w / 2, y(e1), 0], 0.27, { c: board, bow: 0, seg: 1 });
+    }
+    return s;
+  }
+
+  /** Glowing mullioned window in the plane z = 0 centred on (x, y). */
+  window(x, y, w, h, { c = pal.ember, cols = 2, rows = 2, power = 1, frame = pal.woodLight, arch = false, reach = 5 } = {}) {
+    const hot = this.color(c, 0).map((v) => v * 1), hw = w / 2, hh = h / 2;
+    this.poly([V(x - hw, y - hh, 0.05), V(x + hw, y - hh, 0.05), V(x + hw, y + hh, 0.05), V(x - hw, y + hh, 0.05)], hot, { glow: true, uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
+    const f = 0.13, o = { c: frame, bow: 0.004, wobble: 0.05 };
+    this.beam([x - hw - f, y - hh, 0.08], [x + hw + f, y - hh, 0.08], 0.26, 0.15, o).beam([x - hw - f, y + hh, 0.08], [x + hw + f, y + hh, 0.08], 0.22, 0.17, o);
+    this.beam([x - hw, y - hh, 0.08], [x - hw, y + hh, 0.08], 0.14, 0.2, o).beam([x + hw, y - hh, 0.08], [x + hw, y + hh, 0.08], 0.14, 0.2, o);
+    for (let i = 1; i < cols; i++) this.beam([x - hw + (w * i) / cols, y - hh, 0.08], [x - hw + (w * i) / cols, y + hh, 0.08], 0.055, 0.07, { ...o, c: pal.woodDark });
+    for (let i = 1; i < rows; i++) this.beam([x - hw, y - hh + (h * i) / rows, 0.08], [x + hw, y - hh + (h * i) / rows, 0.08], 0.07, 0.055, { ...o, c: pal.woodDark });
+    this.light(x, y, 0.75, c, 1.1 * power, reach);
+    return this;
+  }
+  lantern(x, y, z, { s = 1, c = pal.emberHot, power = 1, chain = 0, reach = 5.5 } = {}) {
+    if (chain) this.beam([x, y + 0.32 * s, z], [x, y + 0.32 * s + chain, z], 0.03, 0.03, { c: pal.iron, mat: MAT.smooth, seg: 1 });
+    this.lathe(x, y - 0.22 * s, z, [[0.05 * s, -0.05 * s], [0.17 * s, 0], [0.17 * s, 0.05 * s], [0.12 * s, 0.07 * s]], { n: 6, c: pal.iron, mat: MAT.smooth });
+    this.lathe(x, y - 0.15 * s, z, [[0.105 * s, 0], [0.135 * s, 0.13 * s], [0.105 * s, 0.27 * s]], { n: 6, c, glow: true, jitter: 0 });
+    this.lathe(x, y + 0.12 * s, z, [[0.21 * s, 0], [0.12 * s, 0.09 * s], [0.03 * s, 0.17 * s], [0.03 * s, 0.22 * s]], { n: 6, c: pal.iron, mat: MAT.smooth });
+    for (let i = 0; i < 6; i++) { const t = (i / 6) * 6.283; this.beam([x + Math.sin(t) * 0.14 * s, y - 0.18 * s, z + Math.cos(t) * 0.14 * s], [x + Math.sin(t) * 0.14 * s, y + 0.13 * s, z + Math.cos(t) * 0.14 * s], 0.022 * s, 0.022 * s, { c: pal.iron, mat: MAT.smooth, seg: 1 }); }
+    this.light(x, y, z, c, power, reach);
+    return this;
+  }
+  lampPost(x, z, { h = 2.7, dir = 0, c = pal.emberHot } = {}) {
+    return this.at(x, 0, z, (k) => {
+      k.block(0, -0.2, 0, 0.5, 0.45, 0.5, { c: pal.stone, mat: MAT.stone, wobble: 0.06 });
+      k.beam([0, 0, 0], [0, h, 0], 0.17, 0.17, { c: pal.woodDark, bow: 0.02, taper: 0.8 });
+      k.beam([0, h - 0.12, -0.12], [0, h + 0.06, 0.72], 0.1, 0.12, { c: pal.woodDark });
+      k.beam([0, h - 0.7, 0], [0, h - 0.08, 0.42], 0.07, 0.07, { c: pal.woodDark });
+      k.lantern(0, h - 0.52, 0.62, { s: 1.15, chain: 0.12, c, power: 1.2, reach: 7 });
+      k.collide(0, 0, 0.22, h);
+    }, { ry: dir });
+  }
+
+  /** Climbing leaves scattered over a patch of the plane z = 0. */
+  ivy(x, y, w, h, count = 60, { c = [pal.leafVine, pal.moss, '#2bb37a'], size = 0.2, hang = 1 } = {}) {
+    const r = this.r;
+    for (let i = 0; i < count; i++) {
+      const u = r() * 2 - 1, drop = r() ** 1.5 * (0.45 + 0.55 * Math.abs(noise3(u * 3 + x, y, 3))) * h * hang;
+      this.at(x + u * w / 2, y - drop, 0.06 + r() * 0.16, (k) => k.leaf(size * r.range(0.7, 1.3), c), { ry: r.range(-0.7, 0.7), rx: r.range(-0.5, 0.5), rz: r.range(-0.8, 0.8) });
+    }
+    return this;
+  }
+  leaf(s, c, normal = null) {
+    const col = this.color(c, 0.12), p = [V(0, -s * 0.62, 0), V(s * 0.42, -s * 0.05, s * 0.1), V(0, s * 0.55, 0.02), V(-s * 0.42, -s * 0.05, s * 0.1)];
+    const n = normal ?? V(0, 0.35, 0.94).normalize();
+    this.poly(p, col, { mat: MAT.leaf, normals: [n, n, n, n], shade: [0.75, 1, 1.2, 1] });
+  }
+
+  /** Chiselled boulder: noise-displaced sphere cut by random planes. */
+  rock(x, y, z, s, { sx = 1, sy = 0.8, sz = 1, detail = 2, moss = 0.6, c = pal.rock, strata = 0 } = {}) {
+    const geo = icosphere(detail), r = this.r, seed = r() * 100;
+    const cuts = Array.from({ length: 11 }, () => ({ n: V(r.range(-1, 1), r.range(-0.7, 1), r.range(-1, 1)).normalize(), d: r.range(0.62, 0.88) }));
+    const pts = geo.v.map((v) => {
+      const p = v.clone().multiplyScalar(1 + 0.2 * fbm3(v.x * 1.6 + seed, v.y * 1.6, v.z * 1.6, 3));
+      for (const q of cuts) { const d = p.dot(q.n) - q.d; if (d > 0) p.addScaledVector(q.n, -d * 0.9); }
+      if (strata) p.x += 0.05 * Math.sin(p.y * 14), (p.z += 0.05 * Math.sin(p.y * 14 + 1));
+      return V(x + p.x * s * sx, y + p.y * s * sy, z + p.z * s * sz);
+    });
+    const base = new Color(c), lite = new Color(pal.rockLight), dark = new Color(pal.rockDark), ms = new Color(pal.moss), out = new Color();
+    for (const [a, b, d] of geo.f) {
+      const A = pts[a], B = pts[b], D = pts[d], n = B.clone().sub(A).cross(D.clone().sub(A)).normalize();
+      const cx = (A.x + B.x + D.x) / 3, cy = (A.y + B.y + D.y) / 3, cz = (A.z + B.z + D.z) / 3;
+      out.copy(base).lerp(lite, clamp(n.y * 0.5 + 0.25 + 0.4 * noise3(cx * 0.9, cy * 2.2, cz * 0.9))).lerp(dark, clamp(-n.y * 0.7));
+      const m = n.y + 0.35 * noise3(cx * 1.4 + 7, cy, cz * 1.4) > 1.25 - moss ? 1 : 0;
+      if (m) out.copy(ms).multiplyScalar(0.85 + 0.35 * r());
+      this.poly([A, B, D], [out.r, out.g, out.b], { mat: m ? MAT.leaf : MAT.stone, uv: [A, B, D].map((p) => [p.x + p.z * 0.6, p.y]) });
+    }
+    return this;
+  }
+
+  light(x, y, z, c, power = 1, reach = 5) {
+    const p = V(x, y, z).applyMatrix4(this.m), col = new Color(c);
+    this.lights.push({ p: [p.x, p.y, p.z], c: [col.r, col.g, col.b], power, reach });
+  }
+  /** Named point other systems can look up (interaction spots, dynamic parts, particles). */
+  anchor(name, x, y, z, extra = {}) {
+    const p = V(x, y, z).applyMatrix4(this.m), e = V(0, 0, 1).transformDirection(this.m);
+    this.anchors[name] = { p: [p.x, p.y, p.z], yaw: Math.atan2(e.x, e.z), ...extra };
+    return this;
+  }
+  /** A flat surface that gets its texture in the browser: painted text or a live screen. */
+  sign(x, y, z, w, h, data) {
+    const m = this.m.clone().multiply(new Matrix4().makeTranslation(x, y, z));
+    this.signs.push({ m: m.toArray().map((v) => +v.toFixed(4)), w, h, ...data });
+    return this;
+  }
+  /** Hipped roof with upturned corners. W x D at the eaves, ridge length L along x. */
+  hip(W, D, L, rise, o = {}) {
+    const f = { w: L, run: D / 2, taper: W / L - 1 }, g = { w: 0.3, run: (W - L) / 2, taper: D / 0.3 - 1 };
+    const opt = { flare: 0.7, sag: 0, lift: 0.55, ...o };
+    for (const a of [0, Math.PI]) this.at(0, 0, 0, (k) => k.roofSlope(f.w, f.run, rise, { ...opt, taper: f.taper }), { ry: a });
+    for (const s of [1, -1]) this.at((s * L) / 2, 0, 0, (k) => k.roofSlope(g.w, g.run, rise, { ...opt, taper: g.taper }), { ry: (s * Math.PI) / 2 });
+    const drop = (t) => -rise * lerp(t, 1 - (1 - t) ** 2, opt.flare) + opt.lift * t;
+    for (const sx of [1, -1]) for (const sz of [1, -1]) {
+      const pt = (t) => [sx * (L / 2 + (W - L) / 2 * t), drop(t) + 0.1, sz * D / 2 * t];
+      for (let i = 0; i < 5; i++) this.log(pt(i / 5), pt((i + 1.05) / 5), 0.2, { c: o.board ?? pal.woodLight, seg: 1, bow: 0 });
+    }
+    this.log([-L / 2 - 0.25, 0.14, 0], [L / 2 + 0.25, 0.14, 0], 0.28, { c: o.board ?? pal.woodLight, bow: 0 });
+    return this;
+  }
+
+  /** Cylinder collider. */
+  collide(x, z, r, h, y = 0) {
+    const p = V(x, y, z).applyMatrix4(this.m);
+    this.colliders.push({ t: 'c', x: p.x, z: p.z, r, y0: p.y - 0.5, y1: p.y + h });
+  }
+  /** Oriented box collider: centre, full sizes. */
+  collideBox(x, z, w, d, h, y = 0) {
+    const p = V(x, y, z).applyMatrix4(this.m), e = new Vector3(1, 0, 0).transformDirection(this.m);
+    this.colliders.push({ t: 'b', x: p.x, z: p.z, hw: w / 2, hd: d / 2, a: Math.atan2(-e.z, e.x), y0: p.y - (y ? 0 : 0.5), y1: p.y + h });
+  }
+}
+
+const icoCache = {};
+function icosphere(d) {
+  if (icoCache[d]) return icoCache[d];
+  const t = (1 + Math.sqrt(5)) / 2;
+  const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((p) => V(...p).normalize());
+  let f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let i = 0; i < d; i++) {
+    const mid = new Map(), m = (a, b) => { const k = a < b ? a * 1e5 + b : b * 1e5 + a; if (!mid.has(k)) { mid.set(k, v.length); v.push(v[a].clone().add(v[b]).normalize()); } return mid.get(k); };
+    f = f.flatMap(([a, b, c]) => { const x = m(a, b), y = m(b, c), z = m(c, a); return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]]; });
+  }
+  return (icoCache[d] = { v, f });
+}
+export { V };

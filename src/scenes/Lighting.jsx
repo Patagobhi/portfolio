@@ -1,0 +1,24 @@
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Object3D } from 'three';
+import { SUN } from './atmosphere.js';
+import { player } from '../systems/runtime.js';
+
+/** One sun with one shadow map that follows the player in whole-texel steps, plus a violet/teal sky fill. */
+export default function Lighting({ shadow }) {
+  const ref = useRef(), target = useMemo(() => new Object3D(), []), R = 36, texel = (R * 2) / (shadow || 1024);
+  useFrame(() => {
+    const s = (v) => Math.round(v / (texel * 8)) * texel * 8;
+    target.position.set(s(player.x), 0, s(player.z - 5)); target.updateMatrixWorld();
+    ref.current.position.copy(target.position).addScaledVector(SUN, 80);
+  });
+  return (
+    <>
+      <hemisphereLight args={['#8f7dff', '#1f6f86', 1.75]} />
+      <directionalLight color="#ff8fb0" intensity={0.5} position={[30, 22, -60]} />
+      <directionalLight ref={ref} target={target} color="#ffad68" intensity={4.1} castShadow={shadow > 0} shadow-mapSize={[shadow || 1, shadow || 1]} shadow-bias={-0.0006} shadow-normalBias={0.06} shadow-radius={3}
+        shadow-camera-left={-R} shadow-camera-right={R} shadow-camera-top={R} shadow-camera-bottom={-R} shadow-camera-near={10} shadow-camera-far={170} />
+      <primitive object={target} />
+    </>
+  );
+}
