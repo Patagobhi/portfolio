@@ -1,4 +1,4 @@
-// npm run assets            build everything
+// npm run assets            build everything except the scooter and cabinets, which are finished in Blender
 // npm run assets -- studio  build only some files
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -36,6 +36,7 @@ const jobs = {
   scenery: async () => writeGLB(`${OUT}/scenery.glb`, scenery()),
   machines: async () => { const m = P.machines(); await writeGLB(`${OUT}/machines.glb`, m); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { signs: v.kit.signs }])); },
   scooter: async () => writeGLB(`${OUT}/scooter.glb`, scooterParts()),
+  // The published scooter and cabinets get rounded edges in Blender afterwards: tools/blender/09_props.py
   // character.glb is owned by Blender (rig + animations): see tools/blender/
 };
 for (const id of ['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'climb', 'wheel']) jobs[id] = async () => {
@@ -51,7 +52,7 @@ if (want.length === 1) {
   const data = await jobs[want[0]]();
   if (data) writeFileSync(`${GEN}/${want[0]}.json`, JSON.stringify(data));
 } else { // one process per file: baking is CPU-bound and independent
-  const list = (want.length ? want : Object.keys(jobs));
+  const list = (want.length ? want : Object.keys(jobs).filter((n) => n !== 'scooter' && n !== 'machines'));
   const codes = await Promise.all(list.map((n) => new Promise((res) => spawn(process.execPath, [fileURLToPath(import.meta.url), n], { stdio: 'inherit' }).on('exit', res))));
   if (codes.some(Boolean)) process.exit(1);
 }

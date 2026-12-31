@@ -1,5 +1,5 @@
 // Blender exports in blender-projects/_export -> compressed files in public/models
-//   node tools/blender/finish-export.mjs [character] [reel] [entry]
+//   node tools/blender/finish-export.mjs [character] [reel] [entry] [scooter] [machines]
 import { statSync } from 'node:fs';
 import { resample, meshopt, prune, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
@@ -17,6 +17,7 @@ for (const name of want) {
     const has = p.listSemantics();
     for (const need of ['COLOR_0', '_LIGHT', 'TEXCOORD_0']) if (!has.includes(need)) throw new Error(`${m.getName()} lost ${need} on export (has ${has})`);
   }
+  if (name === 'scooter' || name === 'machines') for (const n of root.listNodes()) n.getMesh()?.setName(n.getName());
   if (name === 'character') {
     const clips = root.listAnimations().map((a) => a.getName()).sort();
     if (`${clips}` !== 'Climb,Fall,Idle,Interact,Jog,Jump,Land,Look,Push,Ride,Run,Sit,Stop,Walk') throw new Error(`Unexpected clips: ${clips}`);
