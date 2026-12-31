@@ -62,9 +62,15 @@ Put project screenshots in `public/images/projects/`.
 - `public/audio/`: the finished piece as OGG, with an MP3 for browsers that need it.
 - `tools/music/lanterns_at_dusk.py`: the score and the instruments. Run it with any Python that has numpy to render a WAV.
 
+## Tuning
+
+- Hover on the title screen: `HOVER` in `src/data/entry.js` (`distance` is how close the pointer must be, in pixels).
+- Low, Medium and High graphics: `tiers` in `src/systems/quality.js`. Auto picks one from the device; resolution then follows the frame rate.
+
 ## 3D assets
 
 - `blender-projects/simant-exe.blend`: the full scene, character rig and animations.
+- `tools/blender/09_props.py`: rounds the edges of the scooter and game cabinets. Its first lines list the steps, starting from `npm run assets -- scooter machines`.
 - `tools/models/`: buildings with their interiors, doors, the fountain, the scooter, the climb, the Ferris wheel, plants and props, built with `npm run assets`.
 - `tools/blender/`: scripts for the character, the cinema, the entry controller and its floating objects. After re-exporting from Blender, run `node tools/blender/finish-export.mjs character reel entry` to compress the results into `public/models/`.
 

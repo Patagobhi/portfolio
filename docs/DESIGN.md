@@ -62,7 +62,12 @@ one or two draw calls per building.
 **Blender** holds the assembled project, `blender-projects/simant-exe.blend`, organised under `SIMANT_EXE` in the collections
 `01_WORLD_ENVIRONMENT` to `11_EXPORT_ASSETS`. It owns the character (mesh, rig and the Idle, Walk, Run, Jump, Land, Ride and Push actions),
 the gameplay-reel cinema, and the controller and objects of the entry screen (scene `ENTRY_Objects`). The scripts in `tools/blender/` rebuild each part.
+The scooter and the game cabinets start in `tools/models/` and are finished in Blender by `09_props.py`.
 Buildings and plants are edited in `tools/models/`, not in Blender: the `.blend` imports them for layout, lighting and renders.
+
+**Keeping it smooth.** The sun's shadow map has two layers (`src/scenes/shadows.js`): what stands still is drawn only when the sun's frame moves,
+what moves is drawn every frame. Mark anything new that moves with `userData={moving}`. The world is drawn once behind the loading screen, so
+nothing is compiled during play. Behind an open window only every fourth frame is drawn. `__profile` and `__tour` measure frames in development.
 
 ## 5. Assets
 
