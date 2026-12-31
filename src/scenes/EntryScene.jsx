@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
-import { Box3, Euler, Group, MeshPhysicalMaterial, NeutralToneMapping, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, CanvasTexture, Euler, Group, MeshPhysicalMaterial, NeutralToneMapping, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { asset } from '../systems/asset.js';
@@ -80,13 +80,19 @@ function dimple(m) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 g = vec2(vAt.x + vAt.z * .8, vAt.y) * GRAIN; g.x += .5 * mod(floor(g.y), 2.); vec2 c = fract(g) - .5; float r = dot(c, c), near = 1. - smoothstep(.25, .7, length(fwidth(g)));
-        float h = smoothstep(.05, .20, r) * near; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), a = cross(py, normal), b = cross(normal, px); float det = dot(px, a); normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * a + dFdy(h) * b) * .006); diffuseColor.rgb *= mix(1., .82 + .18 * h, near); }`.replace('GRAIN', '34.'));
+        float h = smoothstep(.05, .20, r) * near; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), a = cross(py, normal), b = cross(normal, px); float det = dot(px, a); normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * a + dFdy(h) * b) * .0022); diffuseColor.rgb *= mix(1., .93 + .07 * h, near); }`.replace('GRAIN', '58.'));
   };
+}
+
+/** The soft shadow the controller drops on the paper sky: one small painted picture, no shadow map. */
+function softShadow() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (let i = 0; i <= 8; i++) r.addColorStop(i / 8, `rgba(52,40,110,${(0.5 + 0.5 * Math.cos((i / 8) * Math.PI)) ** 1.6})`); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new CanvasTexture(c);
 }
 
 /** The sculpted controller, turned a little so its depth shows. Touch it and it wakes up: it leans to the pointer, the sticks follow, the buttons ripple. */
 function Controller({ nodes, control, still, focus }) {
-  const ref = useRef(), glow = useRef(), { size, camera } = useThree();
+  const ref = useRef(), glow = useRef(), shade = useRef(), { size, camera } = useThree(), soft = useMemo(softShadow, []);
   const { root, part, rest } = useMemo(() => {
     const root = new Group(), part = {}, rest = {};
     for (const n of PARTS) { const o = nodes[n]; if (!o) continue; root.add(o); part[n] = o; rest[n] = { p: o.position.clone(), q: o.quaternion.clone(), up: new Vector3(0, 0, 1).applyQuaternion(o.quaternion) }; }
@@ -98,15 +104,16 @@ function Controller({ nodes, control, still, focus }) {
   useFrame(({ clock }, dt) => {
     const t = still ? 0 : clock.elapsedTime, f = control.fly, e = ease(f), tall = size.height > size.width, hh = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z, inn = ease(Math.min(1, control.in * 1.25)), g = ref.current;
     const cy = tall ? -0.05 : -0.005, h = (control.hover += ((f || focus.on === self ? 1 : 0) - control.hover) * (1 - Math.exp(-6 * Math.min(dt, 0.05))));
-    const fit = Math.min(1.12, (hh * (tall ? 0.72 : 0.61)) / 2.5, (hh * camera.aspect * (tall ? 1.30 : 0.70)) / 3.4); g.scale.setScalar(fit * (0.6 + 0.4 * inn) * (1 + h * 0.03) * (1 + e * 1.1 + Math.max(0, f - 0.55) ** 2 * 26));
+    const fit = Math.min(1.12, (hh * (tall ? 0.72 : 0.64)) / 2.5, (hh * camera.aspect * (tall ? 1.30 : 0.70)) / 3.4); g.scale.setScalar(fit * (0.6 + 0.4 * inn) * (1 + h * 0.03) * (1 + e * 1.1 + Math.max(0, f - 0.55) ** 2 * 26));
     g.position.set(control.sx * 0.10, hh * cy + Math.sin(t * 0.8) * 0.05 - control.sy * 0.06 - (1 - inn) * 0.7 + e * hh * 0.12, f * 1.2 + h * 0.12);
-    g.rotation.set(-0.42 + Math.sin(t * 0.53) * 0.04 + control.sy * h * 0.30 + e * 0.46, (-0.36 + Math.sin(t * 0.34) * 0.10 * (1 - h * 0.8) + control.sx * (0.10 + h * 0.50)) * (1 - e) + (1 - inn) * -1.6 + e * Math.PI * 2, (0.10 + Math.sin(t * 0.41) * 0.02) * (1 - e));
+    g.rotation.set(-0.17 + Math.sin(t * 0.53) * 0.04 + control.sy * h * 0.30 + e * 0.46, (-0.34 + Math.sin(t * 0.34) * 0.10 * (1 - h * 0.8) + control.sx * (0.10 + h * 0.50)) * (1 - e) + (1 - inn) * -1.6 + e * Math.PI * 2, (0.10 + Math.sin(t * 0.41) * 0.02) * (1 - e));
     for (const [n, k] of [['stickL', 0], ['stickR', 2.1]]) if (part[n]) part[n].quaternion.copy(rest[n].q).multiply(q.setFromEuler(e3.set(control.sy * 0.36 * h, control.sx * 0.36 * h, 0)));
     for (let i = 0; i < 4; i++) { const n = `btn${i}`, press = Math.max(0, Math.sin(t * 2.6 - i * 0.9)) ** 14 * h; if (part[n]) part[n].position.copy(rest[n].p).addScaledVector(rest[n].up, -0.045 * press); }
     for (const [n, k] of [['trigL', 0], ['trigR', 1.6]]) if (part[n]) part[n].position.copy(rest[n].p).setY(rest[n].p.y - Math.max(0, Math.sin(t * 1.3 + k)) ** 10 * 0.035 * h);
     glow.current.intensity = 0.8 + h * 3 + e * 20;
+    shade.current.position.set(g.position.x * 0.4 + 0.16, g.position.y - 0.5 * fit, -1.6); shade.current.scale.set(5.4 * fit * (1 + h * 0.06), 3.7 * fit * (1 + h * 0.06), 1); shade.current.material.opacity = 0.34 * inn * (1 - e) * (1 - h * 0.15); // the higher it floats, the softer it falls
   });
-  return <group ref={ref}><primitive object={root} /><pointLight ref={glow} position={[0, 0.5, 1.7]} color="#ffe2b0" distance={6} /></group>;
+  return <><mesh ref={shade} renderOrder={-1}><planeGeometry /><meshBasicMaterial map={soft} transparent depthWrite={false} toneMapped={false} fog={false} opacity={0} /></mesh><group ref={ref}><primitive object={root} /><pointLight ref={glow} position={[0, 0.5, 1.7]} color="#ffe2b0" distance={6} /></group></>;
 }
 const PARTS = ['controller', 'dpad', 'btn0', 'btn1', 'btn2', 'btn3', 'stickL', 'stickR', 'trigL', 'trigR'];
 
