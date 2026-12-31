@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { projects } from '../data/projects.js';
 
 /**
  * phase: entry -> entering -> world. `browse` is the plain fallback for browsers that cannot run the 3D world.
@@ -6,12 +7,13 @@ import { create } from 'zustand';
  */
 export const useStore = create((set, get) => ({
   phase: 'entry',
+  skip: false, // came in through "skip to projects"
   worldReady: false,
   loadProgress: 0,
   loadError: null,
   sound: false,
   panel: null, // { type: 'about' | 'skills' | 'project' | 'achievement' | 'experiment' | 'reel' | 'contact', id? }
-  menu: null, // 'map' | 'pause' | null
+  menu: null, // 'map' | 'pause' | 'settings' | 'help' | null
   prompt: null, // { label, id }
   toast: null, // { text, url?, key }
   location: null,
@@ -22,7 +24,10 @@ export const useStore = create((set, get) => ({
   hintsSeen: false,
 
   set,
-  enter: () => get().phase === 'entry' && set({ phase: 'entering' }),
+  enter: () => get().phase === 'entry' && set({ phase: 'entering', skip: false }),
+  /** Straight to the work: the first project opens at once, and the world loads behind it with him already at the arcade. */
+  skipToProjects: () => get().phase === 'entry' && set({ phase: 'entering', skip: true, panel: { type: 'project', id: projects[0].id } }),
+  leave: () => set({ phase: 'entry', worldReady: false, skip: false, panel: null, menu: null, prompt: null, toast: null, location: null, room: null, riding: false }),
   browse: () => set({ phase: 'browse', panel: null, menu: null, prompt: null }),
   openPanel: (panel) => set({ panel, menu: null }),
   closePanel: () => set({ panel: null }),

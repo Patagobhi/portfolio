@@ -10,7 +10,7 @@ import { locations, byId } from '../data/locations.js';
 import { coast, pathLines } from '../world/terrain.js';
 import SoundToggle from '../components/SoundToggle.jsx';
 import { Arrow, ArrowOut, Glyph, MenuLines } from '../components/Icons.jsx';
-import Panel, { Dialog } from './Panel.jsx';
+import { Dialog } from './Panel.jsx';
 import Minimap from './Minimap.jsx';
 
 /** Names a place as you arrive, then gets out of the way. */
@@ -78,13 +78,13 @@ function PauseMenu() {
 }
 
 export default function WorldUI() {
-  const menu = useStore((s) => s.menu), panel = useStore((s) => s.panel), toggle = useStore((s) => s.toggleMenu), touch = useMemo(isTouch, []), [delay] = useState(() => (fx.intro < 1 ? '2.2s' : '0s'));
+  const menu = useStore((s) => s.menu), toggle = useStore((s) => s.toggleMenu), touch = useMemo(isTouch, []), [delay] = useState(() => (fx.intro < 1 ? '2.2s' : '0s'));
   return (
     <div className={`hud${touch ? ' hud--touch' : ''}`} style={{ animationDelay: delay }}>
       <div className="hud-tools"><SoundToggle compact /><button className="chip-button" onClick={() => toggle('pause')} aria-label="Menu" title="Menu (Esc)"><MenuLines /></button></div>
       <PlaceName /><Prompt /><Toast /><Minimap />
       {touch ? <TouchControls /> : <Tutorial />}
-      {menu === 'map' && <MapMenu />}{menu === 'pause' && <PauseMenu />}{panel && <Panel />}
+      {menu === 'map' && <MapMenu />}{menu === 'pause' && <PauseMenu />}
     </div>
   );
 }

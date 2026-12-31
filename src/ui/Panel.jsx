@@ -1,6 +1,7 @@
 // The in-game information screen. Each object in the world opens exactly one of these.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../systems/store.js';
+import { calm } from '../systems/settings.js';
 import { profile } from '../data/profile.js';
 import { projects } from '../data/projects.js';
 import { achievements } from '../data/achievements.js';
@@ -15,7 +16,7 @@ import '../styles/content.css';
 /** Shared dialog behaviour: focus in, keep Tab inside, focus back out, play the closing animation before unmounting. */
 export function Dialog({ label, className = '', style, onClose, children, footer }) {
   const ref = useRef(), [leaving, setLeaving] = useState(false), done = useRef(false);
-  const close = () => { if (done.current) return; done.current = true; setLeaving(true); setTimeout(onClose, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200); };
+  const close = () => { if (done.current) return; done.current = true; setLeaving(true); setTimeout(onClose, calm() ? 0 : 200); };
   const latest = useRef(close); latest.current = close;
   useEffect(() => {
     const before = document.activeElement, el = ref.current; el.focus({ preventScroll: true });

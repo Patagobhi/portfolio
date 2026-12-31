@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { DoubleSide, ShaderMaterial, WebGLRenderTarget } from 'three';
 import { useStore } from '../systems/store.js';
 import { detectQuality } from '../systems/quality.js';
 import { ENTRY } from '../data/entry.js';
@@ -50,8 +51,15 @@ function Governor({ max }) {
   return null;
 }
 function DevCamera() { // look-dev only: window.__cam([x,y,z],[x,y,z],fov)
-  const camera = useThree((s) => s.camera);
-  useEffect(() => { window.__cam = (p, t, fov = 45) => { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...t); }; window.__cam(ENTRY.camera, ENTRY.target, ENTRY.fov); window.__shot = (w, h) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.createElement('canvas'), src = document.querySelector('.stage canvas'); c.width = w; c.height = h; requestAnimationFrame(() => { c.getContext('2d').drawImage(src, 0, 0, w, h); c.toBlob(done, 'image/webp', 0.86); }); }))); }, [camera]);
+  const { camera, scene, gl } = useThree();
+  useEffect(() => {
+    window.__depth = (w, h, far = 60) => { // nearness as a grey picture, for the parallax on the entry screen
+      const m = new ShaderMaterial({ side: DoubleSide, uniforms: { f: { value: far } }, vertexShader: 'varying float z; void main(){ vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\np=modelViewMatrix*p; z=-p.z; gl_Position=projectionMatrix*p; }', fragmentShader: 'varying float z; uniform float f; void main(){ gl_FragColor=vec4(vec3(clamp(10./(z+1.),0.,1.)),1.); }' });
+      const rt = new WebGLRenderTarget(w, h), hidden = []; scene.traverse((o) => { if (o.visible && (o.geometry?.isInstancedBufferGeometry || o.isPoints || o.isSkinnedMesh || o.material?.transparent)) { o.visible = false; hidden.push(o); } });
+      const bg = scene.background, fog = scene.fog; scene.overrideMaterial = m; gl.setRenderTarget(rt); gl.setClearColor(0, 1); gl.clear(); gl.render(scene, camera); const px = new Uint8Array(w * h * 4); gl.readRenderTargetPixels(rt, 0, 0, w, h, px); gl.setRenderTarget(null); scene.overrideMaterial = null; scene.background = bg; scene.fog = fog; hidden.forEach((o) => { o.visible = true; });
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w * 4; x++) im.data[y * w * 4 + x] = px[(h - 1 - y) * w * 4 + x]; g.putImageData(im, 0, 0); g.filter = 'blur(2px)'; g.drawImage(c, 0, 0); return new Promise((r) => c.toBlob(r, 'image/webp', 0.85));
+    };
+    window.__cam = (p, t, fov = 45) => { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...t); }; window.__cam(ENTRY.camera, ENTRY.target, ENTRY.fov); window.__shot = (w, h) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const c = document.createElement('canvas'), src = document.querySelector('.stage canvas'); c.width = w; c.height = h; requestAnimationFrame(() => { c.getContext('2d').drawImage(src, 0, 0, w, h); c.toBlob(done, 'image/webp', 0.86); }); }))); }, [camera, scene, gl]);
   return null;
 }
 
@@ -70,7 +78,7 @@ export default function WorldCanvas({ onReady }) {
     Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => {
       if (!live) return;
       world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders), ...doors.flatMap((d) => d.leaves.map((l) => l.col))]; indexColliders(world.colliders);
-      placeAt('plaza'); scooter.follow = false; park(2.5, 7.4, 0.7); setReady(true);
+      const { skip } = useStore.getState(); placeAt(skip ? 'arcade' : 'plaza'); if (!skip) { scooter.follow = false; park(2.5, 7.4, 0.7); } setReady(true);
     }).catch((e) => { console.error(e); if (live) set({ loadError: 'The world could not be loaded.' }); });
     return () => { live = false; };
   }, [quality, set]);

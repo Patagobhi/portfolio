@@ -1,6 +1,6 @@
 // Kits -> welded, quantised, meshopt-compressed GLB
 import { Document, Logger, NodeIO } from '@gltf-transform/core';
-import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { EXTMeshoptCompression, KHRMaterialsEmissiveStrength, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { weld, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { statSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { bake } from './bake.mjs';
 import { clamp } from '../../src/world/math.js';
 
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
-export const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+export const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization, KHRMaterialsEmissiveStrength]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 /** Tiling UVs live in roughly -16..48 metres; store them as 16-bit fractions of that range. The shader unpacks. */
 export const packUV = (uv) => Uint16Array.from(uv, (v) => Math.round(clamp((v + 16) / 64) * 65535));
 const b8 = (v) => Math.round(clamp(v) * 255);

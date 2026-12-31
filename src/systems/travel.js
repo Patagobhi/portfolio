@@ -2,6 +2,7 @@
 import gsap from 'gsap';
 import { byId } from '../data/locations.js';
 import { useStore } from './store.js';
+import { calm } from './settings.js';
 import { player, view, fx, world } from './runtime.js';
 import { emit } from './audio.js';
 import { scooter } from './scooter.js';
@@ -16,7 +17,7 @@ export function travelTo(id) {
   const s = useStore.getState();
   if (s.travelling || !byId[id]) return;
   s.set({ travelling: id, menu: null, panel: null, prompt: null }); emit('travel');
-  const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const quick = calm();
   gsap.timeline({ onComplete: () => s.set({ travelling: null }) })
     .to(fx, { portal: 1, duration: quick ? 0.15 : 0.5, ease: 'power2.in' })
     .add(() => { placeAt(id); s.set({ location: id }); })
