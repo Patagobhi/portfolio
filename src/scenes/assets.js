@@ -2,9 +2,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RGBAFormat, BufferAttribute, BufferGeometry, Matrix4 } from 'three';
 import { asset } from '../systems/asset.js';
+import { FILES as files } from '../systems/files.js';
 import { WORLD_HALF } from '../world/terrain.js';
 
-const files = ['character', 'plaza', 'flora', 'scenery', 'studio', 'arcade', 'machines', 'lab', 'hall', 'tower', 'climb', 'wheel', 'reel', 'scooter'];
 export const assets = {};
 const index = new Map();
 /** Look a model up by file and node name. Indexed at load, so it still works after the object joins the live scene. */

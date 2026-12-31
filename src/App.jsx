@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { useStore } from './systems/store.js';
 import { player, view, fx } from './systems/runtime.js';
 import { ENTRY } from './data/entry.js';
+import { asset } from './systems/asset.js';
 import { emit } from './systems/audio.js';
 import { calm, useSettings } from './systems/settings.js';
 import EntryScreen from './components/EntryScreen.jsx';
@@ -30,6 +31,13 @@ export default function App() {
     Promise.all([import('./scenes/WorldCanvas.jsx'), import('./ui/WorldUI.jsx')]).catch(() => set({ loadError: 'The 3D world could not be downloaded.' }));
     import('./scenes/assets.js').then((m) => m.loadAssets((p) => set({ loadProgress: p }))).catch(() => {});
   }, [phase, set]);
+
+  // While the title screen is quiet, the world's files are fetched into the browser cache, so the click has little left to wait for. Nothing is unpacked yet.
+  useEffect(() => {
+    if (phase !== 'entry' || LOOK || navigator.connection?.saveData) return; let live = true;
+    const t = setTimeout(async () => { try { const { FILES } = await import('./systems/files.js'); import('./scenes/WorldCanvas.jsx'); import('./ui/WorldUI.jsx'); for (const f of FILES) { if (!live) return; await (await fetch(asset(`/models/${f}.glb`), { priority: 'low' })).arrayBuffer(); } } catch { /* it will load on the click instead */ } }, 2600);
+    return () => { live = false; clearTimeout(t); };
+  }, [phase]);
 
   // The live camera starts in the exact pose of the still, he drops out of the light onto the plaza, and it glides in behind him.
   const onReady = useCallback(() => {
