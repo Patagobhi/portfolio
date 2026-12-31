@@ -3,7 +3,7 @@
 //  Leave a value empty ('') and the site shows a tidy "coming soon" state instead of a dead link.
 // ============================================================================================
 export const ITCH_IO_URL = '';           // [YOUR ITCH.IO PROFILE URL]   e.g. https://yourname.itch.io
-export const GITHUB_URL = '';            // [YOUR GITHUB URL]
+export const GITHUB_URL = 'https://github.com/Patagobhi'; // [YOUR GITHUB URL]
 export const LINKEDIN_URL = '';          // [YOUR LINKEDIN URL]
 export const YOUTUBE_URL = '';           // [YOUR YOUTUBE URL]
 export const EMAIL = '';                 // [YOUR EMAIL]                  plain address, no "mailto:"
