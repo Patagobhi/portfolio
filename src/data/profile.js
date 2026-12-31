@@ -1,6 +1,6 @@
 // Everything about you. Edit freely: no scene code depends on the wording.
 export const profile = {
-  siteName: 'SIMANT.EXE',
+  siteName: "Simant's Arcade",
   tagline: 'A little world. A lot of imagination.',
   first: 'Simant',
   last: 'Pandit',

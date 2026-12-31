@@ -1,4 +1,4 @@
-# SIMANT.EXE
+# Simant's Arcade
 
 *A little world. A lot of imagination.*
 

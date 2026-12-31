@@ -62,8 +62,8 @@ function paintName(c, w, h, k) {
     let s = Math.min(w * 0.27, h * 0.15); font(s); const wide = Math.max(g.measureText(profile.first).width, g.measureText(profile.last).width); if (wide > w * 0.82) { s *= (w * 0.82) / wide; font(s); }
     g.textAlign = 'center'; g.fillText(profile.first, w / 2, h * 0.115 + s * 0.74); g.fillStyle = RASP; g.fillText(profile.last, w / 2, h * 0.115 + s * 1.66);
   } else {
-    const text = `${profile.first} ${profile.last}`; let s = Math.min(w * 0.17, h * (h < 560 ? 0.255 : 0.34)); font(s); const wide = g.measureText(text).width; const most = h < 560 ? 0.6 : 0.68; if (wide > w * most) { s *= (w * most) / wide; font(s); }
-    const y = (h < 560 ? h * 0.05 : h * 0.105) + s * 0.8, full = g.measureText(text).width, left = (w - full) / 2; g.textAlign = 'left'; g.fillText(profile.first, left, y); g.fillStyle = RASP; g.fillText(profile.last, left + full - g.measureText(profile.last).width, y);
+    const text = `${profile.first} ${profile.last}`; let s = Math.min(w * 0.17, h * (h < 560 || w > h * 1.5 ? 0.2 : 0.34)); font(s); const wide = g.measureText(text).width; const most = h < 560 ? 0.6 : 0.68; if (wide > w * most) { s *= (w * most) / wide; font(s); }
+    const y = h * (h < 560 ? 0.05 : w > h * 1.5 ? 0.045 : 0.105) + s * 0.8, full = g.measureText(text).width, left = (w - full) / 2; g.textAlign = 'left'; g.fillText(profile.first, left, y); g.fillStyle = RASP; g.fillText(profile.last, left + full - g.measureText(profile.last).width, y);
   }
 }
 

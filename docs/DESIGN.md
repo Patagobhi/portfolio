@@ -1,4 +1,4 @@
-# SIMANT.EXE - design notes
+# Simant's Arcade - design notes
 
 ## 1. What the references actually do
 

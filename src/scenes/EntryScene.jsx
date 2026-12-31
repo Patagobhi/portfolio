@@ -103,8 +103,8 @@ function Controller({ nodes, control, still, focus }) {
   const q = useMemo(() => new Quaternion(), []), e3 = useMemo(() => new Euler(), []);
   useFrame(({ clock }, dt) => {
     const t = still ? 0 : clock.elapsedTime, f = control.fly, e = ease(f), tall = size.height > size.width, hh = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z, inn = ease(Math.min(1, control.in * 1.25)), g = ref.current;
-    const cy = tall ? -0.05 : -0.005, h = (control.hover += ((f || focus.on === self ? 1 : 0) - control.hover) * (1 - Math.exp(-6 * Math.min(dt, 0.05))));
-    const fit = Math.min(1.12, (hh * (tall ? 0.72 : 0.64)) / 2.5, (hh * camera.aspect * (tall ? 1.30 : 0.70)) / 3.4); g.scale.setScalar(fit * (0.6 + 0.4 * inn) * (1 + h * 0.03) * (1 + e * 1.1 + Math.max(0, f - 0.55) ** 2 * 26));
+    const cy = tall ? -0.05 : 0.015, h = (control.hover += ((f || focus.on === self ? 1 : 0) - control.hover) * (1 - Math.exp(-6 * Math.min(dt, 0.05))));
+    const fit = Math.min(2, (hh * (tall ? 1.30 : 1.152)) / 2.5, (hh * camera.aspect * (tall ? 1.84 : 0.95)) / 3.4); g.scale.setScalar(fit * (0.6 + 0.4 * inn) * (1 + h * 0.03) * (1 + e * 1.1 + Math.max(0, f - 0.55) ** 2 * 26));
     g.position.set(control.sx * 0.10, hh * cy + Math.sin(t * 0.8) * 0.05 - control.sy * 0.06 - (1 - inn) * 0.7 + e * hh * 0.12, f * 1.2 + h * 0.12);
     g.rotation.set(-0.17 + Math.sin(t * 0.53) * 0.04 + control.sy * h * 0.30 + e * 0.46, (-0.34 + Math.sin(t * 0.34) * 0.10 * (1 - h * 0.8) + control.sx * (0.10 + h * 0.50)) * (1 - e) + (1 - inn) * -1.6 + e * Math.PI * 2, (0.10 + Math.sin(t * 0.41) * 0.02) * (1 - e));
     for (const [n, k] of [['stickL', 0], ['stickR', 2.1]]) if (part[n]) part[n].quaternion.copy(rest[n].q).multiply(q.setFromEuler(e3.set(control.sy * 0.36 * h, control.sx * 0.36 * h, 0)));
