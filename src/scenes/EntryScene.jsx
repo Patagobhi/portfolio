@@ -74,13 +74,23 @@ function Thing({ node, d, i, control, still, focus }) {
   return <group ref={ref}><primitive object={object} /></group>;
 }
 
+/** The rubber of the grips: rows of tiny dimples, worked out from the position on the model, so there is no texture to download. */
+function dimple(m) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 g = vec2(vAt.x + vAt.z * .8, vAt.y) * GRAIN; g.x += .5 * mod(floor(g.y), 2.); vec2 c = fract(g) - .5; float r = dot(c, c), near = 1. - smoothstep(.25, .7, length(fwidth(g)));
+        float h = smoothstep(.05, .20, r) * near; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), a = cross(py, normal), b = cross(normal, px); float det = dot(px, a); normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * a + dFdy(h) * b) * .006); diffuseColor.rgb *= mix(1., .82 + .18 * h, near); }`.replace('GRAIN', '34.'));
+  };
+}
+
 /** The sculpted controller, turned a little so its depth shows. Touch it and it wakes up: it leans to the pointer, the sticks follow, the buttons ripple. */
 function Controller({ nodes, control, still, focus }) {
   const ref = useRef(), glow = useRef(), { size, camera } = useThree();
   const { root, part, rest } = useMemo(() => {
     const root = new Group(), part = {}, rest = {};
     for (const n of PARTS) { const o = nodes[n]; if (!o) continue; root.add(o); part[n] = o; rest[n] = { p: o.position.clone(), q: o.quaternion.clone(), up: new Vector3(0, 0, 1).applyQuaternion(o.quaternion) }; }
-    root.traverse((o) => { if (!o.isMesh) return; const m = o.material, name = m.name.replace('C_', ''); if (name === 'gloss' || name === 'bumper') o.material = new MeshPhysicalMaterial({ color: m.color, roughness: m.roughness, clearcoat: 1, clearcoatRoughness: name === 'gloss' ? 0.1 : 0.3 }); });
+    root.traverse((o) => { if (!o.isMesh) return; const m = o.material, name = m.name.replace('C_', ''); if (name === 'gloss' || name === 'bumper') o.material = new MeshPhysicalMaterial({ color: m.color, roughness: m.roughness, clearcoat: 1, clearcoatRoughness: name === 'gloss' ? 0.1 : 0.3 }); if (name === 'grip') dimple(m); });
     return { root, part, rest };
   }, [nodes]);
   const self = useMemo(() => ({ d: {}, radius: 1.75, ref }), []); useEffect(() => { focus.list.push(self); return () => { focus.list.splice(focus.list.indexOf(self), 1); }; }, [self, focus]);
@@ -112,7 +122,7 @@ function Stage({ control, onReady }) {
   });
   return (
     <>
-      <fog attach="fog" args={['#fbf6ee', 12.5, 24]} />
+      <fog attach="fog" args={['#f7f9ff', 12.5, 24]} />
       <directionalLight ref={key} color="#fff0dc" /><directionalLight position={[-6, -2, 4]} intensity={0.9} color="#7fa2ff" /><ambientLight intensity={0.12} />
       <Environment resolution={128} frames={1} environmentIntensity={0.62}><color attach="background" args={['#dfe3ff']} /><Lightformer intensity={5} position={[0, 5, 2]} rotation-x={Math.PI / 2} scale={[9, 5, 1]} /><Lightformer intensity={2.4} color="#ffd9c2" position={[6, 1, 3]} rotation-y={-1.2} scale={[4, 6, 1]} /><Lightformer intensity={2.2} color="#c4d4ff" position={[-6, 0, 3]} rotation-y={1.2} scale={[4, 6, 1]} /><Lightformer intensity={0.8} color="#5a4fb0" position={[0, -5, 0]} rotation-x={-Math.PI / 2} scale={[10, 8, 1]} /></Environment>
       <Controller nodes={nodes} control={control} still={still} focus={focus} />
