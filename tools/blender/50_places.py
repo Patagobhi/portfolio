@@ -152,14 +152,14 @@ def _(b):
             [b.box((0, y, .735), (1.78, h, .05), "#ffe6c4", PAINT, .014) for y, h in ((.07, .13), (.99, .08))]; [b.lathe((x * .76, 1.14, z * .6), [(.085, 0), (.085, .06), (.05, .10), (.065, .22), (.045, .34), (.045, .95), (.065, 1.05), (.05, 1.12), (.085, 1.18), (.085, 1.26)], "#ffe6c4", PAINT, 12) for x in (-1, 1) for z in (-1, 1)]
             b.lathe((-.45, 1.155, .50), [(.13, 0), (.14, .03), (.05, .04)], IRON, METAL, 16); b.lathe((-.45, 1.19, .50), [(.11, 0), (.11, .10), (.035, .10), (.035, .02)], "#ffc14d", CLOTH, 20); b.beam((-.35, 1.21, .56), (-.28, 1.16, .86), .08, .004, "#ffc14d", CLOTH, b=0); b.lathe((.48, 1.155, .55), [(.085, 0), (.085, .02), (.075, .03), (.072, .05), (.045, .085), (.012, .10), (.014, .12), (.001, .13)], BRASS, METAL, 16); b.soft((.1, 1.19, .42), (.34, .08, .24), .03, WD, WOOD, n=3)
 
-# ---- the climb: the six torn-off bits of island, each with its own shape, on exactly the ground the collider gives
+# ---- the climb: the six torn-off bits of island, each with its own shape, closed all round, on exactly the ground the collider gives
 @part("climb")
 def _(b):
     for k, s in enumerate(STEPS):
-        w, d = s["w"] / 2 + .07, s["d"] / 2 + .07; a = np.linspace(0, TAU, 720, endpoint=False); e = 4.2; r = 1 / ((np.abs(np.cos(a)) / w) ** e + (np.abs(np.sin(a)) / d) ** e) ** (1 / e) * (1 + .018 * n3(np.cos(a) * 3 + k * 9, np.sin(a) * 3, a * 0 + 3)); top = lambda a_, q: np.zeros_like(np.asarray(a_, float)); dep = 1.5 + .55 * ((k * 7) % 5) / 4
-        V, N_, U, col, F, flip = body(f"rock{k}", r, top, dep, 620, 20 + k * 3, 4, 120, 46); F = np.where(flip.reshape(-1, 3)[:, :1], F[:, ::-1], F); V2, N2, U2, C2, F2 = ground(r, top, 40, 4, None, k); p = Plant(k + 5); roots(p, r, top, 15, dep * 1.5, k + 2)
+        w, d = s["w"] / 2 + .05, s["d"] / 2 + .05; a = np.linspace(0, TAU, 720, endpoint=False); e = 8; r = 1 / ((np.abs(np.cos(a)) / w) ** e + (np.abs(np.sin(a)) / d) ** e) ** (1 / e) * (1 + .018 * n3(np.cos(a) * 3 + k * 9, np.sin(a) * 3, a * 0 + 3)); dep = 1.5 + .55 * ((k * 7) % 5) / 4
+        (V, N_, U, col, F), (V2, N2, U2, C2, F2) = chunk(f"rock{k}", r, dep, 620, 20 + k * 3)
         with b.at(s["x"], s["y"], s["z"], ry=math.degrees(s["ry"])):
-            b.add(V, N_, np.array(U), col * 1.1, STONE, [tuple(f) for f in F]); b.add(V2, N2, U2, C2, LEAF, F2); g = p.w; b.add(g["v"], g["n"], g["u"], np.array(g["c"]), BARK, g["f"])
+            b.add(V, N_, U, col * 1.1, STONE, [tuple(f) for f in F]); b.add(V2, N2, U2, C2, LEAF, F2)
             for i in range(118):
                 q = b.r.random() * TAU; R_ = float(np.interp(q / TAU * 720, np.arange(720), r)); u = b.r.uniform(.90, 1.0) if i < 42 else b.r.random() ** .5 * .88; tuft(b, math.cos(q) * R_ * u, -.02, math.sin(q) * R_ * u, b.r.uniform(.10, .24) * (1 if i < 42 else .5), 6 if i < 42 else 4, ("#0d6a66", b.r.choice(("#56d3b4", "#3fb59c", "#8fd08a"))))
             for i in range(3): q = b.r.random() * TAU; R_ = float(np.interp(q / TAU * 720, np.arange(720), r)) * .88; x, z = math.cos(q) * R_, math.sin(q) * R_; h = b.r.uniform(.14, .24); b.tube([(x, -.02, z), (x + .01, h, z)], .008, "#2f8f6a", LEAF, 4); b.ball((x + .01, h + .01, z), (.035, .02, .035), b.r.choice(("#ffc14d", "#ff8bc6", "#ffe6c4")), LEAF, 8)

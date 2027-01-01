@@ -1,7 +1,7 @@
 // The Sky Climb in motion: platforms that travel and turn, the sweeping arm, crystals, checkpoint flags and the prize at the top.
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, BoxGeometry, Color, InstancedMesh, MeshBasicMaterial, Object3D } from 'three';
+import { AdditiveBlending, BoxGeometry, Color, Group, InstancedMesh, MeshBasicMaterial, Object3D } from 'three';
 import { model } from '../scenes/assets.js';
 import { dress, Signs } from '../scenes/Place.jsx';
 import { moving } from '../scenes/shadows.js';
@@ -15,6 +15,8 @@ import { damp } from '../world/math.js';
 import { checks, collect, run, top, track } from './run.js';
 
 const L = byId.lab, part = (f, n) => dress(model(f, n)), TAU = Math.PI * 2;
+/** What the game moves is a holder, never the model itself: packing keeps each model's centre in its own position, and writing over that draws it somewhere other than its collider. */
+const held = (o) => new Group().add(o);
 const near = (d) => Math.hypot(player.x - top[0], player.z - top[2]) < d;
 
 /** The laboratory's own machine still turns behind the yard. */
@@ -28,7 +30,7 @@ function Gears() {
 function Movers() {
   const list = useMemo(() => steps.filter(moves).map((s) => {
     const [x, y, z] = place(s.x, s.y, s.z), yaw = YAW + s.ry, c = Math.cos(yaw), q = Math.sin(yaw), R = s.w / 2;
-    const m = { s, x, y, z, bx: x, by: y, bz: z, yaw, spin: 0, dx: 0, dy: 0, dz: 0, reach: s.w, obj: part('climb', s.turn ? `gear${s.i}` : `${s.kind}${s.i}`), contains: s.turn ? (px, pz) => Math.hypot(px - m.x, pz - m.z) < R : (px, pz) => { const dx = px - m.x, dz = pz - m.z; return Math.abs(dx * c - dz * q) < s.w / 2 + 0.06 && Math.abs(dx * q + dz * c) < s.d / 2 + 0.06; } };
+    const m = { s, x, y, z, bx: x, by: y, bz: z, yaw, spin: 0, dx: 0, dy: 0, dz: 0, reach: s.w, obj: held(part('climb', s.turn ? `gear${s.i}` : `${s.kind}${s.i}`)), contains: s.turn ? (px, pz) => Math.hypot(px - m.x, pz - m.z) < R : (px, pz) => { const dx = px - m.x, dz = pz - m.z; return Math.abs(dx * c - dz * q) < s.w / 2 + 0.06 && Math.abs(dx * q + dz * c) < s.d / 2 + 0.06; } };
     return m;
   }), []);
   useEffect(() => { world.movers.push(...list); return () => { world.movers = world.movers.filter((m) => !list.includes(m)); }; }, [list]);
@@ -47,7 +49,7 @@ function Movers() {
 
 /** A slow arm at shin height. Jump it, or it carries you off. */
 function Arms() {
-  const list = useMemo(() => steps.filter((s) => s.sweep).map((s) => ({ s, p: place(s.x, s.y, s.z), a: 0, obj: part('climb', 'arm') })), []), cool = useRef(0);
+  const list = useMemo(() => steps.filter((s) => s.sweep).map((s) => ({ s, p: place(s.x, s.y, s.z), a: 0, obj: held(part('climb', 'arm')) })), []), cool = useRef(0);
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05); cool.current -= dt; if (!near(45)) return;
     for (const m of list) {
@@ -59,7 +61,7 @@ function Arms() {
 }
 
 function Shards() {
-  const list = useMemo(() => steps.filter((s) => s.shard).map((s) => ({ s, p: place(s.x, s.y + 1.15 + (s.lift ?? 0), s.z), k: 1, obj: dress(model('climb', 'shard').clone(), { cast: false }) })), []);
+  const list = useMemo(() => steps.filter((s) => s.shard).map((s) => ({ s, p: place(s.x, s.y + 1.15 + (s.lift ?? 0), s.z), k: 1, obj: held(dress(model('climb', 'shard').clone(), { cast: false })) })), []);
   useFrame(({ clock }, dt) => {
     if (!near(60)) return; const t = clock.elapsedTime;
     for (const [i, m] of list.entries()) {
@@ -80,7 +82,7 @@ function Flags() {
 
 /** The great crystal over the summit, and the burst when you reach it. */
 function Goal() {
-  const N = 90, obj = useMemo(() => dress(model('climb', 'goal'), { cast: false }), []), o = useMemo(() => new Object3D(), []), seeds = useMemo(() => Array.from({ length: N }, () => [Math.random() * TAU, 2 + Math.random() * 5, 3 + Math.random() * 6, Math.random()]), []);
+  const N = 90, obj = useMemo(() => held(dress(model('climb', 'goal'), { cast: false })), []), o = useMemo(() => new Object3D(), []), seeds = useMemo(() => Array.from({ length: N }, () => [Math.random() * TAU, 2 + Math.random() * 5, 3 + Math.random() * 6, Math.random()]), []);
   const bits = useMemo(() => { const m = new InstancedMesh(new BoxGeometry(0.11, 0.11, 0.02), new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false }), N); ['#ffb84f', '#74ebe4', '#ff7dc4', '#fff2df'].forEach((c, k) => { for (let i = k; i < N; i += 4) m.setColorAt(i, new Color(c)); }); m.frustumCulled = false; m.visible = false; return m; }, []);
   useEffect(() => () => { bits.geometry.dispose(); bits.material.dispose(); bits.dispose(); }, [bits]);
   useFrame(({ clock }) => {
