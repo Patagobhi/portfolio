@@ -1,6 +1,8 @@
 // Blender exports in blender-projects/_export -> compressed files in public/models
 //   node tools/blender/finish-export.mjs [character] [reel] [entry] [scooter] [machines]
 import { statSync } from 'node:fs';
+import sharp from 'sharp';
+import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { resample, meshopt, mergeDocuments, prune, unpartition, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { io } from '../lib/export.mjs';
@@ -16,16 +18,23 @@ for (const name of want) {
     await doc.transform(weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
     await io.write('public/models/entry.glb', doc); console.log('entry.glb', Math.round(statSync('public/models/entry.glb').size / 1024), 'KB', root.listNodes().map((n) => n.getName()).join(' ')); continue;
   }
+  if (name === 'character') { // textured and skinned: pictures painted by 11_hero_paint.py
+    const clips = root.listAnimations().map((a) => a.getName()).sort();
+    if (`${clips}` !== 'Climb,Fall,Idle,Interact,Jog,Jump,Land,Look,Push,Ride,Run,Sit,Stop,Walk') throw new Error(`Unexpected clips: ${clips}`);
+    doc.createExtension(EXTTextureWebP).setRequired(true);
+    const picture = async (id, size, q) => doc.createTexture(id).setMimeType('image/webp').setURI(`${id}.webp`).setImage(await sharp(`blender-projects/_export/${id}.png`).resize(size, size, { kernel: 'lanczos3' }).webp({ quality: q, effort: 6 }).toBuffer());
+    const color = await picture('hero_color', 2048, 86), normal = await picture('hero_normal', 2048, 84), orm = await picture('hero_orm', 1024, 82);
+    for (const m of root.listMaterials()) if (/glow/i.test(m.getName())) m.setName('glow').setBaseColorFactor([0.1, 0.78, 0.9, 1]); else m.setName('hero').setBaseColorTexture(color).setNormalTexture(normal).setMetallicRoughnessTexture(orm).setOcclusionTexture(orm).setMetallicFactor(0).setRoughnessFactor(1);
+    for (const a of root.listAnimations()) for (const c of a.listChannels()) if (c.getTargetPath() === 'scale' || (c.getTargetPath() === 'translation' && c.getTargetNode().getName() !== 'hips')) c.dispose();
+    await doc.transform(resample(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }));
+    await io.write('public/models/character.glb', doc); console.log('character.glb', Math.round(statSync('public/models/character.glb').size / 1024), 'KB'); continue;
+  }
   for (const m of root.listMaterials()) m.setName(/glow/i.test(m.getName()) ? 'glow' : 'solid');
   for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
     const has = p.listSemantics();
     for (const need of ['COLOR_0', '_LIGHT', 'TEXCOORD_0']) if (!has.includes(need)) throw new Error(`${m.getName()} lost ${need} on export (has ${has})`);
   }
   if (name === 'scooter' || name === 'machines') for (const n of root.listNodes()) n.getMesh()?.setName(n.getName());
-  if (name === 'character') {
-    const clips = root.listAnimations().map((a) => a.getName()).sort();
-    if (`${clips}` !== 'Climb,Fall,Idle,Interact,Jog,Jump,Land,Look,Push,Ride,Run,Sit,Stop,Walk') throw new Error(`Unexpected clips: ${clips}`);
-  }
   await doc.transform(resample(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
   await io.write(`public/models/${name}.glb`, doc);
   console.log(`${name}.glb`, Math.round(statSync(`public/models/${name}.glb`).size / 1024), 'KB');

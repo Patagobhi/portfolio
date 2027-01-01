@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshLambertMaterial, RepeatWrapping, RGBAFormat } from 'three';
+import { AdditiveBlending, Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat } from 'three';
 import './atmosphere.js';
 import { noise3 } from '../world/math.js';
 
@@ -7,6 +7,7 @@ export const shared = {
   uTime: { value: 0 },
   uLamp: { value: 1 },
   uDetail: { value: null },
+  uRoom: { value: [1, 0.72, 0.46, 0] }, // soft light inside a building, colour and strength; outside it is 0
   uPlayer: { value: [0, 0, 0] },
   uFocus: { value: 0 }, // distance from camera to character; foliage inside it dissolves so he is never hidden
 };
@@ -89,6 +90,27 @@ export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = 
   };
   m.customProgramCacheKey = () => `solid-${sway}-${rim}-${fill}`;
   if (tint) m.color = new Color(tint);
+  return m;
+}
+
+/** The player: painted colour, fabric relief and roughness from his own pictures, a warm bounce so his face reads against the sunset, and a bright edge. */
+export function heroMaterial(src) {
+  const m = new MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap ?? src.roughnessMap, metalness: 0, roughness: 1, envMapIntensity: 0 });
+  m.normalScale.copy(src.normalScale); for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 8;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uRoom = shared.uRoom;
+    s.fragmentShader = 'uniform vec4 uRoom;\n' + s.fragmentShader.replace('#include <aomap_fragment>', `
+        float ao = texture2D(aoMap, vAoMapUv).r; vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = inverseTransformDirection(normalize(vViewPosition), viewMatrix); float facing = clamp(dot(wn, wv), 0., 1.);
+        reflectedLight.indirectDiffuse *= mix(vec3(.26, .16, .34), vec3(1.), ao);
+        reflectedLight.directDiffuse *= mix(.55, 1., ao);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.95, .64, .56) * .34 * (.55 + .45 * facing) * ao;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * uRoom.rgb * uRoom.a * (.62 + .38 * wn.y) * ao;`)
+      .replace('#include <opaque_fragment>', `
+        float fr = pow(1. - facing, 3.5);
+        outgoingLight += fr * ao * mix(vec3(.10, .12, .34), vec3(.95, .42, .22), smoothstep(-.3, .8, dot(wn, vec3(-.55, .35, -.6)))) * (.25 + diffuseColor.rgb);
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'hero';
   return m;
 }
 

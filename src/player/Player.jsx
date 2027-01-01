@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { AnimationMixer, LoopOnce, ShaderMaterial } from 'three';
+import { AnimationMixer, Color, LoopOnce, MeshBasicMaterial, ShaderMaterial } from 'three';
 import { assets } from '../scenes/assets.js';
-import { solidMaterial, glowMaterial } from '../scenes/materials.js';
+import { heroMaterial } from '../scenes/materials.js';
 import { player, view, input, world, fx } from '../systems/runtime.js';
 import { useStore, isBlocked } from '../systems/store.js';
 import { floorAt, resolve, ceilingAt, ledgeAt } from '../systems/collision.js';
@@ -18,7 +18,7 @@ import { Body } from './body.js';
 
 const JOG = 4.1, SPRINT = 7.4, GRAVITY = 21, FALL = 27, JUMP = 7.9, CRUISE = 8.4, DASH = 11.4, WHEEL = 0.107, COYOTE = 0.12, BUFFER = 0.13;
 
-// Metres covered by one full cycle of each clip. tools/blender/02_character.py builds the footwork from the same numbers, so a planted foot stays where it is.
+// Metres covered by one full cycle of each clip. tools/blender/12_hero_rig.py builds the footwork from the same numbers, so a planted foot stays where it is.
 const STRIDE = { Walk: 1.0, Jog: 2.05, Run: 3.3 };
 const HEAD = 1.62, CLIPS = ['Idle', 'Walk', 'Jog', 'Run', 'Jump', 'Fall', 'Land', 'Stop', 'Look', 'Interact', 'Climb', 'Sit', 'Ride', 'Push'], ONCE = new Set(['Jump', 'Land', 'Stop', 'Look', 'Interact']);
 
@@ -54,8 +54,8 @@ export default function Player() {
   const root = useRef(), lean = useRef(), state = useRef({ air: 0, buffer: 0, phase: 0, w: Object.fromEntries(CLIPS.map((n) => [n, n === 'Idle' ? 1 : 0])), foot: 0, place: 0, still: 0, look: 0, stop: 0, use: 0, high: 0 });
 
   const { rig, mixer, act, body } = useMemo(() => {
-    const rig = assets.character, solid = solidMaterial({ rim: 1.1, fill: 0.34 }), glow = glowMaterial({ boost: 1.6 });
-    rig.traverse((o) => { if (o.isMesh) { const g = o.material.name === 'glow' || o.material.userData.glow; o.material = g ? glow : solid; o.material.userData.glow = g; o.castShadow = true; o.receiveShadow = !g; o.frustumCulled = false; } });
+    const rig = assets.character, glow = new MeshBasicMaterial({ color: new Color(0.16, 1.5, 1.9) }); let skin = null;
+    rig.traverse((o) => { if (o.isMesh) { const g = o.material.name === 'glow' || o.material.userData.glow; if (g) o.material = glow; else if (!o.material.userData.hero) { skin ??= heroMaterial(o.material); skin.userData.hero = true; o.material = skin; } glow.userData.glow = true; o.castShadow = true; o.receiveShadow = !g; o.frustumCulled = false; } });
     const mixer = new AnimationMixer(rig), act = {};
     for (const c of assets.characterClips) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); act[c.name] = a; if (ONCE.has(c.name)) { a.setLoop(LoopOnce); a.clampWhenFinished = true; } }
     const body = new Body(rig); if (import.meta.env.DEV) window.__body = body;

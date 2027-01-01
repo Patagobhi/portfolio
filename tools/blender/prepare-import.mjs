@@ -16,9 +16,6 @@ import { Color } from 'three';
 const places = Object.fromEntries(['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'climb', 'wheel'].map((id) => [id, JSON.parse(readFileSync(`src/world/generated/${id}.json`))]));
 const OUT = 'blender-projects/_import';
 mkdirSync(OUT, { recursive: true });
-// The base sculpt comes from tools/models/character.mjs; Blender rigs, animates and exports the shipped file.
-const { buildCharacter } = await import('../models/character.mjs');
-await buildCharacter(`${OUT}/character.glb`, { raw: true });
 for (const f of readdirSync('public/models').filter((n) => n.endsWith('.glb') && n !== 'character.glb')) {
   const doc = await io.read(`public/models/${f}`);
   await doc.transform(dequantize({ pattern: /^(POSITION|NORMAL)$/ }));

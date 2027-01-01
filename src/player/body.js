@@ -15,7 +15,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Body {
   constructor(rig) {
     this.rig = rig; this.b = {}; rig.traverse((o) => { if (o.isBone) this.b[o.name.replace(/\W/g, '')] = o; });
-    this.feet = ['L', 'R'].map((s) => ({ s, off: 0, pitch: 0, roll: 0, h: 0 })); this.drop = 0; this.on = 0; this.head = { yaw: 0, pitch: 0 }; this.acc = 0; this.bob = 0; this.bv = 0; this.vy = 0; this.sp = 0;
+    this.feet = ['L', 'R'].map((s) => ({ s, off: 0, pitch: 0, roll: 0, h: 0 })); this.drop = 0; this.on = 0; this.head = { yaw: 0, pitch: 0 }; this.acc = 0; this.bob = 0; this.wink = 2; this.bv = 0; this.vy = 0; this.sp = 0;
     this.rest = bars(0, new Matrix4()).invert(); this.hold = [1, -1].map((m) => wrist(m).applyMatrix4(this.rest)); this.grip = 0; this.hands = 0;
     this.v = new Vector3(); this.t = new Vector3(); this.pole = new Vector3(); this.q = new Quaternion(); this.q2 = new Quaternion(); this.m = new Matrix4(); this.f = new Vector3(); this.r = new Vector3();
   }
@@ -62,6 +62,9 @@ export class Body {
     if (this.hands > 0.01 && player.climb) { const c = player.climb; for (const [s, k] of [['L', 1], ['R', -1]]) { t.set(c.ex, c.y1 + 0.05, c.ez).addScaledVector(r, 0.20 * k).addScaledVector(f, 0.05); this.pole.copy(r).multiplyScalar(k).addScaledVector(UP, -0.6).addScaledVector(f, -0.3).normalize(); reach(b[`arm${s}`], b[`fore${s}`], b[`hand${s}`], t, this.hands, this.pole); } }
     if (player.seat?.hands) for (const [s, i] of [['L', 0], ['R', 1]]) reach(b[`arm${s}`], b[`fore${s}`], b[`hand${s}`], t.copy(player.seat.hands[i]), 0.95);
     if (player.reach) { const p = player.reach; p.t += dt; const w = clamp(p.t / 0.28) * clamp((0.66 - p.t) / 0.24); boneAt(b.armR, v); t.set(p.x, p.y, p.z).sub(v); const d = t.length(); t.multiplyScalar(Math.min(0.42, d - 0.05) / d).add(v); if (t.clone().sub(v).dot(f) > 0) reach(b.armR, b.foreR, b.handR, t, w * 0.9); }
+
+    // ---- eyes: a blink every few seconds, now and then a double one ----
+    this.wink -= dt; if (this.wink < -0.19) this.wink = Math.random() < 0.18 ? 0.12 : 2.2 + Math.random() * 3.8; const open = this.wink > 0 ? 1 : 1 - Math.sin((-this.wink / 0.19) * Math.PI) ** 0.6 * 0.93; if (b.eyeL) b.eyeL.scale.y = b.eyeR.scale.y = open;
 
     // ---- head: eyes go where he is about to go, or to what he can use ----
     let yaw = clamp(spin * 0.075, -0.5, 0.5), pitch = 0; const aim = player.reach ?? world.focus;

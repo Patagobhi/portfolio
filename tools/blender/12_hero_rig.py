@@ -1,29 +1,55 @@
-"""Rigs, animates and exports the player. Run in Blender after 01_build_scene.py with ROOT defined.
+"""Rigs, animates and exports the player. Runs after 11_hero_paint.py with ROOT defined.
 Angles are degrees in the web's axes (x right, y up, z forward): leg/arm forward = -x, knee back = +x."""
-import bpy, os, math, json
+import bpy, os, math, json, sys
+import numpy as np
 from mathutils import Matrix, Vector, Euler
+sys.path.insert(0, os.path.join(ROOT, "tools", "blender"))
+from simkit import collection, coords, smooth, active
 
-IMP, OUT = os.path.join(ROOT, "blender-projects", "_import"), os.path.join(ROOT, "blender-projects", "_export")
-os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(ROOT, "blender-projects", "_export"); os.makedirs(OUT, exist_ok=True)
 C3 = Matrix.Rotation(math.radians(90), 3, "X"); b = lambda x, y, z: Vector((x, -z, y))
-colc, colr = bpy.data.collections["06_PLAYER_CHARACTER"], bpy.data.collections["07_ANIMATIONS_AND_RIG"]
-sc = bpy.context.scene; sc.render.fps = 30
+colc, colr = bpy.data.collections["CHARACTER_Simant"], collection("CHARACTER_Rig")
+sc = bpy.context.scene; sc.render.fps = 30; body = bpy.data.objects["CHR_Simant"]
+# joints, measured from the three-view sheet
+J = {"hips": (0, .80, 0), "chest": (0, 1.0, 0), "head": (0, 1.29, -.004), "armL": (.150, 1.185, 0), "foreL": (.300, 1.005, 0), "handL": (.430, .855, .008), "legL": (.090, .76, 0), "shinL": (.112, .435, .006), "footL": (.1235, .115, -.004), "eyeL": (.0665, 1.443, .135)}
+TAIL = {"hips": (0, .98, 0), "chest": (0, 1.27, 0), "head": (0, 1.70, -.004), "handL": (.505, .768, .012), "footL": (.1235, .05, .12), "eyeL": (.0665, 1.48, .135), "armL": J["foreL"], "foreL": J["handL"], "legL": J["shinL"], "shinL": J["footL"]}
+for D in (J, TAIL): D.update({k[:-1] + "R": (-v[0], v[1], v[2]) for k, v in list(D.items()) if k[-1] == "L"})
+PAR = {"chest": "hips", "head": "chest", "eyeL": "head", "eyeR": "head"}; [PAR.update({"arm" + s: "chest", "fore" + s: "arm" + s, "hand" + s: "fore" + s, "leg" + s: "hips", "shin" + s: "leg" + s, "foot" + s: "shin" + s}) for s in "LR"]
+ORDER = ["hips", "chest", "head", "eyeL", "eyeR"] + [x + s for s in "LR" for x in ("arm", "fore", "hand", "leg", "shin", "foot")]
+if "RIG_Simant" in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects["RIG_Simant"], do_unlink=True)
+arm = bpy.data.armatures.new("RIG_Simant"); rig = bpy.data.objects.new("RIG_Simant", arm); colr.objects.link(rig); active(rig); bpy.ops.object.mode_set(mode="EDIT")
+for n in ORDER: e = arm.edit_bones.new(n); e.head, e.tail = b(*J[n]), b(*TAIL[n]); e.parent = arm.edit_bones.get(PAR.get(n, "")); e.roll = 0
+bpy.ops.object.mode_set(mode="OBJECT")
 
-if "RIG_Simant" in bpy.data.objects and not globals().get("REBUILD"): rig, body = bpy.data.objects["RIG_Simant"], bpy.data.objects["CHR_Simant"]   # only the clips are rewritten
-else:
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(IMP, "character.glb"), merge_vertices=False, import_shading="NORMALS", bone_heuristic="TEMPERANCE", disable_bone_shape=True)
-    new = [o for o in bpy.data.objects if o not in before]
-    rig = next(o for o in new if o.type == "ARMATURE"); body = next(o for o in new if o.type == "MESH" and o.name.startswith("body"))
-    def move(o, c):
-        for k in list(o.users_collection): k.objects.unlink(o)
-        c.objects.link(o)
-    rig.name = rig.data.name = "RIG_Simant"; body.name = body.data.name = "CHR_Simant"
-    move(rig, colr); move(body, colc)
-    for o in new:
-        if o not in (rig, body): bpy.data.objects.remove(o, do_unlink=True)
-    for o in (body,):
-        for s in o.material_slots: s.material = bpy.data.materials["M_WindowGlow" if s.material.name.startswith("glow") else "M_PaintedSurface"]
+# ---- weights: every joint bends over a hand's breadth, hard things follow one bone --------------------------
+IDS = ["hoodie", "trousers", "pocket", "tee", "head", "neck", "ear", "hand", "hair", "brow", "lash", "white", "iris", "pupil", "glint", "cushion", "shell", "ring", "disc", "yoke", "clip", "band", "pad", "sole", "upper", "strap", "tab", "low", "tongue", "sock", "string", "tip", "eyelet", "bag", "panel", "screen", "bpocket", "bflap", "belt", "buckle", "web", "handle"]
+P = coords(body); n = len(P); pv = np.empty(n, np.float32); body.data.attributes["part"].data.foreach_get("value", pv); part = np.round(pv).astype(int); is_ = lambda *k: np.isin(part, [IDS.index(x) for x in k])
+Wt = {k: np.zeros(n) for k in ORDER}; L = P[:, 0] > 0; X, Y, Z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; Q = np.stack([X, Y, Z], 1); v3 = lambda k: np.array(J[k])
+def chain(m, k0, root, a, b_, c, wa, wb, w0):
+    """root -> k0 -> a second bone, for both sides. w0: how much of the first bone each point already has."""
+    A, B_, C_ = v3(a + "L"), v3(b_ + "L"), v3(c + "L"); d = (B_ - A) / np.linalg.norm(B_ - A); e = (C_ - B_) / np.linalg.norm(C_ - B_); mid = (d + e) / np.linalg.norm(d + e); t2 = smooth(-wb, wb, (Q - B_) @ mid) * w0
+    for s, side in (("L", L), ("R", ~L)): q = m & side; Wt[a + s][q] += (w0 - t2)[q]; Wt[b_ + s][q] += t2[q]
+    Wt[root][m] += (1 - w0)[m]; return t2
+def trunk(m, share=1.0):                                                                          # hips to chest, up the torso
+    c = smooth(.86, 1.07, Y) * share; Wt["chest"][m] += c[m]; Wt["hips"][m] += (share - c)[m] if np.ndim(share) else (1 - c)[m]
+m = is_("hoodie"); d1 = (v3("foreL") - v3("armL")); d1 /= np.linalg.norm(d1); along = (Q - v3("armL")) @ d1; out = X - np.where(Y > 1.085, .142 + (Y - 1.085) * .24, .142 + (1.085 - Y) * .55)
+w0 = smooth(-.040, .050, out) * smooth(-.055, .035, along); w0 = np.where(Y < 1.0, np.maximum(w0, smooth(.0, .02, out)), w0); chain(m, None, "hips", "arm", "fore", "hand", 0, .050, w0); Wt["hips"][m] = 0; c = smooth(.86, 1.07, Y); Wt["chest"][m] += ((1 - w0) * c)[m]; Wt["hips"][m] += ((1 - w0) * (1 - c))[m]
+m = is_("web", "bag", "panel", "screen", "bpocket", "bflap", "belt", "buckle", "handle", "string", "tip", "eyelet"); Wt["chest"][m] = 1; m = is_("web"); c = smooth(.80, .98, Y); Wt["chest"][m] = c[m]; Wt["hips"][m] = (1 - c)[m]
+m = is_("trousers"); w0 = smooth(.835, .700, Y); chain(m, None, "hips", "leg", "shin", "foot", 0, .062, w0); near = m & (Y > .66) & (X < .045); mixn = (.5 - .5 * smooth(0, .045, X))                                      # the two legs share the seam between them
+for a in ("leg",): l, r = Wt[a + "L"].copy(), Wt[a + "R"].copy(); Wt[a + "L"][near] = np.where(L, l * (1 - mixn), r * mixn)[near]; Wt[a + "R"][near] = np.where(L, l * mixn, r * (1 - mixn))[near]
+m = is_("pocket"); [Wt["leg" + s].__setitem__(m & q, 1) for s, q in (("L", L), ("R", ~L))]; m = is_("tee"); Wt["hips"][m] = 1
+m = is_("sole", "upper", "strap", "tab", "low", "tongue"); [Wt["foot" + s].__setitem__(m & q, 1) for s, q in (("L", L), ("R", ~L))]; m = is_("sock"); t = smooth(.20, .15, Y)
+for s, q in (("L", L), ("R", ~L)): Wt["foot" + s][m & q] = t[m & q]; Wt["shin" + s][m & q] = (1 - t)[m & q]
+m = is_("hand"); d2 = v3("handL") - v3("foreL"); d2 /= np.linalg.norm(d2); t = smooth(-.022, .022, (Q - v3("handL")) @ d2)
+for s, q in (("L", L), ("R", ~L)): Wt["hand" + s][m & q] = t[m & q]; Wt["fore" + s][m & q] = (1 - t)[m & q]
+m = is_("neck"); t = smooth(1.24, 1.32, Y); Wt["head"][m] = t[m]; Wt["chest"][m] = (1 - t)[m]; Wt["head"][is_("head", "ear", "hair", "brow", "cushion", "shell", "ring", "disc", "yoke", "clip", "band", "pad")] = 1
+m = is_("lash", "white", "iris", "pupil", "glint"); [Wt["eye" + s].__setitem__(m & q, 1) for s, q in (("L", L), ("R", ~L))]
+total = sum(Wt.values()); assert total.min() > .5, "a point without a bone"; body.vertex_groups.clear()
+for k in ORDER:
+    g = body.vertex_groups.new(name=k); w = Wt[k] / total
+    for i in np.nonzero(w > .004)[0]: g.add([int(i)], float(w[i]), "REPLACE")
+for md in list(body.modifiers): body.modifiers.remove(md)
+md = body.modifiers.new("Rig", "ARMATURE"); md.object = rig; body.parent = rig; bpy.ops.object.select_all(action="DESELECT")
 rig.data.display_type = "STICK"; rig.show_in_front = True
 
 # ---- animation ---------------------------------------------------------------------------------------
@@ -36,12 +62,14 @@ def set_pose(p, frame, last={}):
         if frame > 0 and pb.name in last and last[pb.name].dot(q) < 0: q.negate()
         last[pb.name] = q.copy(); pb.rotation_quaternion = q; pb.keyframe_insert("rotation_quaternion", frame=frame, group=pb.name)
     h = rig.pose.bones["hips"]; h.location = REST["hips"].transposed() @ b(*p.get("move", (0, 0, 0))); h.keyframe_insert("location", frame=frame, group="hips")
+FAR = {}
 def clip(name, frames, fn, step=1):
+    REACHED.clear()
     a = bpy.data.actions.new(name); a.use_fake_user = True
     if not rig.animation_data: rig.animation_data_create()
     rig.animation_data.action = a
     for f in range(0, frames + 1, step): set_pose(fn(f / frames), f)
-    a.use_frame_range = True; a.frame_start, a.frame_end = 0, frames
+    FAR[name] = round(max(REACHED, default=0), 3); a.use_frame_range = True; a.frame_start, a.frame_end = 0, frames
     return a
 sin = lambda t: math.sin(t * math.tau); cos = lambda t: math.cos(t * math.tau)
 ease = lambda t: t * t * (3 - 2 * t); mixp = lambda A, B, t: {k: tuple(x + (y - x) * t for x, y in zip(A.get(k, (0, 0, 0)), B.get(k, (0, 0, 0)))) for k in {*A, *B}}
@@ -54,8 +82,8 @@ def track(keys):
     return fn
 
 # ---- riding the scooter: hands and feet are pinned to it, elbows and knees are solved -------------------
-J = {"hips": (0, .74, 0), "chest": (0, .94, 0), "head": (0, 1.21, 0), "armL": (.165, 1.11, 0), "foreL": (.32, .93, 0), "handL": (.455, .775, .01), "legL": (.095, .7, 0), "shinL": (.115, .4, .005), "footL": (.12, .11, -.01)}
-J = {k: Vector(v) for k, v in J.items()}; J.update({k[:-1] + "R": Vector((-v.x, v.y, v.z)) for k, v in list(J.items()) if k[-1] == "L"})
+J = {k: Vector(v) for k, v in J.items()}
+ANKLE, HEEL, BALL = .115, -.085, .158                                                             # ankle height over the sole, and where the foot rolls, from the mesh
 DECK = .139; GRIP = Vector((.215, .965, .253))                                              # measured from tools/models/scooter.mjs
 rot = lambda x=0, y=0, z=0: Euler([math.radians(v) for v in (x, y, z)], "XYZ").to_matrix()
 def basis(d, side):
@@ -68,7 +96,7 @@ def limb(A, B, C, start, goal, pole0, pole):                                    
 def rider(hip, lean, footR, pitchR=0, twist=0, look=0, sway=0):
     """hip: (x, y, z) of the pelvis; footR: ankle of the kicking foot; everything in the scooter's own space."""
     H = Vector(hip); G = {"hips": rot(lean * .35, twist, sway)}; G["chest"] = rot(lean, twist * .3, sway * .4); G["head"] = rot(lean * .12 + look, 0, 0)
-    at = lambda b, par, o: o + G[par] @ (J[b] - J[par]); chest = at("chest", "hips", H); ank = {"L": Vector((.028, DECK + .104, .105)), "R": Vector(footR)}; yaw = {"L": 14, "R": -26 if footR[1] > .2 else -6}
+    at = lambda b, par, o: o + G[par] @ (J[b] - J[par]); chest = at("chest", "hips", H); ank = {"L": Vector((.028, DECK + ANKLE, .100)), "R": Vector(footR)}; yaw = {"L": 14, "R": -26 if footR[1] > .2 else -6}
     for s, m in (("L", 1), ("R", -1)):
         hand = Vector((-.10 * m, -.42, .9)).normalized(); wrist = Vector((GRIP.x * m, GRIP.y + .022, GRIP.z)) - hand * .105
         G["arm" + s], G["fore" + s] = limb("arm" + s, "fore" + s, "hand" + s, at("arm" + s, "chest", chest), wrist, Vector((0, 0, -1)), Vector((.75 * m, -.45, -.5)))
@@ -77,19 +105,17 @@ def rider(hip, lean, footR, pitchR=0, twist=0, look=0, sway=0):
         G["foot" + s] = rot(pitchR if s == "R" else 0, yaw[s], 0)
     par = {"chest": "hips", "head": "chest"}; [par.update({"arm" + s: "chest", "fore" + s: "arm" + s, "hand" + s: "fore" + s, "leg" + s: "hips", "shin" + s: "leg" + s, "foot" + s: "shin" + s}) for s in "LR"]
     p = {k: (G[par[k]].transposed() @ g if k in par else g) for k, g in G.items()}; p["move"] = tuple(H - J["hips"]); return p
-STAND = (-.028, DECK + .104, -.17)
+STAND = (-.028, DECK + ANKLE, -.175)
 def ride(t):
-    br = sin(t); return rider((.004 * sin(t + .2), .806 + .007 * br, -.075), 15 + 1.2 * br, STAND, 0, 6, -10 + 1.5 * sin(t - .1))
-KICK = [(0, STAND, 0), (.10, (-.15, .27, .02), -8), (.20, (-.165, .125, .20), -14), (.32, (-.165, .108, .0), 0), (.46, (-.165, .118, -.26), 16), (.54, (-.16, .17, -.42), 48), (.68, (-.14, .33, -.47), 58), (.86, (-.09, .33, -.26), 22), (1, STAND, 0)]
+    br = sin(t); return rider((.004 * sin(t + .2), .872 + .007 * br, -.075), 15 + 1.2 * br, STAND, 0, 6, -10 + 1.5 * sin(t - .1))
+KICK = [(0, STAND, 0), (.10, (-.15, .281, .02), -8), (.20, (-.168, .137, .20), -14), (.32, (-.168, .119, .0), 0), (.46, (-.168, .129, -.26), 16), (.54, (-.162, .181, -.42), 48), (.68, (-.142, .342, -.47), 58), (.86, (-.09, .342, -.26), 22), (1, STAND, 0)]
 def push(t):
     for (a, A, pa), (c, B, pb) in zip(KICK, KICK[1:]):
         if t <= c: k = (t - a) / (c - a); foot = tuple(x + (y - x) * k for x, y in zip(A, B)); pitch = pa + (pb - pa) * k; break
     w = math.sin(math.pi * min(1, t / .62)) ** 2 if t < .62 else 0
-    return rider((.030 * w, .806 - .105 * w, -.075 + .05 * w), 15 + 17 * w, foot, pitch, 6 - 10 * w, -10 - 8 * w, -3 * w)
+    return rider((.030 * w, .872 - .112 * w, -.075 + .05 * w), 15 + 17 * w, foot, pitch, 6 - 10 * w, -10 - 8 * w, -3 * w)
 # ---- on foot: the feet are placed first, hips and knees are solved from them -------------------------------
 # A planted foot travels back at exactly the ground's speed, rolling heel, flat, toe; so whoever plays the clip at speed / stride sees no sliding.
-PAR = {"chest": "hips", "head": "chest"}; [PAR.update({"arm" + s: "chest", "fore" + s: "arm" + s, "hand" + s: "fore" + s, "leg" + s: "hips", "shin" + s: "leg" + s, "foot" + s: "shin" + s}) for s in "LR"]
-ANKLE, HEEL, BALL = .104, -.075, .165                                                              # ankle height over the sole, and where the foot rolls, from the mesh
 deg = lambda M: tuple(math.degrees(v) for v in M.to_euler("XYZ"))
 REACHED = []
 def legs(p, H, hips, feet):
@@ -101,7 +127,11 @@ def legs(p, H, hips, feet):
     return p
 STANCE = {"L": (Vector((.108, ANKLE, .035)), 0, 9), "R": (Vector((-.118, ANKLE, -.045)), 0, 14)}
 def plant(p, feet=STANCE):                                                                       # keep the body of a pose, stand it on its feet
-    H = J["hips"] + Vector(p.get("move", (0, 0, 0))); return legs(dict(p), H, rot(*p.get("hips", (0, 0, 0))), feet)
+    p = dict(p)
+    while True:                                                                                  # a wide stance brings the hips down until both legs reach the ground
+        n = len(REACHED); q = legs(dict(p), J["hips"] + Vector(p.get("move", (0, 0, 0))), rot(*p.get("hips", (0, 0, 0))), feet)
+        if max(REACHED[n:]) < .985: return q
+        del REACHED[n:]; x, y, z = p.get("move", (0, 0, 0)); p["move"] = (x, y - .002, z)
 def idle(t):                                                                                     # two breaths and one slow shift of weight; the feet never move
     br, s = sin(2 * t), sin(t)
     return plant({"move": (-.010 + .011 * s, -.022 + .0035 * br, -.004), "hips": (1, 3 + 1.5 * s, -1.0 - 1.1 * s), "chest": (1.8 - 1.5 * br, -2 - 1.2 * sin(t - .06), 1.0 + 1.3 * s), "head": (-2.4 + 1.1 * sin(2 * t - .10), 2.5 * sin(t + .2), .4 - .8 * s),
@@ -149,12 +179,12 @@ def look(t):                                                                    
     return plant(add(B, {"hips": (0, 5 * l - 6 * r, -1.5 * l + 1.5 * r), "chest": (-2 * r, 12 * l - 13 * r, 0), "head": (-3 * l - 8 * r, 32 * l - 34 * r, -3 * l + 3 * r), "armR": (-92 * r, 0, -6 * r), "foreR": (-98 * r, 0, 26 * r), "handR": (-8 * r, 0, 10 * r), "move": (.006 * l - .006 * r, 0, 0)}))
 REACH = add(START, {"move": (0, -.02, .03), "hips": (4, 10, 0), "chest": (8, 16, 0), "head": (2, -16, 0), "armR": (-74, 0, -18), "foreR": (-12, 0, 4), "handR": (-12, 0, 0), "armL": (16, 0, 0), "foreL": (-14, 0, 0)})
 WIND = add(START, {"hips": (0, -4, 0), "chest": (-1, -7, 0), "armR": (10, 0, 0), "foreR": (-22, 0, 0)})
-SKID = {"move": (0, -.075, -.04), "hips": (-9, 14, 0), "chest": (15, -8, 0), "head": (-3, -4, 0), "armL": (-30, 0, 2), "foreL": (-32, 0, 6), "armR": (22, 0, 4), "foreR": (-36, 0, -6), "legL": (-40, 0, 4), "shinL": (24, 0, 0), "footL": (4, 10, 0), "legR": (-14, 0, -5), "shinR": (52, 0, 0), "footR": (-24, -6, 0)}
+SKID = {"move": (0, -.112, -.04), "hips": (-9, 14, 0), "chest": (15, -8, 0), "head": (-3, -4, 0), "armL": (-30, 0, 2), "foreL": (-32, 0, 6), "armR": (22, 0, 4), "foreR": (-36, 0, -6), "legL": (-40, 0, 4), "shinL": (24, 0, 0), "footL": (4, 10, 0), "legR": (-14, 0, -5), "shinR": (52, 0, 0), "footR": (-24, -6, 0)}
 HANG = {"move": (0, .02, -.02), "hips": (-4, 0, 0), "chest": (-6, 0, 0), "head": (-26, 0, 0), "armL": (-158, 0, 34), "foreL": (-14, 0, 0), "handL": (24, 0, 0), "armR": (-158, 0, -34), "foreR": (-14, 0, 0), "handR": (24, 0, 0), "legL": (-26, 0, 4), "shinL": (52, 0, 0), "footL": (22, 0, 0), "legR": (4, 0, -4), "shinR": (34, 0, 0), "footR": (28, 0, 0)}
 PULL = {"move": (0, -.02, .02), "hips": (24, 0, 0), "chest": (20, 0, 0), "head": (-28, 0, 0), "armL": (-40, 0, 16), "foreL": (-92, 0, 0), "handL": (58, 0, 0), "armR": (-40, 0, -16), "foreR": (-92, 0, 0), "handR": (58, 0, 0), "legL": (-98, 0, 14), "shinL": (104, 0, 0), "footL": (0, 0, 0), "legR": (6, 0, -4), "shinR": (40, 0, 0), "footR": (30, 0, 0)}
 MOUNT = add(CROUCH, {"armL": (-46, 0, 0), "armR": (-42, 0, 0), "chest": (8, 0, 0)})
 def sit(t):                                                                                      # hands on the bar across the cabin, eyes on the view
-    br = sin(t); return {"move": (0, -.33 + .004 * br, -.03), "hips": (-6, 0, 0), "chest": (6 - 1.4 * br, 4 * sin(t + .1), 0), "head": (-3 + 1.2 * sin(t - .1), 20 * sin(t + .2), 2 * br), "armL": (-34, 0, -24), "foreL": (-44, 0, 10), "handL": (6, 0, 0), "armR": (-34, 0, 24), "foreR": (-44, 0, -10), "handR": (6, 0, 0),
+    br = sin(t); return {"move": (0, -.39 + .004 * br, -.03), "hips": (-6, 0, 0), "chest": (6 - 1.4 * br, 4 * sin(t + .1), 0), "head": (-3 + 1.2 * sin(t - .1), 20 * sin(t + .2), 2 * br), "armL": (-34, 0, -24), "foreL": (-44, 0, 10), "handL": (6, 0, 0), "armR": (-34, 0, 24), "foreR": (-44, 0, -10), "handR": (6, 0, 0),
         "legL": (-84, 0, 5), "shinL": (82 + 3 * br, 0, 0), "footL": (4, 6, -4), "legR": (-84, 0, -5), "shinR": (78 - 3 * br, 0, 0), "footR": (6, -6, 4)}
 DUG = {"L": (Vector((.100, .118, .275)), -13, 4), "R": (Vector((-.105, .165, -.185)), 36, 8)}
 def stop(t):                                                                                     # heels in, then one short step back under him
@@ -181,7 +211,6 @@ def export():
     bpy.ops.object.select_all(action="DESELECT")
     for o in (rig, body): o.hide_set(False); o.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "character.glb"), export_format="GLB", use_selection=True, use_active_scene=True, export_attributes=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False,
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "character.glb"), export_format="GLB", use_selection=True, use_active_scene=True, export_attributes=False, export_vertex_color="NONE", export_image_format="NONE",
                               export_animations=True, export_animation_mode="ACTIONS", export_optimize_animation_size=True, export_materials="EXPORT", export_yup=True, export_extras=False)
-export()
-rig.rotation_mode = "XYZ"
+export(); result = {"stretch": FAR}; print("RIGGED", result, [a.name for a in clips], flush=True)
