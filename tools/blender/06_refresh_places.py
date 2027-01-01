@@ -26,11 +26,7 @@ def collection(name, parent=buildings):
     return c
 for n in ("BLD_SunsetWheel", "BLD_SkyClimb"): collection(n)
 world = lambda x, y, z, yaw=0: Matrix.Translation(b(x, y, z)) @ Matrix.Rotation(yaw, 4, "Z")   # a web position and heading in Blender's axes
-# source meshes of the plants and rocks: same objects, new shapes
-for o in load("flora"):
-    t = bpy.data.objects.get("SRC_" + o.name.split(".")[0])
-    if t and o.type == "MESH": t.data = o.data
-    bpy.data.objects.remove(o, do_unlink=True)
+# plants, flowers and rocks: their source objects (SRC_) come from 70_assemble.py; here they are only planted
 for l in layout["locations"]:
     c = bpy.data.collections.get(TITLE[l["id"]]) or bpy.data.collections[NEW[l["id"]]]
     for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
@@ -77,8 +73,9 @@ for o in load("terrain"):
     for p in o.data.polygons: p.use_smooth = True
     t.data = o.data; bpy.data.objects["VEG_IslandGrass"].data = o.data; bpy.data.objects.remove(o, do_unlink=True)
 for k, v in layout["instances"].items():
-    c = bpy.data.collections.get("VEG_" + k) or bpy.data.collections.get("ROCK_" + k); src = bpy.data.objects.get("SRC_" + k)
-    if not c or not src: continue
+    src = bpy.data.objects.get("SRC_" + k)
+    if not src: print("no source for", k); continue
+    c = bpy.data.collections.get("VEG_" + k) or bpy.data.collections.get("ROCK_" + k) or (collection("ROCK_" + k, bpy.data.collections["05_ENVIRONMENT_PROPS"]) if k.startswith(("rock", "slab")) else collection("VEG_" + k, bpy.data.collections["04_VEGETATION"]))
     for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
     for i in range(0, len(v), 5): x, y, z, yaw, s = v[i:i + 5]; o = bpy.data.objects.new(f"{k}_{i // 5:03d}", src.data); o.location = b(x, y, z); o.rotation_euler = (0, 0, yaw); o.scale = (s, s, s); c.objects.link(o)
 # the scooter, assembled and parked in the plaza next to him

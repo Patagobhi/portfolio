@@ -59,23 +59,23 @@ The sky shader and the text draw first without Three.js; the entry objects and t
 
 No Tripo and no paid modelling service. Buildings, plants and props are modelled as code and built offline by `npm run assets`:
 planks with bent, bevelled, jittered edges; shingles laid one at a time over a curved roof profile; rocks carved from
-displaced spheres by clipping planes; trees made from hundreds of leaf cards with spherical normals; a character sculpted as a
-signed-distance field, meshed and smooth-skinned to a skeleton.
+displaced spheres by clipping planes. The character, the workshop, trees, flowers, mountains and floating islands are modelled in Blender by the scripts in `tools/blender/`.
 
 Every mesh then goes through a **voxel light baker**: ambient occlusion and the warm glow of each window and lantern are
 ray-marched per vertex and stored in vertex colours. Result: one real-time shadow light, no real-time point lights, and
 one or two draw calls per building.
 
 **Blender** holds the assembled project, `blender-projects/simant-exe.blend`, organised under `SIMANT_EXE` in the collections
-`01_WORLD_ENVIRONMENT` to `11_EXPORT_ASSETS`. It owns the character (mesh, rig and the Idle, Walk, Run, Jump, Land, Ride and Push actions),
-the gameplay-reel cinema, and the controller and objects of the entry screen (scene `ENTRY_Objects`). The scripts in `tools/blender/` rebuild each part.
-The controller on the title screen has its own file, `blender-projects/controller.blend`, built by `07_controller.py`. It replaces the older one still in `ENTRY_Objects`.
+`01_WORLD_ENVIRONMENT` to `18_INTERACTIVE`. It holds the character (mesh, rig and fourteen actions), the workshop as separate pieces that can be moved
+(`14_ROOM_ARCHITECTURE` to `17_ROOM_PROPS`), plants, mountains and islands, the gameplay-reel cinema, and the controller and treasures of the entry screen (scene `ENTRY_Objects`).
+The scripts in `tools/blender/` rebuild each part, and `70_assemble.py` puts them all together.
+The controller on the title screen is edited in its own file, `blender-projects/controller.blend`, built by `07_controller.py`.
 The scooter and the game cabinets start in `tools/models/` and are finished in Blender by `09_props.py`.
-Buildings and plants are edited in `tools/models/`, not in Blender: the `.blend` imports them for layout, lighting and renders.
+Building shells are edited in `tools/models/`, not in Blender: the `.blend` imports them for layout, lighting and renders.
 
 **Keeping it smooth.** The sun's shadow map has two layers (`src/scenes/shadows.js`): what stands still is drawn only when the sun's frame moves,
 what moves is drawn every frame. Mark anything new that moves with `userData={moving}`. The world is drawn once behind the loading screen, so
-nothing is compiled during play. Behind an open window only every fourth frame is drawn. `__profile` and `__tour` measure frames in development.
+nothing is compiled during play. If the browser drops the graphics context, `src/systems/graphics.js` waits for it and the world is built again where he stood. Behind an open window only every fourth frame is drawn. `__profile` and `__tour` measure frames in development.
 
 ## 5. Assets
 
