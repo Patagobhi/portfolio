@@ -32,7 +32,7 @@ function leaves(count) {
 
 /** kind 0: a firefly with a home among the flowers. kind 1: dust that travels with the camera. */
 function motes(count) {
-  const r = rng(88), homes = ['flowersA', 'flowersB', 'mushrooms', 'bushTeal'].flatMap((t) => { const a = assets.ground.instances[t] ?? [], out = []; for (let i = 0; i < a.length; i += 5) out.push([a[i], a[i + 1], a[i + 2]]); return out; });
+  const r = rng(88), homes = ['daisyA', 'lupinA', 'lupinB', 'bellsA', 'mushrooms', 'bushTeal'].flatMap((t) => { const a = assets.ground.instances[t] ?? [], out = []; for (let i = 0; i < a.length; i += 5) out.push([a[i], a[i + 1], a[i + 2]]); return out; });
   const p = [], s = []; for (let i = 0; i < count; i++) { const dust = i % 5 > 2; if (dust) p.push(r() * 30, r() * 9, r() * 30); else { const h = homes[Math.floor(r() * homes.length)]; p.push(h[0], h[1] + r.range(0.35, 1.5), h[2]); } s.push(r(), r(), r(), dust ? 1 : 0); }
   const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(p, 3)); g.setAttribute('aSeed', new Float32BufferAttribute(s, 4));
   return [g, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: shared.uTime },

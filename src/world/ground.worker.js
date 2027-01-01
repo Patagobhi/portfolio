@@ -57,6 +57,8 @@ self.onmessage = () => {
     });
   }
   for (const l of locations) if (l.id === 'lab' || l.id === 'tower' || l.id === 'wheel') splat(l.x, l.z, 10, (q, x, z) => { if (Math.hypot(x - l.x, z - l.z) < ({ lab: 9.8, wheel: 8.9 }[l.id] ?? 7.8)) surface[q * 4 + 2] = 0; });
+  // grass stands a little shorter round a flower, so blossoms look out of it and their feet stay in it
+  for (const [type, v] of Object.entries(instances)) if (/daisy|cups|cosmos|poppy|lupin|bells/.test(type)) for (let i = 0; i < v.length; i += 5) splat(v[i], v[i + 2], 0.75, (q, x, z) => { surface[q * 4 + 2] = Math.min(surface[q * 4 + 2], 255 * (0.46 + 0.54 * clamp(Math.hypot(x - v[i], z - v[i + 2]) / 0.75))); });
   const light = new Uint8Array(N * N * 4);
   for (let q = 0; q < N * N; q++) for (let a = 0; a < 3; a++) light[q * 4 + a] = 255 * Math.sqrt(clamp(lamp[q * 3 + a] / 4));
   self.postMessage({ progress: 0.8 });

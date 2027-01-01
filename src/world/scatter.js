@@ -2,6 +2,7 @@
 import { locations } from '../data/locations.js';
 import { rng, noise3 } from './math.js';
 import { coast, groundHeight, nearestPath } from './terrain.js';
+import { flowers } from './flowers.js';
 
 const ENTRY_LINE = (x, z) => z > 4 && z < 27 && Math.abs(x - 0.6) < 5.2 + (z - 4) * 0.12; // keep the entry shot open
 
@@ -54,9 +55,9 @@ export function scatter() {
     }
   };
   small('bushTeal', 70, 0.7, 1.35, false); small('bushRed', 46, 0.65, 1.2, true);
-  small('flowersA', 190, 0.9, 1.5, true, 0.12); small('flowersB', 170, 0.9, 1.5, true, 0.12); small('flowersC', 130, 0.9, 1.4, true, 0.14); small('mushrooms', 48, 0.8, 1.5, false, 0.2);
-  // foreground flowers for the entry frame
-  for (const [x, z, t] of [[-2.7, 16.7, 'flowersB'], [-3.3, 16.1, 'flowersA'], [-3.9, 17.0, 'flowersC'], [-2.2, 15.4, 'flowersA'], [4.2, 16.6, 'flowersC'], [4.9, 15.9, 'flowersB'], [3.6, 15.2, 'flowersA'], [5.4, 16.9, 'flowersA'], [-4.4, 15.2, 'flowersB'], [5.8, 14.6, 'flowersC']]) for (let i = 0; i < 3; i++) put(t, x + r.range(-0.6, 0.6), z + r.range(-0.5, 0.5), r.range(1, 1.5), undefined, 0.03);
+  small('mushrooms', 48, 0.8, 1.5, false, 0.2);
+  const trees = [], rocks = []; for (const [type, v] of Object.entries(out)) if (/rock/.test(type)) for (let i = 0; i < v.length; i += 5) rocks.push([v[i], v[i + 2], v[i + 4] * 0.9]); else if (!/bush|mush/.test(type)) for (let i = 0; i < v.length; i += 5) trees.push([v[i], v[i + 2], v[i + 4] * 0.35]);
+  Object.assign(out, flowers(trees, rocks));
   return { instances: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, new Float32Array(v)])), colliders };
 }
 

@@ -11,7 +11,6 @@ import { plaza } from './models/plaza.mjs';
 import { climb } from './models/climb.mjs';
 import { wheel } from './models/wheel.mjs';
 import { scooterParts } from './models/scooter.mjs';
-import { flora } from './models/flora.mjs';
 import { scenery } from './models/scenery.mjs';
 
 const P = { ...yard, ...buildings, plaza, climb, wheel };
@@ -32,7 +31,7 @@ function toWorld(kit, loc) {
 }
 
 const jobs = {
-  flora: async () => { const f = flora(); await writeGLB(`${OUT}/flora.glb`, f); },
+  // flora.glb and flowers.glb are owned by Blender: tools/blender/20_foliage.py and 22_flowers.py
   scenery: async () => writeGLB(`${OUT}/scenery.glb`, scenery()),
   machines: async () => { const m = P.machines(); await writeGLB(`${OUT}/machines.glb`, m); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { signs: v.kit.signs }])); },
   scooter: async () => writeGLB(`${OUT}/scooter.glb`, scooterParts()),
