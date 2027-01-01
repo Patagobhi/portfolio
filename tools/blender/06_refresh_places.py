@@ -86,8 +86,9 @@ for n, (p, rx) in P.items(): o = bpy.data.objects[n]; o.parent = pivot; o.matrix
 pivot.location = b(2.5, .05, 7.4); pivot.rotation_euler = (0, .16, .7)
 rig = bpy.data.objects["RIG_Simant"]; rig.rotation_mode = "XYZ"; rig.location = b(.35, .05, 6.4); rig.rotation_euler = (0, 0, math.pi)
 cam = bpy.data.objects["CAM_EntryHero"]; cam.data.angle_y = math.radians(46); cam.location = b(.6, 4.4, 18.6); cam.rotation_euler = (b(.3, 3.3, 0) - b(.6, 4.4, 18.6)).to_track_quat("-Z", "Y").to_euler()
-# two extra views of the same objects, so the rooms and the moving machinery can be shown or hidden on their own
-for title, pick in {"12_INTERIORS": lambda o: o.name.endswith("_Interior") or o.name.startswith("PRJ_Cabinet_"), "13_MECHANICAL": lambda o: o.name.startswith(("WHEEL_", "CLIMB_"))}.items():
+# extra views of the same objects, so the rooms, the moving machinery and everything he can use can be shown or hidden on their own
+for title, pick in {"12_INTERIORS": lambda o: o.name.endswith("_Interior") or o.name.startswith(("PRJ_Cabinet_", "ROOM_")), "13_MECHANICAL": lambda o: o.name.startswith(("WHEEL_", "CLIMB_")),
+                    "18_INTERACTIVE": lambda o: o.name.startswith(("DOOR_", "PRJ_", "WHEEL_Cabin", "PRP_Scooter")) or o.name in ("deck", "front", "wheelF", "wheelR")}.items():
     c = collection(title, bpy.data.collections["SIMANT_EXE"])
     for o in list(c.objects): c.objects.unlink(o)
     for o in bpy.data.objects:

@@ -127,7 +127,15 @@ for i in D.images:
 for i in D.images:
     if i.packed_file: i.filepath = i.filepath_raw = "//textures/" + bpy.path.basename(i.filepath or i.name)   # no folders of this computer in a file that gets published
     for q in i.packed_files: q.filepath = i.filepath
-for s_ in D.scenes: s_.render.filepath = "//renders/"
+def rewrite(x, name, text): setattr(x, name, type(text)() + (b"." if isinstance(text, bytes) else ".") * 1000); setattr(x, name, text)   # a shorter text would leave the end of the old one in the file
+for n in dir(D):                                                                                 # Blender notes where each piece was appended from
+    for i in getattr(D, n) if isinstance(getattr(D, n), bpy.types.bpy_prop_collection) else ():
+        if getattr(i, "library_weak_reference", None): rewrite(i.library_weak_reference, "filepath", "")
+for i in D.images:
+    rewrite(i, "filepath_raw", i.filepath_raw)
+    for q in i.packed_files: rewrite(q, "filepath", q.filepath)
+for s_ in D.scenes: rewrite(s_.render, "filepath", "//renders/")
+for q in (q for w in D.screens for a in w.areas for q in a.spaces if getattr(q, "params", None)): rewrite(q.params, "directory", b"//")
 for o in D.objects:
     if o.data and o.data.users == 1: o.data.name = o.name
 bpy.context.window.scene = sc; twins = sorted(o.name for o in D.objects if re.search(r"[.][0-9]{3}$", o.name))
