@@ -61,13 +61,10 @@ else:
     for l in (0, 1, 2):
         sfx = ("", "Mid", "Far")[l]; PL["rockA" + sfx] = rock(51, l, (1.15, .78, .95)); PL["rockB" + sfx] = rock(52, l, (.86, 1.28, .84), .5); PL["rockC" + sfx] = rock(53, l, (1.1, .58, .82), .3)
     PL["slabA"], PL["slabB"] = slab(61), slab(62); PL["mushrooms"] = mushrooms(77)
-    PL["flowersA"] = flowers(41, [("#ffe6c4", "#ffffff"), ("#ffd9ec", "#fff4fb")], "#ffb52e", "daisy"); PL["flowersB"] = flowers(42, [("#c93aa6", "#ff8fd0"), ("#7f4fe0", "#c9a2ff")], "#ffe08a", "spike"); PL["flowersC"] = flowers(43, [("#f0561f", "#ffb04d"), ("#e63a2c", "#ff8a4a")], "#4a1c3c", "poppy")
     def extent(p): V = np.array(p.w["v"] + p.l["v"]); return V[:, 1].max(), np.percentile(np.hypot(V[:, 0], V[:, 2]), 99.5)
     for n in [k for k in PL if k.endswith(("Mid", "Far"))]:                                                # every version is fitted to the near one: same height, same width, same foot
         (h0, r0), (h1, r1) = extent(PL[n[:-3]]), extent(PL[n])
         for g in (PL[n].w, PL[n].l): g["v"] = [(x * r0 / r1, y * h0 / h1 if y > 0 else y, z * r0 / r1) for x, y, z in g["v"]]
-    for n in ("flowersA", "flowersB", "flowersC"):
-        for g in (PL[n].w, PL[n].l): g["v"] = [(x * 1.45, y * 1.6, z * 1.45) for x, y, z in g["v"]]
     stats = {}
     for name, p in PL.items():
         os_ = p.build(name, F, (mw, ml, mg)); z = [v.co.z for o in os_ for v in o.data.vertices]; stats[name] = (sum(tris(o) for o in os_), round(min(z), 2), round(max(z), 2)); e = bpy.data.objects.new(name + "_root", None) if len(os_) > 1 else None

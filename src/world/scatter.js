@@ -18,13 +18,13 @@ export function scatter() {
   const tree = (x, z, type, s) => {
     if (doorstep(x, z, 1)) return;
     put(type, x, z, s, undefined, 0.12); taken.push([x, z, 1.5 * s]);
-    const y = groundHeight(x, z); colliders.push({ t: 'c', x, z, r: 0.42 * s, y0: y - 1, y1: y + 4 * s });
+    const y = groundHeight(x, z); colliders.push({ t: 'c', x, z, r: 0.35 * s, y0: y - 1, y1: y + 4 * s });
   };
   const boulder = (x, z, type, s) => {
     if (doorstep(x, z)) return;
     const top = groundHeight(x, z), low = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => groundHeight(x + Math.sin(i * 0.785) * s * 0.85, z + Math.cos(i * 0.785) * s * 0.85))), sink = 0.1 * s + Math.min(top - low, 0.7 * s);
     put(type, x, z, s, undefined, sink); taken.push([x, z, s * 1.05]);
-    const y = top - sink + 0.1 * s; colliders.push({ t: 'c', x, z, r: s * 0.86, y0: y - 1, y1: y + s * { rockA: 0.72, rockB: 1.25, rockC: 0.55 }[type] });
+    const y = top - sink + 0.1 * s; colliders.push({ t: 'c', x, z, r: s * { rockA: 1, rockB: 0.9, rockC: 0.98 }[type], y0: y - 1, y1: y + s * { rockA: 0.72, rockB: 1.25, rockC: 0.55 }[type] });
   };
 
   // Hand-placed: they frame the entry shot and the views between places

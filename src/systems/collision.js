@@ -66,6 +66,10 @@ export function resolve(x, z, y) {
       const q = distance(c, x, z);
       if (q.d < RADIUS) { const p = RADIUS - q.d + 1e-4; x += q.nx * p; z += q.nz * p; moved = out.blocked = true; }
     }
+    for (const c of world.loose) {
+      if (c.off || c.y1 <= y + STEP || c.y0 >= y + HEIGHT || Math.abs(c.x - x) > 2 || Math.abs(c.z - z) > 2) continue;
+      const q = distance(c, x, z); if (q.d < RADIUS) { const p = RADIUS - q.d + 1e-4; x += q.nx * p; z += q.nz * p; moved = out.blocked = true; }
+    }
     if (!moved) break;
   }
   const r = Math.hypot(x, z);
@@ -74,9 +78,11 @@ export function resolve(x, z, y) {
   return out;
 }
 
+/** Posts, rails and ropes stop him, but the camera swings past them: pulling in for every post would make it jump. */
+const thin = (c) => (c.t === 'c' ? c.r < 0.17 : Math.min(c.hw, c.hd) < 0.06 && c.y1 - c.y0 < 0.4);
 /** Can the camera be here? */
 export function cameraBlocked(x, y, z) {
   if (y < world.ground.at(x, z) + 0.28) return true;
-  for (const c of near(x, z)) if (y > c.y0 && y < c.y1 + 0.1 && distance(c, x, z).d < 0.22) return true;
+  for (const c of near(x, z)) if (y > c.y0 && y < c.y1 + 0.1 && !thin(c) && distance(c, x, z).d < 0.22) return true;
   return false;
 }

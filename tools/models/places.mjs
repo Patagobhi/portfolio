@@ -60,7 +60,7 @@ export function lab() {
   k.at(0, 0.1, -6.8, (q) => {
     q.block(0, 0, -0.2, 5.2, 0.7, 2.0, { c: pal.iron, mat: MAT.smooth }); q.collideBox(0, -0.2, 5.2, 2.0, 0.75); for (const e of [-1, 1]) { q.beam([e * 2.2, 0.6, 0], [e * 1.95, 5.6, 0], 0.42, 0.5, { c: pal.woodRed, seg: 5 }); q.lathe(e * 2.2, 0.7, 0.75, [[0.3, 0], [0.3, 0.9], [0.18, 1.05], [0.18, 1.4]], { n: 10, c: pal.brass, mat: MAT.smooth }); for (let i = 0; i < 4; i++) q.torus(e * 2.2, 0.85 + i * 0.2, 0.75, 0.32, 0.045, { c: pal.cyan, glow: true, n: 14, k: 5 }); q.light(e * 2.2, 1.2, 1.5, pal.cyan, 1.4, 4.5); }
     q.beam([-2.6, 5.7, 0], [2.6, 5.7, 0], 0.5, 0.46, { c: pal.woodLight }); q.torus(0, 3.15, 0, 2.05, 0.16, { c: pal.brass, axis: 'z', n: 48, k: 9 }); q.torus(0, 3.15, 0, 2.05, 0.06, { c: pal.cyan, glow: true, axis: 'z', n: 48, k: 5 }); q.light(0, 3.1, 1.6, pal.cyan, 1.6, 6);
-    for (const [x, y] of [[-3.3, 0.9], [3.3, 0.9]]) q.log([x, y, -0.5], [x * 0.75, y + 2.6, -0.4], 0.24, { c: '#3f8f9a', mat: MAT.smooth, bow: 0.1 });
+    for (const [x, y] of [[-3.3, 0.9], [3.3, 0.9]]) { q.log([x * 1.04, -0.15, -0.5], [x * 0.75, y + 2.6, -0.4], 0.24, { c: '#3f8f9a', mat: MAT.smooth, bow: 0.1 }); q.collide(x, -0.5, 0.26, 2); }
     q.anchor('gears', 0, 3.15, 0); q.at(0, 6.35, 0.1, (s) => { s.beam([-2.1, 0, 0], [2.1, 0, 0], 0.14, 0.62, { c: pal.woodDark, bow: 0 }); s.sign(0, 0, 0.09, 3.9, 0.5, { type: 'text', text: 'PROTOTYPE LAB', style: 'neon', color: '#6df2f5' }); });
   });
   for (const [x, z, d] of [[9.6, 1.0, -1.57], [-9.7, 1.2, 1.57], [0.4, 9.7, 3.14]]) k.lampPost(x, z, { dir: d, c: pal.cyan });

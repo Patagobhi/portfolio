@@ -126,7 +126,7 @@ cs, sn = math.cos(YAW), math.sin(YAW); r3 = lambda v: round(v, 3)
 def web(x, y, z): lx, lz = x, -y; return [r3(X + lx * cs + lz * sn), r3(Z + z), r3(Y - lx * sn + lz * cs)]
 def boxc(x, y, w, d, z0, z1, a=0): p = web(x, y, 0); return {"t": "b", "x": p[0], "z": p[2], "hw": w / 2, "hd": d / 2, "a": r3(YAW + a), "y0": r3(Z + z0), "y1": r3(Z + z1)}
 json.dump({"lights": [{"p": web(*p), "c": [r3(v) for v in c], "power": pw, "reach": rc} for p, c, pw, rc in lamps],
-           "colliders": [boxc(0, -.1, 6.9, 2.2, -.8, .24), boxc(0, .14, 6.3, .5, -.8, 5.4), boxc(-1.75, -4.4, 1.9, .45, -.6, .51, -.16), boxc(1.75, -4.4, 1.9, .45, -.6, .51, .16)],
+           "colliders": [boxc(0, -.1, 6.9, 2.2, -.8, .24), boxc(0, .24, 6.9, .9, -.8, 5.4), boxc(-1.75, -4.4, 1.9, .45, -.6, .51, -.16), boxc(1.75, -4.4, 1.9, .45, -.6, .51, .16)],
            "anchors": {"reel": {"p": web(0, -2.6, 1.2), "yaw": YAW, "r": 3.1}}, "signs": [], "place": {"x": X, "y": Z, "z": Y, "yaw": YAW}, "screen": {"p": [0, 2.36, -.075], "w": 5.12, "h": 2.88}},
           open(os.path.join(ROOT, "src", "world", "generated", "reel.json"), "w"))
 print("reel faces", len(F))

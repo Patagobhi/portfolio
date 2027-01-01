@@ -96,8 +96,8 @@ def faces_of(o):
     o.data.calc_loop_triangles(); P, N_ = coords(o), normals(o); T = np.array([t.vertices for t in o.data.loop_triangles])[:, :]; V, NN = P[T], N_[T]; fn = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); ax = np.abs(fn).argmax(1); u = np.where(ax[:, None] == 0, V[..., 2], V[..., 0]); v = np.where(ax[:, None] == 1, V[..., 2], V[..., 1]); return V.reshape(-1, 3), NN.reshape(-1, 3), np.stack([u, v], -1).reshape(-1, 2), np.arange(len(T) * 3).reshape(-1, 3)
 
 def boulder(p, at, size, s3, seed, faces, base="#8d7391", dark="#4b3b66", warm="#d6a493", moss="#1d8f83", mossy=.4, planes=13):
-    """A weathered boulder: flat cleavage faces, rounded edges, moss where rain sits."""
-    rg = np.random.default_rng(seed); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1); o = bpy.context.object; D = coords(o).astype(float); D /= np.linalg.norm(D, axis=1)[:, None]; n = rg.normal(size=(planes, 3)); n /= np.linalg.norm(n, axis=1)[:, None]; n = np.concatenate([n, [[0, 1, 0], [.1, -1, 0]]]); off = np.concatenate([rg.uniform(.70, 1.0, planes), [rg.uniform(.62, .8), .55]]); c = D @ n.T; q = np.where(c > .05, off / np.maximum(c, .05), 9); k = 14; R = -np.log(np.exp(-k * np.minimum(q, 3)).sum(1)) / k
+    """A weathered boulder: flat cleavage faces, rounded edges, moss where rain sits. Where no face happens to cut, it stays within 1.12 of its size."""
+    rg = np.random.default_rng(seed); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1); o = bpy.context.object; D = coords(o).astype(float); D /= np.linalg.norm(D, axis=1)[:, None]; n = rg.normal(size=(planes, 3)); n /= np.linalg.norm(n, axis=1)[:, None]; n = np.concatenate([n, [[0, 1, 0], [.1, -1, 0]]]); off = np.concatenate([rg.uniform(.70, 1.0, planes), [rg.uniform(.62, .8), .55]]); c = D @ n.T; q = np.where(c > .05, off / np.maximum(c, .05), 9); k = 14; R = -np.log(np.exp(-k * np.minimum(q, 1.12)).sum(1)) / k
     wob = sum(a * np.sin(D @ rg.normal(size=3) * f + rg.random() * 6) for f, a in ((3, .035), (6, .022), (11, .014), (19, .008), (31, .004))); P = D * (R * (1 + wob))[:, None] * np.array(s3); setcoords(o, P); H = o.copy(); H.data = o.data.copy(); bpy.context.scene.collection.objects.link(H)
     m = o.modifiers.new("d", "DECIMATE"); m.ratio = faces / tris(o); t = o.modifiers.new("n", "DATA_TRANSFER"); t.object = H; t.use_loop_data = True; t.data_types_loops = {"CUSTOM_NORMAL"}; t.loop_mapping = "POLYINTERP_NEAREST"; active(o); apply(o)
     V, N_, U, F = faces_of(o); cn = np.empty(len(o.data.loops) * 3, np.float32); o.data.corner_normals.foreach_get("vector", cn); cn = cn.reshape(-1, 3); L = np.array([t.loops for t in o.data.loop_triangles]).ravel(); N_ = np.stack([cn[L, 0], cn[L, 2], -cn[L, 1]], 1); y = (V[:, 1] + .55 * s3[1]) / (1.3 * s3[1]); tone = .5 + .5 * np.sin(V @ rg.normal(size=3) * 2.2 + seed); col = mix(mix(lin(dark), lin(base), smooth(-.1, .6, y)[:, None]), lin(warm), (tone * .42 * smooth(.2, .8, N_[:, 1] * .5 + .5))[:, None]); patch = .5 + .5 * np.sin(V[:, 0] * 5.1 + seed) * np.sin(V[:, 2] * 4.3 + 1) * .9; g = smooth(.62, .92, N_[:, 1]) * smooth(.5 - mossy * .5, .75 - mossy * .4, patch); col = mix(col, lin(moss) * (.8 + .5 * patch[:, None]), (g * .85)[:, None])
@@ -114,28 +114,6 @@ def slab(seed):
     for q, y, out in rows:
         for i in range(n): a = i / n * TAU; x, z = math.sin(a) * R(a) * q, math.cos(a) * R(a) * q; V.append((x, y, z)); N_.append(unit((math.sin(a) * out, 1 - out * .9, math.cos(a) * out))); U.append((x + seed * .37, z + y * (out > .9))); C_.append(mix(c0, c1, np.clip(t * .6 + .3 * (q < .97) + r.uniform(-.06, .06), 0, 1))); A.append(.5 if y < 0 else .85 if q > .97 else 1)
     p.add(p.w, V, N_, U, C_, A, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(rows) - 1) for i in range(n)], STONE); return p
-
-def petals(p, c, up, col, n, L, w, cup, core, rows=3, tip=None):
-    """A blossom: curved petals round a domed centre."""
-    up = unit(up); a = unit(np.cross(up, (.3, .1, 1))); b = np.cross(up, a); col, tip = lin(col), lin(tip or col); ph = p.r.random() * 6
-    for k in range(n):
-        t0 = ph + k / n * TAU; d = a * math.cos(t0) + b * math.sin(t0); s = np.cross(up, d); V, N_, U, C_, A = [], [], [], [], []
-        for j in range(rows): t = j / (rows - 1); y = .10 * L + L * t; h = cup * L * math.sin(t * 2.3) - (.16 * L * t * t); hw = w * (.45, 1.0, .42)[j] if rows == 3 else w * math.sin(.5 + t * 2.3); [(V.append(c + d * y + up * (h + abs(q) * .12 * L) + s * hw * q), N_.append(unit(up + d * .25 - s * q * .3)), U.append((0, 0)), C_.append(mix(col * .72, tip, t)), A.append(.55 + .45 * t)) for q in (-1, 1)]
-        p.add(p.w, V, N_, U, C_, A, [(j * 2, j * 2 + 1, j * 2 + 3, j * 2 + 2) for j in range(rows - 1)], LEAF)
-    R = L * .30; V, N_, C_ = [c + up * R * .9], [up], [lin(core)]; m = 6
-    for k in range(m): t0 = k / m * TAU; d = a * math.cos(t0) + b * math.sin(t0); V.append(c + d * R + up * R * .15); N_.append(unit(d + up * .6)); C_.append(lin(core) * .6)
-    p.add(p.w, V, N_, [(0, 0)] * (m + 1), C_, [1] * (m + 1), [(0, 1 + k, 1 + (k + 1) % m) for k in range(m)], LEAF)
-
-def flowers(seed, cols, core, kind, n=7):
-    p = Plant(seed); r = p.r; stem, leaf0, leaf1 = lin("#1c6b57"), "#10584f", "#4fc39a"
-    for i in range(n):
-        a = i * 2.39996; d = .06 + .25 * math.sqrt(i / n); x, z = math.sin(a) * d, math.cos(a) * d; h = r.uniform(.26, .46); l = np.array((math.sin(a), 0, math.cos(a))) * r.uniform(.04, .12); top = np.array((x, h, z)) + l; P = [np.array((x, -.03, z)), np.array((x, h * .55, z)) + l * .3, top]; p.limb(P, (.008, .006, .005), 3, stem, stem, None, lambda q, e: .4 + 1.3 * q[1], m=LEAF); c = r.choice(cols); up = unit(np.array((0, 1, 0)) + l * 3.2 + np.array((r.uniform(-.2, .2), 0, r.uniform(-.2, .2)) ))
-        if kind == "daisy": petals(p, top, up, c[0], 9, .062, .017, .12, core, tip=c[1])
-        elif kind == "poppy": petals(p, top, up, c[0], 5, .068, .042, .62, core, tip=c[1])
-        else:
-            for k in range(9): t = k / 8; b = k * 2.39996; q = P[1] + (top - P[1]) * (.25 + .9 * t); o = np.array((math.sin(b), .35, math.cos(b))); petals(p, q + o * .012, unit(o), c[0], 4, .030 * (1.15 - .55 * t), .011, .35, core, rows=2, tip=c[1])
-        for k in range(2): b = a + k * 2.6 + .6; o = np.array((math.sin(b), 0, math.cos(b))); L = r.uniform(.12, .19); p.strip([np.array((x, .02, z)) + o * L * s_ + np.array((0, L * .9 * math.sin(s_ * 2.2), 0)) for s_ in (0, .5, 1)], np.array((o[2], 0, -o[0])), .05, "fern" if kind == "daisy" else "leafB", lin(leaf0), lin(leaf1), .4, 1, unit(np.array((0, .9, 0)) + o * .3), fold=.2)
-    return p
 
 def mushrooms(seed):
     p = Plant(seed); r = p.r
