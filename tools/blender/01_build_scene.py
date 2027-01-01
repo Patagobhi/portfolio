@@ -71,12 +71,7 @@ def load(name):
 for o in load("terrain"):
     o.name = "TER_Island"; o.data.name = "TER_Island"; o.data.materials.clear(); o.data.materials.append(MAT["terrain"]); move(o, COL["02_TERRAIN"]); terrain = o
     for p in o.data.polygons: p.use_smooth = True
-place = {"isletA": ((-88, 9, -66), .7, 1.35), "isletB": ((62, 14, -92), 2.1, 1.35), "isletC": ((98, 5, -44), -.6, 1.4)}
-for o in load("scenery"):
-    k = o.name.split(".")[0]
-    if k in place: p, ry, s = place[k]; o.rotation_mode = "XYZ"; o.location = b(*p); o.rotation_euler = (0, 0, ry); o.scale = (s, s, s)
-    o.name = {"keel": "TER_IslandKeel", "mountains": "ENV_PeachMountains"}.get(k, "ENV_" + k[0].upper() + k[1:])
-    move(o, COL["02_TERRAIN" if k == "keel" else "01_WORLD_ENVIRONMENT"])
+# the cliff, the floating islands and the mountains are modelled by 40_mountains.py and 41_islands.py
 
 # ---- the six places ----------------------------------------------------------------------------------
 TITLE = {"plaza": "BLD_SpawnPlaza", "studio": "BLD_DeveloperStudio", "arcade": "BLD_ProjectArcade", "lab": "BLD_PrototypeLab", "hall": "BLD_AchievementHall", "tower": "BLD_ContactTower"}

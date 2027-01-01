@@ -8,11 +8,12 @@ import { loadAssets } from './assets.js';
 import { look, makeDetail, shared } from './materials.js';
 import { loadTextures } from './surface.js';
 import Sky from './Sky.jsx';
+import { Isles, Range } from './Horizon.jsx';
 import Ground from './Ground.jsx';
 import Grass from './Grass.jsx';
 import Flora from './Flora.jsx';
 import Lighting from './Lighting.jsx';
-import Place, { Machines, Scenery } from './Place.jsx';
+import Place, { Machines } from './Place.jsx';
 import PostFX, { PlainTone, post } from './PostFX.jsx';
 import ReelCinema from './ReelCinema.jsx';
 import Doors from './Doors.jsx';
@@ -105,12 +106,12 @@ export default function WorldCanvas({ onReady }) {
           <fog attach="fog" args={['#8a6fc0', 14, 175]} />
           <Clock />
           <Lighting shadow={quality.shadow} />
-          <Sky clouds={quality.clouds} />
+          <Sky clouds={quality.clouds} pbr={quality.pbr} /><Range />
           <Ground />
           <Outdoors>
             <Grass count={quality.grass} patch={quality.patch} />
             <Flora lod={quality.treeLod} view={quality.view} a2c={quality.msaa > 0} shadow={quality.shadow} />
-            <Scenery />
+            <Isles low={quality.name === 'low'} />
             <Fountain />
             <Air amount={quality.particles} />
             <ReelCinema />

@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Color, HalfFloatType, Matrix4, NeutralToneMapping, NoToneMapping, Uniform, Vector3 } from 'three';
 import { Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { Glow, hdr } from './glow.js';
+import { Shafts } from './shafts.js';
 import { fx, player } from '../systems/runtime.js';
 import { scooter } from '../systems/scooter.js';
 import { useStore } from '../systems/store.js';
@@ -63,9 +64,9 @@ export default function PostFX({ msaa, ao, lens }) {
     const c = new Composer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
     c.addPass(new RenderPass(scene, camera)); let glass = null, pass = null;
     if (lens) { glass = new Lens(); pass = new EffectPass(camera, glass); pass.enabled = false; c.addPass(pass); }
-    const bloom = new Glow(gl), grade = new Grade();
-    const final = new EffectPass(camera, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade); c.addPass(final); let plain = null; if (import.meta.env.DEV) { plain = new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })); plain.renderToScreen = true; plain.enabled = false; c.addPass(plain); final.renderToScreen = true; }
-    return { c, final, plain, bloom, grade, shade: null, glass, pass, was: new Matrix4(), now: new Matrix4(), at: new Vector3(), blur: 0, dof: 0 };
+    const bloom = new Glow(gl), grade = new Grade(), shafts = new Shafts(camera);
+    const final = new EffectPass(camera, shafts, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade); c.addPass(final); let plain = null; if (import.meta.env.DEV) { plain = new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })); plain.renderToScreen = true; plain.enabled = false; c.addPass(plain); final.renderToScreen = true; }
+    return { c, final, plain, bloom, grade, shafts, shade: null, glass, pass, was: new Matrix4(), now: new Matrix4(), at: new Vector3(), blur: 0, dof: 0 };
   }, [gl, scene, camera, msaa, lens]);
   useEffect(() => { // contact shading where things meet. The baked shading in the models does the broad work, so this stays small and light. Fetched only where it is used.
     if (!ao) return; let live = true; import('n8ao').then(({ N8AOPostPass }) => {
@@ -79,7 +80,7 @@ export default function PostFX({ msaa, ao, lens }) {
   useFrame((_, dt) => {
     const { panel, menu } = useStore.getState(); if ((panel || menu) && still.current++ % 4) return; // behind an open window the last picture stays up, and the graphics card is left to the window
     const { c, bloom, grade, shade, glass, pass, was, now, at } = fxs, { lean, blur } = settings();
-    bloom.intensity = (lean ? 0.25 : 0.75) + fx.portal; grade.uniforms.get('uPortal').value = fx.portal; if (shade) shade.enabled = !lean;
+    bloom.intensity = (lean ? 0.25 : 0.75) + fx.portal; grade.uniforms.get('uPortal').value = fx.portal; if (shade) shade.enabled = !lean; fxs.shafts.strength = lean || player.room === 'studio' ? 0 : 0.8;
     if (glass) {
       camera.updateMatrixWorld(); now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const cut = at.distanceTo(camera.position) > 4, u = glass.uniforms, flying = fx.intro > 0 && fx.intro < 1, d = Math.hypot(camera.position.x - player.x, camera.position.y - player.y - 1, camera.position.z - player.z);
       const quick = flying ? 1 : Math.max(clamp((player.speed - 5) / 5) * (scooter.riding ? 1 : 0.6), player.grounded || player.seat ? 0 : clamp((Math.abs(player.vy) - 5) / 9) * 0.8); fxs.blur = damp(fxs.blur, blur && !lean && !calm() ? quick : 0, 6, dt);

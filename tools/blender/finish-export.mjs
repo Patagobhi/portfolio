@@ -42,6 +42,16 @@ for (const name of want) {
     const pic = () => sharp(data, { raw: info }); await pic().webp({ quality: 90, alphaQuality: 90, smartSubsample: true, effort: 6 }).toFile('public/textures/flower.webp'); await pic().resize(info.width / 2, info.height / 2, { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 90, smartSubsample: true, effort: 6 }).toFile('public/textures/flower-s.webp');
     console.log('flowers', ...['models/flowers.glb', 'textures/flower.webp', 'textures/flower-s.webp'].map((f) => `${f} ${Math.round(statSync(`public/${f}`).size / 1024)} KB`), root.listNodes().length, 'nodes'); continue;
   }
+  if (name === 'islands') { // the cliff and the floating islands; plain nodes, one mesh per surface
+    for (const m of root.listMaterials()) m.setName(['glow', 'leaf', 'fall'].find((k) => m.getName().includes(k)) ?? 'solid');
+    await doc.transform(weld(), prune({ keepAttributes: true, keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 14 })); await io.write('public/models/islands.glb', doc);
+    console.log('islands.glb', Math.round(statSync('public/models/islands.glb').size / 1024), 'KB', root.listNodes().map((n) => n.getName()).join(' ')); continue;
+  }
+  if (name === 'mountains') { // no normals: their light is in the picture
+    await doc.transform(weld(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeTexcoord: 14 })); await io.write('public/models/mountains.glb', doc);
+    const src = sharp('blender-projects/_export/ridge.png'), { width: w, height: h } = await src.metadata(); for (const [tag, k] of [['', 1], ['-s', 2]]) await src.clone().resize(w / k, h / k).extractChannel(0).webp({ quality: k === 1 ? 58 : 66, effort: 6 }).toFile(`public/textures/ridge${tag}.webp`);
+    console.log(...['models/mountains.glb', 'textures/ridge.webp', 'textures/ridge-s.webp'].map((f) => `${f} ${Math.round(statSync(`public/${f}`).size / 1024)} KB`)); continue;
+  }
   if (name === 'workshop') { // lit room: every material keeps its name, the light pictures become webp
     for (const n of root.listNodes()) n.getMesh()?.setName(n.getName());
     for (const n of root.listNodes()) if (n.getName() === 'robotHead') { const m = n.getMesh(); n.setMesh(null).addChild(doc.createNode('robotHeadShell').setMesh(m)); } // packing moves the node that carries the mesh; the neck joint must stay where it is

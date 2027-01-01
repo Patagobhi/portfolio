@@ -60,13 +60,3 @@ export function Machines() {
   const ref = useRef(); useEffect(() => watch('machines', null, ref.current, 'arcade'), []);
   return <group ref={ref}>{items.map(({ id, a, object }) => <group key={id} position={a.p} rotation-y={a.yaw}><primitive object={object} /><Signs list={machines[id].signs} /></group>)}</group>;
 }
-
-export function Scenery() {
-  const refs = useRef([]);
-  const { fixed, islets } = useMemo(() => {
-    const pick = (n, cast) => dress(model('scenery', n), { cast });
-    return { fixed: [pick('keel', false), pick('mountains', false)], islets: [[pick('isletA', false), [-88, 9, -66], 0.7, 1.35], [pick('isletB', false), [62, 14, -92], 2.1, 1.35], [pick('isletC', false), [98, 5, -44], -0.6, 1.4]] };
-  }, []);
-  useFrame(({ clock }) => refs.current.forEach((g, i) => { if (g) g.position.y = islets[i][1][1] + Math.sin(clock.elapsedTime * 0.22 + i * 2) * 1.1; }));
-  return <group name="scenery">{fixed.map((o) => <primitive key={o.name} object={o} />)}{islets.map(([o, p, ry, s], i) => <group key={o.name} ref={(g) => { refs.current[i] = g; }} position={p} rotation-y={ry} scale={s}><primitive object={o} /></group>)}</group>;
-}

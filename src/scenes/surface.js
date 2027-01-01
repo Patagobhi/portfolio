@@ -1,16 +1,18 @@
 // The tiling materials (stone, wood, bark, slate, cloth, paint, metal, earth) as one texture array: rg = slope, b = colour, a = roughness.
-import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Texture } from 'three';
+import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RedFormat, RGBAFormat, Texture } from 'three';
 import { asset } from '../systems/asset.js';
 
 const LAYERS = 8;
 const picture = async (url) => { const r = await fetch(asset(url)); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
 
-export const textures = { surfaces: { value: null }, leaf: { value: null }, flower: { value: null }, roomLight: { value: null }, roomSun: { value: null } };
+export const textures = { surfaces: { value: null }, leaf: { value: null }, flower: { value: null }, roomLight: { value: null }, roomSun: { value: null }, clouds: { value: null }, sea: { value: null }, banks: { value: null }, ridge: { value: null } };
+/** A sheet of grey tiles, kept as a single channel: a quarter of the memory. */
+const sheet = async (url, repeat) => { const t = new Texture(await picture(url)); t.format = RedFormat; t.colorSpace = NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = LinearFilter; if (repeat) t.wrapS = RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 /** A light picture: stored as written by Blender, never mipmapped, because its patches lie close together. */
 const lightPicture = async (url) => { const t = new Texture(await picture(url)); t.colorSpace = NoColorSpace; t.flipY = false; t.premultiplyAlpha = false; t.generateMipmaps = false; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; };
 export async function loadTextures(small) {
   const tag = small ? '-s' : '';
-  const [s, l, a, b, f] = await Promise.all([picture(small ? '/textures/surfaces-s.webp' : '/textures/surfaces.webp'), picture('/textures/leaf.webp'), lightPicture(`/textures/workshop-light${tag}.webp`), lightPicture(`/textures/workshop-sun${tag}.webp`), picture(`/textures/flower${tag}.webp`)]); textures.roomLight.value = a; textures.roomSun.value = b;
+  const [s, l, a, b, f, clouds, sea, banks, ridge] = await Promise.all([picture(small ? '/textures/surfaces-s.webp' : '/textures/surfaces.webp'), picture('/textures/leaf.webp'), lightPicture(`/textures/workshop-light${tag}.webp`), lightPicture(`/textures/workshop-sun${tag}.webp`), picture(`/textures/flower${tag}.webp`), sheet(`/textures/clouds${tag}.webp`, true), sheet('/textures/sea.webp', true), sheet('/textures/banks.webp'), sheet(`/textures/ridge${tag}.webp`, true)]); textures.ridge.value = ridge; textures.clouds.value = clouds; textures.sea.value = sea; textures.banks.value = banks; textures.roomLight.value = a; textures.roomSun.value = b;
   const S = s.width / 4, c = new OffscreenCanvasOr(s.width, S), g = c.getContext('2d', { willReadFrequently: true }), out = new Uint8Array(S * S * 4 * LAYERS);
   for (let k = 0; k < LAYERS; k++) {
     g.drawImage(s, 0, -k * S); const d = g.getImageData(0, 0, s.width, S).data, W = s.width, base = k * S * S * 4;

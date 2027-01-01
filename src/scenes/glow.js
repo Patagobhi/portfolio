@@ -11,7 +11,7 @@ const pass = (body, uniforms) => new ShaderMaterial({ vertexShader, fragmentShad
 
 export class Glow extends Effect {
   constructor(gl, { threshold = 0.95, soft = 0.35, spread = 0.72, intensity = 0.75 } = {}) {
-    super('Glow', 'uniform sampler2D uGlow; uniform float uAmount; void mainImage(const in vec4 i, const in vec2 uv, out vec4 o) { o = vec4(texture2D(uGlow, uv).rgb * uAmount, i.a); }', { blendFunction: BlendFunction.SCREEN, uniforms: new Map([['uGlow', new Uniform(null)], ['uAmount', new Uniform(intensity)]]) });
+    super('Glow', 'uniform sampler2D uGlow; uniform float uAmount; void mainImage(const in vec4 i, const in vec2 uv, out vec4 o) { vec3 g = texture2D(uGlow, uv).rgb * uAmount; o = vec4(i.rgb + g / (1. + i.rgb + g * .5), i.a); }', { blendFunction: BlendFunction.SET, uniforms: new Map([['uGlow', new Uniform(null)], ['uAmount', new Uniform(intensity)]]) });
     const make = () => new WebGLRenderTarget(1, 1, { ...hdr(gl), minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     this.down = Array.from({ length: LEVELS }, make); this.up = Array.from({ length: LEVELS - 1 }, make);
     this.pick = pass(`void main(){ vec3 s = vec3(0.); float w = 0.; for (int k = 0; k < 4; k++) { vec3 c = min(texture2D(a, u + px * (vec2(k & 1, k >> 1) * 2. - 1.)).rgb, vec3(24.)); float l = dot(c, vec3(.2126, .7152, .0722)), q = 1. / (1. + l * .25); s += c * smoothstep(${threshold.toFixed(3)}, ${(threshold + soft).toFixed(3)}, l) * q; w += q; } gl_FragColor = vec4(s / w, 1.); }`);

@@ -53,9 +53,9 @@ const rootV = (sway) => `
         float lift = max(transformed.y - .5, 0.);
         float w1 = sin(uTime * 1.1 + root.x * .35 + root.z * .22), w2 = sin(uTime * 2.7 + transformed.x * 1.7 + transformed.y * 1.3 + root.x);
         transformed.xz += vec2(.75, .5) * (w1 * .020 * lift + w2 * .010 * min(lift, 1.5)) * float(${sway.toFixed(2)});`;
-const partF = (near) => `
+const partF = (near, lo = .5, hi = 1.1) => `
         float ign = ${IGN}; if (ign >= vPart.x || ign < vPart.y) discard;${near ? `
-        float vz = max(vViewPosition.z, .01), off = length(vViewPosition.xy) / vz, reach = mix(uFocus - .5, 1.4, smoothstep(.5, 1.1, off));
+        float vz = max(vViewPosition.z, .01), off = length(vViewPosition.xy) / vz, reach = mix(uFocus - .5, 1.4, smoothstep(${lo.toFixed(2)}, ${hi.toFixed(2)}, off));
         if (smoothstep(reach - .9, reach + .5, vz) < ign) discard; // nothing that grows may stand between the camera and him` : ''}`;
 
 const parsV = `attribute vec4 _light; varying vec4 vBaked; varying vec2 vDet; varying vec3 vWN; varying vec3 vWP; uniform float uTime;\n`;
@@ -102,7 +102,7 @@ export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = 
         #endif
         vWP = (modelMatrix * wp0).xyz; vWN = normalize(mat3(modelMatrix) * wn0);`);
     s.fragmentShader = (grow ? 'varying vec2 vPart; uniform float uFocus;\n' : '') + (room ? `varying vec2 vLm; uniform sampler2D uBaked; uniform sampler2D uSunny; uniform vec3 uPlayer;${roomGLSL}` : '') + parsF + s.fragmentShader
-      .replace('#include <color_fragment>', `${grow ? partF(!lying) : ''}
+      .replace('#include <color_fragment>', `${grow ? partF(!lying, .14, .36) : ''}
         ${room ? 'float mq = vBaked.a * 17. + .03, mid = floor(mq) / 16.;' : 'float mid = vBaked.a;'} vec4 srf; float relief, metal; surface(mid, vDet, srf, relief, metal);
         vec3 alb = vColor.rgb * vColor.rgb * (.30 + 1.42 * srf.b);
         // slow painterly drift of hue across big surfaces, which also hides the repeat of the tiles

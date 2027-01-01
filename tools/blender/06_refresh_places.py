@@ -26,7 +26,7 @@ def collection(name, parent=buildings):
     return c
 for n in ("BLD_SunsetWheel", "BLD_SkyClimb"): collection(n)
 world = lambda x, y, z, yaw=0: Matrix.Translation(b(x, y, z)) @ Matrix.Rotation(yaw, 4, "Z")   # a web position and heading in Blender's axes
-# source meshes of the plants and rocks, then the far scenery: same objects, new shapes
+# source meshes of the plants and rocks: same objects, new shapes
 for o in load("flora"):
     t = bpy.data.objects.get("SRC_" + o.name.split(".")[0])
     if t and o.type == "MESH": t.data = o.data
@@ -62,10 +62,6 @@ for l in layout["locations"]:
         if not s.get("text"): continue
         m = s["m"]; S = Matrix([[m[r + 4 * q] for q in range(4)] for r in range(4)]); cu = bpy.data.curves.new("SIGN_" + s["text"], "FONT"); cu.body = s["text"]; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.materials.append(sign)
         o = bpy.data.objects.new(f"SIGN_{l['id']}_{i:02d}_{s['text']}", cu); c.objects.link(o); bpy.context.view_layer.update(); k = min(s["w"] * .86 / max(o.dimensions.x, .01), s["h"] * .62 / max(o.dimensions.y, .01)); o.matrix_world = M @ C @ S @ Matrix.Translation((0, 0, .012)) @ Matrix.Scale(k, 4)
-for o in load("scenery"):
-    t = bpy.data.objects.get({"mountains": "ENV_PeachMountains", "keel": "TER_IslandKeel"}.get(o.name.split(".")[0], ""))
-    if t: t.data = o.data
-    bpy.data.objects.remove(o, do_unlink=True)
 # the Sky Climb round the lab's mast; the machines it replaced stay in the project, put away
 c = bpy.data.collections["BLD_SkyClimb"]; lab = next(l for l in layout["locations"] if l["id"] == "lab"); at = {m["node"]: m for m in layout["climb"]}
 for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
