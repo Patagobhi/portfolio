@@ -27,6 +27,17 @@ function ClimbHud() {
   return <div className="climb-hud" role="timer" aria-label="Sky Climb"><strong>{clock(c.t)}</strong><span><i style={{ '--at': Math.min(1, c.high / HEIGHT) }} />{Math.round(c.high)} m</span><span className="climb-hud__marks">{checks.map((k, i) => <b key={k.i} className={c.check >= i ? 'is-on' : ''} />)}</span><span>{c.shards}/{TOTAL_SHARDS} crystals</span></div>;
 }
 
+/** Frames drawn per second, twice a second. Written straight into the page, so counting costs nothing. */
+function Fps() {
+  const ref = useRef();
+  useEffect(() => {
+    let n = 0, from = performance.now(), id = 0;
+    const tick = (t) => { const ms = t - from; n++; if (ms > 2000) { n = 0; from = t; } else if (ms >= 500) { ref.current.textContent = `${((n * 1000) / ms).toFixed(2)} fps`; n = 0; from = t; } id = requestAnimationFrame(tick); }; // a gap of seconds means the tab was hidden, not slow
+    id = requestAnimationFrame(tick); return () => cancelAnimationFrame(id);
+  }, []);
+  return <div className="fps" ref={ref} aria-hidden="true">0.00 fps</div>;
+}
+
 function Prompt() {
   const p = useStore((s) => (s.panel || s.menu ? null : s.prompt)), device = useStore((s) => s.device), last = useRef(p); if (p) last.current = p;
   return <button className={`prompt${p ? ' is-on' : ''}`} onClick={() => press('interact')} tabIndex={p ? 0 : -1} aria-hidden={!p}>{device !== 'touch' && <kbd>{device === 'pad' ? 'X' : 'E'}</kbd>}<span>{last.current?.label}</span></button>;
@@ -51,7 +62,7 @@ export default function WorldUI() {
     <>
       <div className={`hud${touch ? ' hud--touch' : ''}${under ? ' is-under' : ''}`} style={{ animationDelay: delay }}>
         <div className="hud-tools"><SoundToggle compact /><button className="chip-button" onClick={() => press('pause')} aria-label="Menu" title="Menu (Esc)"><MenuLines /></button></div>
-        <PlaceName /><ClimbHud /><Minimap />{touch ? <TouchControls /> : <Tutorial />}<Prompt /><Toast />
+        <Fps /><PlaceName /><ClimbHud /><Minimap />{touch ? <TouchControls /> : <Tutorial />}<Prompt /><Toast />
       </div>
       {Menu && <Menu key={menu} />}
     </>
