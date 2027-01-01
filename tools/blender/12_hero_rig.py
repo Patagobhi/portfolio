@@ -180,7 +180,12 @@ def look(t):                                                                    
 REACH = add(START, {"move": (0, -.02, .03), "hips": (4, 10, 0), "chest": (8, 16, 0), "head": (2, -16, 0), "armR": (-74, 0, -18), "foreR": (-12, 0, 4), "handR": (-12, 0, 0), "armL": (16, 0, 0), "foreL": (-14, 0, 0)})
 WIND = add(START, {"hips": (0, -4, 0), "chest": (-1, -7, 0), "armR": (10, 0, 0), "foreR": (-22, 0, 0)})
 SKID = {"move": (0, -.112, -.04), "hips": (-9, 14, 0), "chest": (15, -8, 0), "head": (-3, -4, 0), "armL": (-30, 0, 2), "foreL": (-32, 0, 6), "armR": (22, 0, 4), "foreR": (-36, 0, -6), "legL": (-40, 0, 4), "shinL": (24, 0, 0), "footL": (4, 10, 0), "legR": (-14, 0, -5), "shinR": (52, 0, 0), "footR": (-24, -6, 0)}
-HANG = {"move": (0, .02, -.02), "hips": (-4, 0, 0), "chest": (-6, 0, 0), "head": (-26, 0, 0), "armL": (-158, 0, 34), "foreL": (-14, 0, 0), "handL": (24, 0, 0), "armR": (-158, 0, -34), "foreR": (-14, 0, 0), "handR": (24, 0, 0), "legL": (-26, 0, 4), "shinL": (52, 0, 0), "footL": (22, 0, 0), "legR": (4, 0, -4), "shinR": (34, 0, 0), "footR": (28, 0, 0)}
+def palms(p, turn, fore=0):                                                                      # turn both hands about their own length, thumbs toward each other for +
+    p = dict(p)
+    for s, m in (("L", 1), ("R", -1)):
+        ax = Vector((.66 * m, -.75, .09)).normalized(); p["hand" + s] = deg(rot(*p.get("hand" + s, (0, 0, 0))) @ Matrix.Rotation(math.radians(turn * m), 3, ax))
+    return p
+HANG = palms({"move": (0, .02, -.02), "hips": (-4, 0, 0), "chest": (-6, 0, 0), "head": (-26, 0, 0), "armL": (-158, 0, 34), "foreL": (-14, 0, 0), "handL": (24, 0, 0), "armR": (-158, 0, -34), "foreR": (-14, 0, 0), "handR": (24, 0, 0), "legL": (-26, 0, 4), "shinL": (52, 0, 0), "footL": (22, 0, 0), "legR": (4, 0, -4), "shinR": (34, 0, 0), "footR": (28, 0, 0)}, 80)
 PULL = {"move": (0, -.02, .02), "hips": (24, 0, 0), "chest": (20, 0, 0), "head": (-28, 0, 0), "armL": (-40, 0, 16), "foreL": (-92, 0, 0), "handL": (58, 0, 0), "armR": (-40, 0, -16), "foreR": (-92, 0, 0), "handR": (58, 0, 0), "legL": (-98, 0, 14), "shinL": (104, 0, 0), "footL": (0, 0, 0), "legR": (6, 0, -4), "shinR": (40, 0, 0), "footR": (30, 0, 0)}
 MOUNT = add(CROUCH, {"armL": (-46, 0, 0), "armR": (-42, 0, 0), "chest": (8, 0, 0)})
 def sit(t):                                                                                      # hands on the bar across the cabin, eyes on the view

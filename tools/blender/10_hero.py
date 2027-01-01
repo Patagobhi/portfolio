@@ -182,7 +182,7 @@ PH = phones()
 
 # ---- hands: one skin over a palm, four fingers and a thumb, relaxed ------------------------------------------------------------
 def hand():
-    d = WR - EL; d = d / np.linalg.norm(d); f = np.array((0, 0, 1.)); side = np.cross(d, f); side /= np.linalg.norm(side)                                  # d: down the arm, f: toward the front (thumb side), side: out of the back of the hand
+    d = WR - EL; d = d / np.linalg.norm(d); f = np.array((0, 0, 1.)); side = np.cross(f, d); side /= np.linalg.norm(side)                                  # d: down the arm, f: toward the front (thumb side), side: out of the back of the hand, away from the body
     at = lambda a, b_, c: WR + d * a + f * b_ + side * c; os_ = [tube("w", [at(-.030, 0, 0), at(.0, 0, 0), at(.018, .001, 0), at(.045, .002, .001), at(.072, .001, 0), at(.084, 0, -.002)], [.026, .0265, .030, .037, .036, .028], [.022, .021, .020, .020, .018, .014], C, n=20, up=(0, 0, 1), e=2.5)]
     for z, L_, r, sp in ((.0270, .054, .0118, .10), (.0092, .060, .0123, .03), (-.0090, .056, .0118, -.04), (-.0262, .044, .0105, -.12)):
         P = [at(.066, z, 0)]; a = .10
