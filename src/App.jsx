@@ -5,7 +5,9 @@ import { player, view, fx } from './systems/runtime.js';
 import { ENTRY } from './data/entry.js';
 import { asset } from './systems/asset.js';
 import { emit } from './systems/audio.js';
-import { calm, useSettings } from './systems/settings.js';
+import { calm, settings, useSettings } from './systems/settings.js';
+import { watchGraphics } from './systems/graphics.js';
+import { detectQuality } from './systems/quality.js';
 import EntryScreen from './components/EntryScreen.jsx';
 import Loading from './ui/Loading.jsx';
 import WorldBoundary from './ui/WorldBoundary.jsx';
@@ -21,9 +23,10 @@ const HANDOFF = 220;
 
 export default function App() {
   const phase = useStore((s) => s.phase);
-  const set = useStore((s) => s.set), panel = useStore((s) => s.panel), quality = useSettings((s) => s.quality);
+  const set = useStore((s) => s.set), panel = useStore((s) => s.panel), ready = useStore((s) => s.worldReady), quality = useSettings((s) => s.quality);
   const [mounted, setMounted] = useState(LOOK);
   const [handoff, setHandoff] = useState(false);
+  const [build, setBuild] = useState(0); // counts up when the world has to be built again
   const onRevealed = useCallback(() => setMounted(true), []);
 
   // Downloads start on the click, while the light is still spreading; the renderer mounts once the reveal is done.
@@ -33,12 +36,13 @@ export default function App() {
     emit('enter');
     Promise.all([import('./scenes/WorldCanvas.jsx'), import('./ui/WorldUI.jsx')]).catch(() => set({ loadError: 'The 3D world could not be downloaded.' }));
     import('./scenes/assets.js').then((m) => m.loadAssets((p) => set({ loadProgress: p }))).catch(() => {});
+    import('./scenes/surface.js').then((m) => m.loadTextures(detectQuality().name === 'low')).catch(() => {});
   }, [phase, set]);
 
   // While the title screen is quiet, the world's files are fetched into the browser cache, so the click has little left to wait for. Nothing is unpacked yet.
   useEffect(() => {
     if (phase !== 'entry' || LOOK || navigator.connection?.saveData) return; let live = true;
-    const t = setTimeout(async () => { try { const { FILES } = await import('./systems/files.js'); import('./scenes/WorldCanvas.jsx'); import('./ui/WorldUI.jsx'); for (const f of FILES) { if (!live) return; await (await fetch(asset(`/models/${f}.glb`), { priority: 'low' })).arrayBuffer(); } } catch { /* it will load on the click instead */ } }, 2600);
+    const t = setTimeout(async () => { try { const { FILES, pictures } = await import('./systems/files.js'); import('./scenes/WorldCanvas.jsx'); import('./ui/WorldUI.jsx'); for (const f of [...FILES.map((n) => `/models/${n}.glb`), ...Object.values(pictures(detectQuality().name === 'low'))]) { if (!live) return; await (await fetch(asset(f), { priority: 'low' })).arrayBuffer(); } } catch { /* it will load on the click instead */ } }, 2600);
     return () => { live = false; clearTimeout(t); };
   }, [phase]);
 
@@ -55,14 +59,22 @@ export default function App() {
     if (go) { setHandoff(true); setTimeout(() => setHandoff(false), HANDOFF); }
   }, [set]);
 
+  // A lost graphics card costs a few seconds, not the visit: he stands where he stood. If it keeps happening, the picture gets lighter.
+  const stage = useCallback((el) => watchGraphics(el, {
+    lost: () => set({ worldReady: false }),
+    back: (times) => { const s = settings(), now = s.fit ?? useStore.getState().quality; if (times > 1 && s.quality === 'auto' && now !== 'low') s.change({ fit: now === 'high' ? 'medium' : 'low' }); setBuild((n) => n + 1); },
+    dead: () => set({ loadError: 'The graphics card stopped answering. Reload the page to try again.', worldReady: false, phase: 'entering' }),
+  }), [set]);
+
   const entry = !LOOK && (phase === 'entry' || phase === 'entering' || (phase === 'world' && handoff));
   return (
     <>
-      {mounted && phase !== 'browse' && <WorldBoundary><Suspense fallback={null}><div className="stage"><WorldCanvas key={quality} onReady={onReady} /></div></Suspense></WorldBoundary>}
+      {mounted && phase !== 'browse' && <WorldBoundary><Suspense fallback={null}><div className="stage" ref={stage}><WorldCanvas key={`${quality}${build}`} onReady={onReady} /></div></Suspense></WorldBoundary>}
       {phase === 'world' && !LOOK && <Suspense fallback={null}><WorldUI /></Suspense>}
       {phase === 'browse' && <Suspense fallback={null}><Browse /></Suspense>}
       {entry && <EntryScreen onRevealed={onRevealed} leaving={phase === 'world'} />}
       {phase === 'entering' && <Loading show={mounted} />}
+      {phase === 'world' && !ready && !LOOK && <Loading show again />}
       {panel && phase !== 'browse' && <Suspense fallback={null}><Panel /></Suspense>}
     </>
   );

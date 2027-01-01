@@ -41,4 +41,4 @@ export const useStore = create((set, get) => ({
 }));
 
 /** True while the player should not receive movement input. */
-export const isBlocked = (s) => s.phase !== 'world' || !!s.panel || !!s.menu || !!s.travelling;
+export const isBlocked = (s) => s.phase !== 'world' || !s.worldReady || !!s.panel || !!s.menu || !!s.travelling;

@@ -1,7 +1,7 @@
 .entry { position: fixed; inset: 0; z-index: 20; overflow: hidden; user-select: none; color: var(--ink); background: var(--paper); touch-action: none; }
-.entry__sky, .entry__stage { position: absolute !important; inset: 0; width: 100%; height: 100%; } .entry__stage { pointer-events: none; }
+.entry__sky, .entry__stage { position: absolute !important; inset: 0; width: 100%; height: 100%; } .entry__stage { pointer-events: none; } .entry__sky { opacity: 0; transition: opacity .5s; } .entry__sky.is-on { opacity: 1; }
 /* The shader paints the name. This one is for screen readers, and for browsers without WebGL. */
-.entry__name { position: absolute; left: 0; right: 0; top: 11vh; text-align: center; font: 700 min(11.5vw, 26vh)/1 var(--display); letter-spacing: -.03em; white-space: nowrap; pointer-events: none; } .entry__name span + span { color: var(--rasp); } .is-painted .entry__name { opacity: 0; }
+.entry__name { position: absolute; left: 0; right: 0; top: 11vh; text-align: center; font: 700 min(11.5vw, 26vh)/1 var(--display); letter-spacing: -.03em; white-space: nowrap; pointer-events: none; animation: fade .6s 3s both; } .entry__name span + span { color: var(--rasp); } .is-painted .entry__name { animation: none; opacity: 0; }
 
 /* The same shapes as on the cards, at the size of the screen. They lean away from the pointer and slide off when the world opens. */
 .entry .corners { border-radius: 0; } .entry .corner { width: clamp(112px, 17vw, 300px); --k: 14px; } .entry .corner--tr { --k: -14px; } .entry .corner--br { width: clamp(112px, 15vw, 260px); --k: -10px; }

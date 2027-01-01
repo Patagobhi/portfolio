@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Color, HalfFloatType, Matrix4, NeutralToneMapping, NoToneMapping, Uniform, Vector3 } from 'three';
-import { Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
+import { Effect, EffectAttribute, EffectComposer, EffectPass, FXAAEffect, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { Glow, hdr } from './glow.js';
 import { Shafts } from './shafts.js';
 import { fx, player } from '../systems/runtime.js';
@@ -51,13 +51,13 @@ class Lens extends Effect {
   }
 }
 
-export const post = { buffer: null }; // where the scene is drawn before it is graded
+export const post = { buffer: null, frame: null, whole: null }; // where the scene is drawn before it is graded; one pass through all effects; settles when the last of them has arrived
 /** The composer with lighter colour buffers. */
 class Composer extends EffectComposer {
   createBuffer(depth, stencil, type, samples) { const t = super.createBuffer(depth, stencil, type, samples); if (this.renderer) Object.assign(t.texture, hdr(this.renderer)); return t; }
 }
 
-export default function PostFX({ msaa, ao, lens }) {
+export default function PostFX({ msaa, ao, lens, fxaa }) {
   const { gl, scene, camera, size } = useThree();
   const fxs = useMemo(() => {
     gl.toneMapping = NoToneMapping;
@@ -65,17 +65,17 @@ export default function PostFX({ msaa, ao, lens }) {
     c.addPass(new RenderPass(scene, camera)); let glass = null, pass = null;
     if (lens) { glass = new Lens(); pass = new EffectPass(camera, glass); pass.enabled = false; c.addPass(pass); }
     const bloom = new Glow(gl), grade = new Grade(), shafts = new Shafts(camera);
-    const final = new EffectPass(camera, shafts, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade); c.addPass(final); let plain = null; if (import.meta.env.DEV) { plain = new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })); plain.renderToScreen = true; plain.enabled = false; c.addPass(plain); final.renderToScreen = true; }
+    const final = new EffectPass(camera, shafts, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade); c.addPass(final); if (fxaa) c.addPass(new EffectPass(camera, new FXAAEffect())); let plain = null; if (import.meta.env.DEV) { plain = new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })); plain.renderToScreen = true; plain.enabled = false; c.addPass(plain); const last = c.passes[c.passes.length - 2]; last.renderToScreen = true; }
     return { c, final, plain, bloom, grade, shafts, shade: null, glass, pass, was: new Matrix4(), now: new Matrix4(), at: new Vector3(), blur: 0, dof: 0 };
-  }, [gl, scene, camera, msaa, lens]);
+  }, [gl, scene, camera, msaa, lens, fxaa]);
   useEffect(() => { // contact shading where things meet. The baked shading in the models does the broad work, so this stays small and light. Fetched only where it is used.
-    if (!ao) return; let live = true; import('n8ao').then(({ N8AOPostPass }) => {
+    if (!ao) return; let live = true; post.whole = import('n8ao').then(({ N8AOPostPass }) => {
       if (!live) return; const s = new N8AOPostPass(scene, camera, size.width, size.height); s.autoDetectTransparency = false; Object.assign(s.configuration, { aoRadius: 0.75, distanceFalloff: 0.7, intensity: 1.7, halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, aoSamples: 12, denoiseSamples: 6, denoiseRadius: 8, transparencyAware: false, color: new Color('#160c38') }); fxs.c.addPass(s, 1); fxs.shade = s;
     }).catch(() => { /* the world is complete without it */ });
     return () => { live = false; if (fxs.shade) { fxs.c.removePass(fxs.shade); fxs.shade.dispose?.(); fxs.shade = null; } };
   }, [ao, fxs, scene, camera]);
   useEffect(() => { fxs.c.setSize(size.width, size.height); }, [fxs, size]);
-  useLayoutEffect(() => { post.buffer = fxs.c.inputBuffer; return () => { post.buffer = null; fxs.c.dispose(); }; }, [fxs]);
+  useLayoutEffect(() => { post.buffer = fxs.c.inputBuffer; post.frame = () => { const off = fxs.c.passes.filter((p) => !p.enabled && p !== fxs.plain); off.forEach((p) => { p.enabled = true; }); try { fxs.c.render(0); } finally { off.forEach((p) => { p.enabled = false; }); } }; return () => { post.buffer = post.frame = post.whole = null; fxs.c.dispose(); }; }, [fxs]);
   const still = useRef(0);
   useFrame((_, dt) => {
     const { panel, menu } = useStore.getState(); if ((panel || menu) && still.current++ % 4) return; // behind an open window the last picture stays up, and the graphics card is left to the window

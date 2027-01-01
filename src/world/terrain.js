@@ -31,22 +31,28 @@ const lines = paths.map(({ a, b, via }) => {
 });
 export const pathLines = lines;
 
-const hit = { d: 1e9, h: 0 };
+// The same lines as flat numbers, each with the box it lies in: this is asked hundreds of thousands of times while the ground is made.
+const runs = lines.map((L) => {
+  const n = L.pts.length - 1, seg = new Float64Array(n * 5), box = [1e9, 1e9, -1e9, -1e9];
+  for (const [x, z] of L.pts) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
+  for (let i = 0; i < n; i++) { const [ax, az] = L.pts[i], bx = L.pts[i + 1][0] - ax, bz = L.pts[i + 1][1] - az; seg.set([ax, az, bx, bz, bx * bx + bz * bz], i * 5); }
+  return { L, n, seg, box };
+});
+const hit = { d: 1e9, h: 0, x: NaN, z: NaN };
 /** Nearest path: distance and the height the path wants there. */
 export function nearestPath(x, z) {
-  hit.d = 1e9; hit.h = 0;
-  for (const L of lines) {
-    const p = L.pts;
-    for (let i = 0; i < p.length - 1; i++) {
-      const ax = p[i][0], az = p[i][1], bx = p[i + 1][0] - ax, bz = p[i + 1][1] - az;
-      const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz));
-      const d = Math.hypot(x - ax - bx * t, z - az - bz * t);
-      if (d < hit.d) { hit.d = d; hit.h = L.h(lerp(L.cum[i], L.cum[i + 1], t) / L.len); }
+  if (hit.x === x && hit.z === z) return hit; // height and surface ask about the same spot one after the other
+  let best = Infinity, at = null, seg = 0, where = 0;
+  for (const R of runs) {
+    const B = R.box, ox = x < B[0] ? B[0] - x : x > B[2] ? x - B[2] : 0, oz = z < B[1] ? B[1] - z : z > B[3] ? z - B[3] : 0; if (ox * ox + oz * oz > best) continue;
+    const S = R.seg;
+    for (let i = 0, k = 0; i < R.n; i++, k += 5) {
+      const px = x - S[k], pz = z - S[k + 1], bx = S[k + 2], bz = S[k + 3], t = clamp((px * bx + pz * bz) / S[k + 4]), ex = px - bx * t, ez = pz - bz * t, d = ex * ex + ez * ez;
+      if (d < best) { best = d; at = R.L; seg = i; where = t; }
     }
   }
-  return hit;
+  hit.x = x; hit.z = z; hit.d = Math.sqrt(best); hit.h = at.h(lerp(at.cum[seg], at.cum[seg + 1], where) / at.len); return hit;
 }
-
 /** 0 on grass, 1 on trodden stone. */
 export function pathMask(x, z) {
   const edge = noise3(x * 0.55, z * 0.55, 4) * 0.45 + noise3(x * 1.7, z * 1.7, 8) * 0.2;
@@ -67,8 +73,7 @@ export function groundHeight(x, z) {
   const p = nearestPath(x, z);
   h = lerp(h, p.h, smooth(6.2, 1.6, p.d));
   for (const l of locations) {
-    const d = Math.hypot(x - l.x, z - l.z);
-    const outer = l.id === 'tower' ? l.radius + 4.6 : l.radius + 6.5;
+    const outer = l.id === 'tower' ? l.radius + 4.6 : l.radius + 6.5, dx = x - l.x, dz = z - l.z, d = Math.sqrt(dx * dx + dz * dz);
     if (d < outer) {
       const w = smooth(outer, l.radius - 0.6, d);
       // keep the tower's approach ramp walkable: the path wins over the cliff

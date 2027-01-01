@@ -45,10 +45,17 @@ function warm(gl, scene, camera) {
   const was = []; scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
   const to = gl.getRenderTarget(); try { gl.setRenderTarget(post.buffer); gl.render(scene, camera); } finally { gl.setRenderTarget(to); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }
 }
+/** Hands every shader of a frame to the driver at once, full-screen effects included, without drawing anything. Resolves when all of them are ready. */
+async function compile(gl, scene, camera) {
+  const was = gl.getRenderTarget(), draw = gl.render; gl.debug.checkShaderErrors = import.meta.env.DEV; // asking each shader for its errors costs a round trip to the graphics card
+  await post.whole; gl.setRenderTarget(post.buffer); gl.compile(scene, camera);
+  if (post.frame) { gl.render = (s, c) => { if (s !== scene) gl.compile(s, c); }; try { post.frame(); } finally { gl.render = draw; } }
+  gl.setRenderTarget(was); while (!gl.getContext().isContextLost() && !gl.info.programs.every((p) => p.isReady())) await new Promise((r) => setTimeout(r, 16));
+}
 /** Nothing is drawn until every shader is compiled (in parallel, by the driver), so the opening never freezes. */
 function Ready({ onReady }) {
   const { gl, scene, camera, setFrameloop } = useThree();
-  useEffect(() => { let live = true; (async () => { performance.mark('w:compile'); const to = post.buffer, was = gl.getRenderTarget(); gl.setRenderTarget(to); const done = gl.compileAsync(scene, camera); gl.setRenderTarget(was); await done; performance.mark('w:compiled'); if (!live) return; warm(gl, scene, camera); performance.mark('w:warm'); setFrameloop('always'); requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, setFrameloop, onReady]);
+  useEffect(() => { let live = true; (async () => { performance.mark('w:compile'); await compile(gl, scene, camera); performance.mark('w:compiled'); if (!live) return; warm(gl, scene, camera); performance.mark('w:warm'); setFrameloop('always'); requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, setFrameloop, onReady]);
   return null;
 }
 /** Watches real frame times and trades resolution for smoothness when a machine struggles. */
@@ -88,7 +95,7 @@ export default function WorldCanvas({ onReady }) {
   useEffect(() => {
     let live = true;
     if (import.meta.env.DEV) import('../systems/debug.js');
-    set({ quality: quality.name, loadError: null });
+    set({ quality: quality.name, loadError: null, worldReady: false });
     makeDetail(); look.pbr = quality.pbr;
     document.fonts.load('700 40px "Outfit Variable"'); document.fonts.load('700 40px "Archivo Variable"');
     Promise.all([loadAssets((p) => live && set({ loadProgress: p })), loadTextures(quality.name === 'low'), document.fonts.ready]).then(() => {
@@ -127,7 +134,7 @@ export default function WorldCanvas({ onReady }) {
           {!LOOK && <CameraRig />}
           <Visibility />
           <Governor max={quality.dpr} name={quality.name} />
-          {quality.post ? <PostFX msaa={quality.msaa} ao={quality.ao} lens={quality.lens} /> : <PlainTone />}
+          {quality.post ? <PostFX msaa={quality.msaa} ao={quality.ao} lens={quality.lens} fxaa={quality.fxaa} /> : <PlainTone />}
           {LOOK && <DevCamera />}
           <Ready onReady={onReady} />
         </>

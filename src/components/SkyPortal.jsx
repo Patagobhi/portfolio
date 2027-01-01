@@ -66,20 +66,22 @@ function paintName(c, w, h, k) {
   }
 }
 
-export default function SkyPortal({ control, onPainted }) {
-  const ref = useRef();
-  useEffect(() => {
-    const el = ref.current, gl = el.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) return;
-    const still = calm(), touch = matchMedia('(pointer: coarse)').matches;
-    const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
-    const program = (src, names) => { const p = gl.createProgram(); gl.attachShader(p, make(gl.VERTEX_SHADER, vertex)); gl.attachShader(p, make(gl.FRAGMENT_SHADER, src)); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); return gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, u: Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)])) } : null; };
-    const A = program(cloudShader, ['uRes', 'uT', 'uAspect']), B = program(mainShader, ['uRes', 'uC', 'uTilt', 'uB', 'uT', 'uGrow', 'uHas', 'uAspect', 'uR', 'uDepth', 'uInk', 'uSky', 'uW', 'uZ', 'uName']); if (!A || !B) return;
+/** Starts the sky on a canvas. Returns what stops it. */
+function sky(el, control, onPainted) {
+  const gl = el.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) return;
+  const still = calm(), touch = matchMedia('(pointer: coarse)').matches;
+  const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const program = (src) => { const p = gl.createProgram(); gl.attachShader(p, make(gl.VERTEX_SHADER, vertex)); gl.attachShader(p, make(gl.FRAGMENT_SHADER, src)); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); return p; };
+  const ready = (p, names) => { if (gl.getProgramParameter(p, gl.LINK_STATUS)) return { p, u: Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)])) }; console.warn(gl.getProgramInfoLog(p)); return null; };
+  const clouds = program(cloudShader), main = program(mainShader), side = gl.getExtension('KHR_parallel_shader_compile'); let raf = 0, stop = null;
+  const start = () => {
+    const A = ready(clouds, ['uRes', 'uT', 'uAspect']), B = ready(main, ['uRes', 'uC', 'uTilt', 'uB', 'uT', 'uGrow', 'uHas', 'uAspect', 'uR', 'uDepth', 'uInk', 'uSky', 'uW', 'uZ', 'uName']); if (!A || !B) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const texture = (unit) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([90, 90, 90, 0])); return t; };
     const T = [0, 1, 2, 3].map(texture), put = (unit, src, fmt) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, T[unit]); gl.texImage2D(gl.TEXTURE_2D, 0, fmt, fmt, gl.UNSIGNED_BYTE, src); };
     gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, ...CLOUDS, 0, gl.RGB, gl.UNSIGNED_BYTE, null); const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T[0], 0);
 
-    let live = true, has = 0, depth = 0, aspect = 16 / 9, w = 0, h = 0, k = 1, raf = 0, last = performance.now(), frame = 0, t = 20; const t0 = last;
+    let live = true, has = 0, depth = 0, aspect = 16 / 9, w = 0, h = 0, k = 1, last = performance.now(), frame = 0, t = 20; const t0 = last;
     const picture = (src, unit, done) => { const i = new Image(); i.onload = () => { if (live) { put(unit, i, gl.RGB); done(i); } }; i.src = asset(src); };
     picture('/images/entry/world.webp', 1, (i) => { aspect = i.width / i.height; has = 0.001; }); picture('/images/entry/depth.webp', 2, () => { depth = 0.045; });
     const name = document.createElement('canvas'), letters = () => { const foot = paintName(name, w, h, k), role = el.parentElement.querySelector('.entry__role'); control.band = [foot / h, role ? (role.offsetParent.offsetTop + role.offsetTop) / h : 0.84]; put(3, name, gl.RGBA); }; // band: the free space between name and copy
@@ -101,8 +103,17 @@ export default function SkyPortal({ control, onPainted }) {
       gl.uniform2f(u.uRes, el.width, el.height); gl.uniform2f(u.uC, cx * k, cy * k); gl.uniform2f(u.uTilt, -control.sx, control.sy); gl.uniform3fv(u.uB, blobs); gl.uniform1f(u.uT, t); gl.uniform1f(u.uGrow, g); gl.uniform1f(u.uHas, has); gl.uniform1f(u.uAspect, aspect); gl.uniform1f(u.uR, R * k); gl.uniform1f(u.uDepth, depth); gl.uniform1f(u.uInk, control.ink);
       gl.uniform1i(u.uSky, 0); gl.uniform1i(u.uW, 1); gl.uniform1i(u.uZ, 2); gl.uniform1i(u.uName, 3); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    raf = requestAnimationFrame(draw); window.addEventListener('pointermove', move, { passive: true }); window.addEventListener('pointerdown', move, { passive: true }); window.addEventListener('resize', size);
-    return () => { live = false; cancelAnimationFrame(raf); window.removeEventListener('pointermove', move); window.removeEventListener('pointerdown', move); window.removeEventListener('resize', size); gl.getExtension('WEBGL_lose_context')?.loseContext(); };
-  }, [control, onPainted]);
+    raf = requestAnimationFrame(draw); el.classList.add('is-on'); window.addEventListener('pointermove', move, { passive: true }); window.addEventListener('pointerdown', move, { passive: true }); window.addEventListener('resize', size);
+    return () => { live = false; window.removeEventListener('pointermove', move); window.removeEventListener('pointerdown', move); window.removeEventListener('resize', size); };
+  };
+  // The sky is a long shader. Asking whether it is ready would hold the whole page until it is, so it is left to finish on the side: the buttons are there at once, and the sky fades in behind them.
+  const wait = () => { if (side && ![clouds, main].every((p) => gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR))) raf = requestAnimationFrame(wait); else stop = start(); }; wait();
+  return () => { cancelAnimationFrame(raf); stop?.(); gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+}
+
+export default function SkyPortal({ control, onPainted }) {
+  const ref = useRef();
+  // starting a graphics card can take a second: the name and the buttons are shown first
+  useEffect(() => { let stop = null, next = requestAnimationFrame(() => { next = requestAnimationFrame(() => { stop = sky(ref.current, control, onPainted); }); }); return () => { cancelAnimationFrame(next); stop?.(); }; }, [control, onPainted]);
   return <canvas ref={ref} className="entry__sky" aria-hidden="true" />;
 }

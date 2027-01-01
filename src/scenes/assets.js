@@ -39,9 +39,9 @@ export function loadAssets(onProgress = () => {}) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const part = Object.fromEntries([...files, 'ground'].map((f) => [f, 0]));
   const report = (k, v) => { part[k] = v; onProgress(Object.values(part).reduce((a, b) => a + b, 0) / (files.length + 1)); };
-  pending = Promise.all([
-    buildGround((p) => report('ground', p)).then((g) => { assets.ground = g; }),
-    ...files.map((f) => loader.loadAsync(asset(`/models/${f}.glb`), (e) => e.total && report(f, 0.9 * (e.loaded / e.total))).then((g) => { assets[f] = g.scene; g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); if (f === 'character') assets.characterClips = g.animations; report(f, 1); })),
+  let left = files.length; pending = Promise.all([
+    buildGround((p) => report('ground', p)).then((g) => { assets.ground = g; performance.mark('w:ground'); }),
+    ...files.map((f) => loader.loadAsync(asset(`/models/${f}.glb`), (e) => e.total && report(f, 0.9 * (e.loaded / e.total))).then((g) => { assets[f] = g.scene; g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); if (f === 'character') assets.characterClips = g.animations; report(f, 1); if (--left === 0) performance.mark('w:models'); })),
   ]).then(() => assets).catch((e) => { pending = null; throw e; });
   return pending;
 }

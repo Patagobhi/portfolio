@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { profile } from '../data/profile.js';
 import { useStore } from '../systems/store.js';
 import { calm as isCalm } from '../systems/settings.js';
+import { watchGraphics } from '../systems/graphics.js';
 import SkyPortal from './SkyPortal.jsx';
 import SoundToggle from './SoundToggle.jsx';
 import { Arrow } from './Icons.jsx';
@@ -14,13 +15,14 @@ const EntryScene = lazy(() => import('../scenes/EntryScene.jsx'));
 class Quiet extends Component { state = { off: false }; static getDerivedStateFromError() { return { off: true }; } render() { return this.state.off ? null : this.props.children; } }
 
 export default function EntryScreen({ onRevealed, leaving }) {
-  const root = useRef(), phase = useStore((s) => s.phase), enter = useStore((s) => s.enter), skip = useStore((s) => s.skipToProjects), [painted, setPainted] = useState(false), [open, setOpen] = useState(false);
+  const root = useRef(), phase = useStore((s) => s.phase), enter = useStore((s) => s.enter), skip = useStore((s) => s.skipToProjects), [painted, setPainted] = useState(false), [open, setOpen] = useState(false), [build, setBuild] = useState(0);
   // One plain object drives both canvases: smoothed pointer, arrival (in), the name (ink), departure (fly) and the opening world (reveal).
   const control = useMemo(() => ({ mx: 0, my: 0, sx: 0, sy: 0, in: 0, band: [0.2, 0.84], ink: 0, fly: 0, reveal: 0, hover: 0, label: null }), []);
   const calm = useMemo(isCalm, []);
   const onReady = useCallback(() => gsap.to(control, { in: 1, duration: calm ? 0 : 2.2, ease: 'power2.out' }), [control, calm]);
   const onPainted = useCallback(() => { setPainted(true); gsap.to(control, { ink: 1, duration: calm ? 0 : 2, ease: 'power1.inOut', delay: calm ? 0 : 0.15 }); }, [control, calm]);
 
+  useEffect(() => watchGraphics(root.current, { back: () => setBuild((n) => n + 1) }), []);
   useEffect(() => {
     if (calm) return;
     const ctx = gsap.context(() => gsap.from('.entry__fade', { autoAlpha: 0, y: 16, duration: 1.1, ease: 'power3.out', stagger: 0.09, delay: 0.7 }), root);
@@ -41,11 +43,11 @@ export default function EntryScreen({ onRevealed, leaving }) {
 
   return (
     <main className={`entry${painted ? ' is-painted' : ''}${phase === 'entering' || leaving ? ' is-going' : ''}${leaving ? ' is-leaving' : ''}`} ref={root} onPointerMove={(e) => { if (calm || e.pointerType === 'touch') return; root.current.style.setProperty('--px', ((e.clientX / innerWidth) * 2 - 1).toFixed(2)); root.current.style.setProperty('--py', ((e.clientY / innerHeight) * 2 - 1).toFixed(2)); }}>
-      <SkyPortal control={control} onPainted={onPainted} />
+      <SkyPortal key={build} control={control} onPainted={onPainted} />
       {!open && <>
       <Corners quiet />
       <h1 className="entry__name"><span>{profile.first}</span> <span>{profile.last}</span></h1>
-      <Quiet><Suspense fallback={null}><EntryScene control={control} onReady={onReady} /></Suspense></Quiet>
+      <Quiet><Suspense fallback={null}><EntryScene key={build} control={control} onReady={onReady} /></Suspense></Quiet>
       <div className="entry__label" ref={(el) => { control.label = el; }} aria-hidden="true" />
       <header className="entry__top"><strong className="entry__fade">{profile.siteName}</strong><span className="entry__fade"><SoundToggle /></span></header>
       <section className="entry__copy">
