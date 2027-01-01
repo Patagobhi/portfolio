@@ -23,11 +23,6 @@ export default function EntryScreen({ onRevealed, leaving }) {
   const onPainted = useCallback(() => { setPainted(true); gsap.to(control, { ink: 1, duration: calm ? 0 : 2, ease: 'power1.inOut', delay: calm ? 0 : 0.15 }); }, [control, calm]);
 
   useEffect(() => watchGraphics(root.current, { back: () => setBuild((n) => n + 1) }), []);
-  useEffect(() => {
-    if (calm) return;
-    const ctx = gsap.context(() => gsap.from('.entry__fade', { autoAlpha: 0, y: 16, duration: 1.1, ease: 'power3.out', stagger: 0.09, delay: 0.7 }), root);
-    return () => ctx.revert();
-  }, [calm]);
 
   // Departure: the opening swells, the controller turns and comes at you, and the world takes the whole screen.
   useEffect(() => {
