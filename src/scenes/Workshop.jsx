@@ -60,7 +60,8 @@ export default function Workshop({ small }) {
   useEffect(() => () => shafts.forEach((s) => s.dispose()), [shafts]);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime, here = player.room === 'studio'; if (!here && Math.hypot(player.x - at.x, player.z - at.z) > 24) return;
-    for (const p of k.pictures) if (p.draw && t - (last.current[p.id] ?? 0) > p.rate) { last.current[p.id] = t; p.draw(t); }
+    let due = null, most = 1; for (const p of k.pictures) { const late = p.draw ? (t - (last.current[p.id] ?? 0)) / p.rate : 0; if (late > most) { most = late; due = p; } }
+    if (due) { last.current[due.id] = t; due.draw(t); } // one screen per frame: sending its picture to the graphics card is the slow part
     const [x, , z] = inRoom(), dx = x - k.head.position.x, dz = z - k.head.position.z, near = Math.hypot(dx, dz) < 5.5, turn = near ? Math.atan2(dx, dz) - 0.384 : Math.sin(t * 0.4) * 0.5, goal = 0.384 + Math.max(-0.95, Math.min(0.95, turn));
     k.head.rotation.y += (goal - k.head.rotation.y) * Math.min(1, dt * 3.2); k.head.rotation.z = Math.sin(t * 0.9) * 0.03; k.head.rotation.x = Math.sin(t * 0.63) * 0.035;
     if (eyes) { const b = t % 4.3, s = b < 0.16 ? Math.max(0.08, Math.abs(b - 0.08) / 0.08) : 1; eyes.o.scale.y = eyes.s * s; }

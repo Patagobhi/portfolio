@@ -1,6 +1,7 @@
 // What is shown on the two monitors, the easel and the banner of the workshop. Drawn on canvases so the words stay sharp and the editor can move.
 import { CanvasTexture, Color, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { profile } from '../data/profile.js';
+import { REPAINTED } from './screens.js';
 
 const SANS = '"Outfit Variable", sans-serif', MONO = 'ui-monospace, "Cascadia Code", Consolas, Menlo, monospace';
 const box = (g, c, x, y, w, h, r = 0) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
@@ -50,7 +51,7 @@ function banner(g, t, W, H) {
 /** One picture: its material, and draw(t) for the ones that move. */
 export function workshopPicture(id, small) {
   const spec = { engine: [896, 512, engine, 1.15], code: [896, 512, code, 1.1], ui: [840, 588, systems, 1.0], banner: [480, 830, banner, 0.55] }[id], k = small ? 0.6 : 1, [W, H, paint, power] = spec, c = document.createElement('canvas'); c.width = W * k; c.height = H * k;
-  const g = c.getContext('2d'), tex = new CanvasTexture(c); tex.colorSpace = SRGBColorSpace; tex.flipY = false; tex.anisotropy = 8; tex.minFilter = id === 'banner' || id === 'ui' ? LinearMipmapLinearFilter : LinearFilter; tex.generateMipmaps = tex.minFilter !== LinearFilter;
+  const g = c.getContext('2d', REPAINTED), tex = new CanvasTexture(c); tex.colorSpace = SRGBColorSpace; tex.flipY = false; tex.anisotropy = 8; tex.minFilter = id === 'banner' || id === 'ui' ? LinearMipmapLinearFilter : LinearFilter; tex.generateMipmaps = tex.minFilter !== LinearFilter;
   const draw = (t) => { g.setTransform(k, 0, 0, k, 0, 0); paint(g, t, W, H); tex.needsUpdate = true; }; draw(3.4);
   const flat = id === 'banner', material = new MeshBasicMaterial({ map: tex, transparent: flat, color: flat ? new Color(0.62, 0.5, 0.4) : new Color(power, power, power), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return { id, material, draw: flat ? null : draw, rate: id === 'engine' ? 0.06 : id === 'code' ? 0.12 : 0.1 };

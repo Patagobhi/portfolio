@@ -68,10 +68,12 @@ const art = {
   },
 };
 
+/** For canvases that are painted again and again: kept in ordinary memory. From the graphics card each new picture would be read back first, which cost up to 50 ms a time. */
+export const REPAINTED = { willReadFrequently: true };
 /** Returns { material, draw(t) }. Draw is called ~10 times a second while the player is near. */
 export function screenMaterial({ id, v = 0 }) {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'), t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.magFilter = NearestFilter; t.generateMipmaps = false; t.minFilter = NearestFilter;
+  const g = c.getContext('2d', REPAINTED), t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.magFilter = NearestFilter; t.generateMipmaps = false; t.minFilter = NearestFilter;
   const m = new MeshBasicMaterial({ map: t });
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
