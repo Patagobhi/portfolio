@@ -42,6 +42,11 @@ for (const name of want) {
     const pic = () => sharp(data, { raw: info }); await pic().webp({ quality: 90, alphaQuality: 90, smartSubsample: true, effort: 6 }).toFile('public/textures/flower.webp'); await pic().resize(info.width / 2, info.height / 2, { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 90, smartSubsample: true, effort: 6 }).toFile('public/textures/flower-s.webp');
     console.log('flowers', ...['models/flowers.glb', 'textures/flower.webp', 'textures/flower-s.webp'].map((f) => `${f} ${Math.round(statSync(`public/${f}`).size / 1024)} KB`), root.listNodes().length, 'nodes'); continue;
   }
+  if (name === 'places') { // pieces for the buildings: kept beside their generators, which bake light into them (tools/build-assets.mjs)
+    for (const m of root.listMaterials()) m.setName(m.getName().includes('glow') ? 'glow' : 'solid');
+    await doc.transform(weld(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 15, quantizeNormal: 8, quantizeTexcoord: 16 })); await io.write('tools/models/parts.glb', doc);
+    console.log('parts.glb', Math.round(statSync('tools/models/parts.glb').size / 1024), 'KB', root.listNodes().filter((n) => n.getMesh()).map((n) => `${n.getName()}:${n.getMesh().listPrimitives().reduce((s, p) => s + p.getIndices().getCount() / 3, 0)}`).join(' ')); continue;
+  }
   if (name === 'islands') { // the cliff and the floating islands; plain nodes, one mesh per surface
     for (const m of root.listMaterials()) m.setName(['glow', 'leaf', 'fall'].find((k) => m.getName().includes(k)) ?? 'solid');
     await doc.transform(weld(), prune({ keepAttributes: true, keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 14 })); await io.write('public/models/islands.glb', doc);

@@ -3,7 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { writeGLB } from './lib/export.mjs';
+import { Matrix3, Matrix4, Vector3 } from 'three';
+import { io, writeGLB } from './lib/export.mjs';
 import { byId } from '../src/data/locations.js';
 import * as yard from './models/places.mjs';
 import * as buildings from './models/buildings.mjs';
@@ -29,6 +30,18 @@ function toWorld(kit, loc) {
   };
 }
 
+/** Pieces modelled in Blender (tools/blender/50_places.py) join the shell of their building before its light is baked. */
+async function wear(id, kit) {
+  for (const node of (await io.read('tools/models/parts.glb')).getRoot().listNodes()) {
+    const [place, kind] = node.getName().split('_'); if (place !== id || !node.getMesh()) continue;
+    const M = new Matrix4().fromArray(node.getWorldMatrix()), R = new Matrix3().getNormalMatrix(M), B = kit[kind], v = new Vector3(), n = new Vector3();
+    for (const p of node.getMesh().listPrimitives()) {
+      const P = p.getAttribute('POSITION'), Nn = p.getAttribute('NORMAL'), U = p.getAttribute('TEXCOORD_0'), C = p.getAttribute('COLOR_0'), L = p.getAttribute('_LIGHT'), ix = p.getIndices().getArray(), a = [], b = [], u = [], c = [], l = [];
+      for (const i of ix) { v.fromArray(P.getElement(i, a)).applyMatrix4(M); n.fromArray(Nn.getElement(i, b)).applyMatrix3(R).normalize(); U.getElement(i, u); C.getElement(i, c); L.getElement(i, l); B.p.push(v.x, v.y, v.z); B.n.push(n.x, n.y, n.z); B.u.push(u[0] * 64 - 16, u[1] * 64 - 16); B.c.push(c[0] * c[0], c[1] * c[1], c[2] * c[2]); B.m.push(l[3]); }
+    }
+  }
+}
+
 const jobs = {
   // flora.glb and flowers.glb are owned by Blender: tools/blender/20_foliage.py and 22_flowers.py
   machines: async () => { const m = P.machines(); await writeGLB(`${OUT}/machines.glb`, m); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { signs: v.kit.signs }])); },
@@ -37,7 +50,7 @@ const jobs = {
   // character.glb is owned by Blender (rig + animations): see tools/blender/
 };
 for (const id of ['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'climb', 'wheel']) jobs[id] = async () => {
-  const made = P[id](), kit = made.kit ?? made;
+  const made = P[id](), kit = made.kit ?? made; await wear(id, kit);
   const room = kit.anchors.room, c = Math.cos(room?.yaw ?? 0), s = Math.sin(room?.yaw ?? 0);
   const split = room && ((x, y, z) => { const dx = x - room.p[0], dz = z - room.p[2], u = dx * c - dz * s, v = dx * s + dz * c; return y > room.p[1] - 0.06 && y < room.p[1] + room.h + 0.05 && (room.round ? Math.hypot(u, v) < room.hw + 0.02 : Math.abs(u) < room.hw + 0.02 && Math.abs(v) < room.hd + 0.02); });
   await writeGLB(`${OUT}/${id}.glb`, { [id]: { kit, split }, ...(made.parts ?? {}) });
