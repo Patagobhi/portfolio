@@ -1,20 +1,12 @@
 // Everything with a picture on it: painted signs, neon, and small animated CRT screens (160 x 116 pixels each).
 // Arcade screens are stylised attract modes, not footage of the games.
-import { CanvasTexture, Color, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, SRGBColorSpace, TextureLoader } from 'three';
+import { asset } from '../systems/asset.js';
 import { projects } from '../data/projects.js';
 
 const SERIF = '"Outfit Variable", sans-serif', SANS = SERIF;
-/** A small painted portrait of the character for the About Me kiosk. */
-function portraitMaterial() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 328; const g = c.getContext('2d'), blob = (f, x, y, rx, ry) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
-  const s = g.createLinearGradient(0, 0, 0, 328); s.addColorStop(0, '#3a2f8f'); s.addColorStop(0.55, '#e0607f'); s.addColorStop(1, '#ffb45e'); g.fillStyle = s; g.fillRect(0, 0, 256, 328); blob('#ffe0a0', 196, 96, 26, 26);
-  g.fillStyle = '#2b2466'; g.beginPath(); g.moveTo(0, 236); g.lineTo(58, 170); g.lineTo(110, 240); g.lineTo(190, 178); g.lineTo(256, 236); g.lineTo(256, 328); g.lineTo(0, 328); g.fill();
-  blob('#e9752c', 128, 330, 96, 74); blob('#c95c22', 128, 262, 50, 22); blob('#c27a55', 128, 190, 54, 58); g.fillStyle = '#1c1533';
-  g.beginPath(); for (const [x, y] of [[70, 196], [52, 150], [72, 142], [66, 104], [98, 118], [116, 76], [138, 112], [172, 88], [172, 126], [206, 138], [186, 160], [188, 198], [172, 168], [146, 160], [128, 170], [104, 156], [86, 170]]) g.lineTo(x, y); g.closePath(); g.fill();
-  blob('#1c1533', 106, 196, 6, 7); blob('#1c1533', 150, 196, 6, 7); g.strokeStyle = '#7a2f35'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.arc(128, 212, 15, 0.35, 2.8); g.stroke();
-  g.strokeStyle = '#e8e2ff'; g.lineWidth = 9; g.beginPath(); g.arc(128, 186, 68, 3.5, 5.92); g.stroke(); for (const x of [66, 190]) { blob('#e8e2ff', x, 196, 14, 22); blob('#5fe0f0', x, 196, 7, 13); }
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return new MeshBasicMaterial({ map: t, color: new Color(0.82, 0.8, 0.86) });
-}
+/** His photograph on the About Me stand: a still from the game, by the water. */
+function portraitMaterial() { const t = new TextureLoader().load(asset('/textures/portrait.webp')); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return new MeshBasicMaterial({ map: t, color: new Color(0.9, 0.88, 0.92) }); }
 export function signMaterial({ type, text, sub, style, color, w, h }) {
   if (type === 'portrait') return portraitMaterial();
   const H = 160, W = Math.round((H * w) / h), c = document.createElement('canvas'); c.width = W; c.height = H;

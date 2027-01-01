@@ -10,12 +10,16 @@ import { io } from '../lib/export.mjs';
 const want = process.argv.length > 2 ? process.argv.slice(2) : ['character', 'reel', 'entry'];
 for (const name of want) {
   const doc = await io.read(`blender-projects/_export/${name}.glb`), root = doc.getRoot();
-  if (name === 'entry') { // ordinary glossy materials: nothing baked to protect. The controller comes from its own file (07_controller.py)
-    const own = await io.read('blender-projects/_export/controller.glb'), parts = new Set(own.getRoot().listNodes().map((n) => n.getName())), scene = root.listScenes()[0];
-    for (const n of root.listNodes()) if (parts.has(n.getName())) n.dispose();
-    mergeDocuments(doc, own); for (const s of root.listScenes().slice(1)) { for (const n of s.listChildren()) scene.addChild(n); s.dispose(); }
+  if (name === 'entry') { // the pixel pieces (08_floating.py), the controller (07_controller.py) and the treasures (60_entry.py)
+    const scene = root.listScenes()[0];
+    for (const file of ['controller', 'treasures']) {
+      const own = await io.read(`blender-projects/_export/${file}.glb`), parts = new Set(own.getRoot().listNodes().map((n) => n.getName().replace(/_(solid|glow|gem|glass|brew|water|print)$/, '')));
+      for (const n of root.listNodes()) if (parts.has(n.getName())) n.dispose();
+      mergeDocuments(doc, own); for (const s of root.listScenes().slice(1)) { for (const n of s.listChildren()) scene.addChild(n); s.dispose(); }
+    }
+    await sharp('tools/blender/prints.svg', { density: 72 }).resize(768).webp({ quality: 84 }).toFile('public/textures/prints.webp');
     await doc.transform(unpartition());
-    await doc.transform(weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
+    await doc.transform(weld(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 16 }));
     await io.write('public/models/entry.glb', doc); console.log('entry.glb', Math.round(statSync('public/models/entry.glb').size / 1024), 'KB', root.listNodes().map((n) => n.getName()).join(' ')); continue;
   }
   if (name === 'character') { // textured and skinned: pictures painted by 11_hero_paint.py

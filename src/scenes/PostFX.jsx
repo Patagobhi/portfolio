@@ -23,7 +23,7 @@ class Grade extends Effect {
         // Quick Travel: a warm iris closes over the frame and opens on the new place
         float edge = 1.05 - uPortal * 1.15, r = length(q * vec2(1.35, 1.)), shut = smoothstep(edge - .22, edge, r + .02), ring = smoothstep(.16, .0, abs(r - edge + .1)) * step(.001, uPortal);
         c = mix(c, vec3(.022, .024, .085), shut) + ring * vec3(1., .52, .2) * .8 * uPortal;
-        o = vec4(c, i.a);
+        o = vec4(c, 1.); // opaque: leaf edges leave holes in the alpha, and the page would show through them
       }`, { uniforms: new Map([['uPortal', new Uniform(0)]]) });
   }
 }
@@ -46,7 +46,7 @@ class Lens extends Effect {
           float coc = uDof * smoothstep(uFocus + 2.5, uFocus + 34., d) * .0062; vec3 s = c; float w = 1.;
           if (coc > .0004) { for (int k = 0; k < 14; k++) { float a = (float(k) + n) * 2.39996, r = sqrt((float(k) + .5) / 14.) * coc; vec2 p = uv + vec2(cos(a) / aspect, sin(a)) * r; float ok = step(uFocus + 1.5, far(p)); vec3 t = min(texture2D(inputBuffer, p).rgb, vec3(6.)); s += t * ok; w += ok; } c = s / w; }
         }
-        o = vec4(c, i.a);
+        o = vec4(c, 1.); // opaque: leaf edges leave holes in the alpha, and the page would show through them
       }`, { attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION, uniforms: new Map([['uBack', new Uniform(new Matrix4())], ['uBlur', new Uniform(0)], ['uKeep', new Uniform(6)], ['uDof', new Uniform(0)], ['uFocus', new Uniform(5)]]) });
   }
 }

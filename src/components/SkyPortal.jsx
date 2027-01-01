@@ -37,8 +37,7 @@ void main(){
   vec3 sky = texture2D(uSky, vec2(uv.x,1.-uv.y)).rgb, col = mix(sky, world, open);
   // the name: ink on the sky, cream on the world; it condenses out of the cloud and evaporates again
   vec4 nm = texture2D(uName, uv); float ink = nm.a; float form = smoothstep(0.,.32, uInk*1.45 - ns(q*7.+3.)*.62 - abs(uv.x-.5)*.35 + .06*step(.999,uInk)); ink *= clamp(form,0.,1.);
-  if (open > .3 && uInk > .001) { float dark = 0.; for (int i = 0; i < 8; i++) { float t = float(i) * .785; dark += texture2D(uName, uv + vec2(cos(t), sin(t)) * (mod(float(i), 2.) < .5 ? .012 : .024) * vec2(1., .7)).a; } col *= 1. - .055 * dark * open * clamp(form,0.,1.); } // a soft shade under the cream letters
-  col = mix(col, mix(nm.rgb, vec3(1.,.985,.96), smoothstep(.35,.75,open)), ink);
+  col = mix(col, mix(nm.rgb, vec3(1.,.985,.96), smoothstep(.44,.58,open)), ink);
   // the rim: a white-hot thread inside a golden haze, broken by the turbulence
   float s = d-1., fil = .45+.9*smoothstep(.30,.75,ns(q*13.+vec2(-t*.8,t*.6))*.6+n3*.5), on = uHas*smoothstep(3.5,1.6,d);
   float thread = exp(-s*s/.000484), haze = exp(-pow(max(s,0.)/.17,1.25))*step(0.,s)+exp(-s*s/.0056)*step(s,0.);
@@ -53,17 +52,17 @@ void main(){
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 const INK = '#151a3f', RASP = '#d81e5b';
-/** Both words at the size and place the layout wants, as one transparent picture the size of the screen. */
+/** Both words at the size and place the layout wants, as one transparent picture the size of the screen. Returns where the last line stands. */
 function paintName(c, w, h, k) {
   c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = INK; g.textBaseline = 'alphabetic';
   const tall = h > w, font = (s) => { g.font = `700 ${s}px "Outfit Variable", "Segoe UI", sans-serif`; if ('letterSpacing' in g) g.letterSpacing = `${-0.03 * s}px`; };
   // The whole name stays clear: one line across the top on wide screens, two lines on tall ones. The controller hangs below it.
   if (tall) {
     let s = Math.min(w * 0.27, h * 0.15); font(s); const wide = Math.max(g.measureText(profile.first).width, g.measureText(profile.last).width); if (wide > w * 0.82) { s *= (w * 0.82) / wide; font(s); }
-    g.textAlign = 'center'; g.fillText(profile.first, w / 2, h * 0.115 + s * 0.74); g.fillStyle = RASP; g.fillText(profile.last, w / 2, h * 0.115 + s * 1.66);
+    g.textAlign = 'center'; g.fillText(profile.first, w / 2, h * 0.115 + s * 0.74); g.fillStyle = RASP; g.fillText(profile.last, w / 2, h * 0.115 + s * 1.66); return h * 0.115 + s * 1.66;
   } else {
     const text = `${profile.first} ${profile.last}`; let s = Math.min(w * 0.17, h * (h < 560 || w > h * 1.5 ? 0.2 : 0.34)); font(s); const wide = g.measureText(text).width; const most = h < 560 ? 0.6 : 0.68; if (wide > w * most) { s *= (w * most) / wide; font(s); }
-    const y = h * (h < 560 ? 0.05 : w > h * 1.5 ? 0.045 : 0.105) + s * 0.8, full = g.measureText(text).width, left = (w - full) / 2; g.textAlign = 'left'; g.fillText(profile.first, left, y); g.fillStyle = RASP; g.fillText(profile.last, left + full - g.measureText(profile.last).width, y);
+    const y = h * (h < 560 ? 0.05 : w > h * 1.5 ? 0.045 : 0.105) + s * 0.8, full = g.measureText(text).width, left = (w - full) / 2; g.textAlign = 'left'; g.fillText(profile.first, left, y); g.fillStyle = RASP; g.fillText(profile.last, left + full - g.measureText(profile.last).width, y); return y;
   }
 }
 
@@ -83,7 +82,7 @@ export default function SkyPortal({ control, onPainted }) {
     let live = true, has = 0, depth = 0, aspect = 16 / 9, w = 0, h = 0, k = 1, raf = 0, last = performance.now(), frame = 0, t = 20; const t0 = last;
     const picture = (src, unit, done) => { const i = new Image(); i.onload = () => { if (live) { put(unit, i, gl.RGB); done(i); } }; i.src = asset(src); };
     picture('/images/entry/world.webp', 1, (i) => { aspect = i.width / i.height; has = 0.001; }); picture('/images/entry/depth.webp', 2, () => { depth = 0.045; });
-    const name = document.createElement('canvas'), letters = () => { paintName(name, w, h, k); put(3, name, gl.RGBA); };
+    const name = document.createElement('canvas'), letters = () => { const foot = paintName(name, w, h, k), role = el.parentElement.querySelector('.entry__role'); control.band = [foot / h, role ? (role.offsetParent.offsetTop + role.offsetTop) / h : 0.84]; put(3, name, gl.RGBA); }; // band: the free space between name and copy
     const size = () => { w = el.clientWidth; h = el.clientHeight; k = Math.min(touch ? 1.25 : 1.5, window.devicePixelRatio || 1, (touch ? 1100 : 2200) / Math.max(w, h)); el.width = Math.round(w * k); el.height = Math.round(h * k); letters(); }; size();
     document.fonts.load('700 100px "Outfit Variable"', profile.name).then(() => { if (live) { letters(); onPainted?.(); } });
 
@@ -93,8 +92,9 @@ export default function SkyPortal({ control, onPainted }) {
       raf = requestAnimationFrame(draw); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!still) t += dt; const g = control.reveal, tall = h > w, R = Math.min(w, h) * (tall ? 0.34 : 0.27);
       const idle = (now - moved) / 1000, wander = idle > 5 && now - t0 > 1500, cx = w / 2, cy = h * (tall ? 0.52 : 0.55); if (has) has = damp(has, 1, 2.5, dt); speed = damp(speed, 0, 2.2, dt);
       // nobody at the controls: it drifts round the controller by itself, which also shows touch visitors what is there
-      if (wander && !still) { aim.x = cx + Math.sin(t * 0.42) * w * (tall ? 0.24 : 0.27); aim.y = cy + Math.sin(t * 0.63 + 1) * h * 0.17; } else if (wander) { aim.x = cx; aim.y = cy; }
-      energy = damp(energy, g > 0 ? 1 : wander ? 0.86 : idle < 1.1 ? 0.92 + speed * 0.3 : 0.34, idle < 1.1 || wander ? 3.4 : 1.5, dt) * (control.in > 0.01 ? 1 : 0);
+      if (wander && !still) { aim.x = cx + Math.sin(t * 0.42) * w * (tall ? 0.10 : 0.045); aim.y = h * (control.band[0] + (control.band[1] - control.band[0]) * (tall ? 0.74 : 0.655)) + Math.sin(t * 0.63 + 1) * h * 0.02; } // at rest it glows under the controller
+      else if (wander) { aim.x = cx; aim.y = cy; }
+      energy = damp(energy, g > 0 ? 1 : wander ? 0.48 : idle < 1.1 ? 0.92 + speed * 0.3 : 0.34, idle < 1.1 || wander ? 3.4 : 1.5, dt) * (control.in > 0.01 ? 1 : 0);
       chain.forEach((c, i) => { const to = i ? chain[i - 1] : aim, s = i ? 9.5 - i * 0.55 : wander ? 1.6 : 8; c.x = damp(c.x, to.x, s, dt); c.y = damp(c.y, to.y, s, dt); const r = R * energy * (0.56 - i * 0.042) * (1 + 0.10 * Math.sin(t * 1.3 + i * 1.7)); blobs.set([c.x * k, c.y * k, r * k], i * 3); });
       if (frame++ % 2 === 0) { gl.useProgram(A.p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, ...CLOUDS); gl.uniform2f(A.u.uRes, ...CLOUDS); gl.uniform1f(A.u.uT, t); gl.uniform1f(A.u.uAspect, w / h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       const u = B.u; gl.useProgram(B.p); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, el.width, el.height);
