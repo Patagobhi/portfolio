@@ -31,7 +31,7 @@ export default function EntryScreen({ onRevealed, leaving }) {
     gsap.killTweensOf('.entry__fade'); gsap.killTweensOf(control);
     tl.to('.entry__fade', { autoAlpha: 0, y: 18, duration: 0.45, ease: 'power2.in', stagger: 0.03 }, 0).to(control, { ink: 0, duration: calm ? 0.2 : 1.1, ease: 'power1.in' }, 0).set(control, { in: 1 }, 0)
       .to(control, { fly: 1, duration: calm ? 0.2 : 1.75, ease: 'power1.in' }, 0.1).to(control, { reveal: 1, duration: calm ? 0.4 : 1.9, ease: 'power2.inOut' }, calm ? 0.1 : 0.45)
-      .to('.entry__copy', { autoAlpha: 0, duration: 0.3, ease: 'none' }, 0.1).set('.entry__stage', { autoAlpha: 0 }, calm ? 0.25 : 1.87) // solid until it has flown past the camera: a see-through controller would ghost over the world
+      .to('.entry__copy', { autoAlpha: 0, duration: 0.3, ease: 'none' }, 0.1).call(() => root.current?.querySelector('.entry__stage')?.style.setProperty('visibility', 'hidden'), null, calm ? 0.25 : 1.87) // looked up late: it may arrive after the click. Solid until it has flown past the camera: a see-through controller would ghost over the world
       .call(() => { setOpen(true); onRevealed(); }, null, calm ? 0.6 : 2.4); // from here only the still of the world is left on this screen
     return () => tl.kill();
   }, [phase, control, onRevealed, calm]);
