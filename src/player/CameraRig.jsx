@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Euler, Quaternion, Vector3, Matrix4 } from 'three';
-import { ENTRY } from '../data/entry.js';
+import { ENTRY, entryFov } from '../data/entry.js';
 import { player, view, fx, input } from '../systems/runtime.js';
 import { cameraBlocked } from '../systems/collision.js';
 import { byId } from '../data/locations.js';
@@ -41,7 +41,7 @@ export default function CameraRig() {
     r.pos.set(ox + dx * r.arm, oy + dy * r.arm - player.land * 0.07, oz + dz * r.arm); r.quat.setFromEuler(r.e.set(-r.pitch - 0.015, r.yaw, 0));
     cinema(k, r, dt);
     let fov = FOV + clamp((player.speed - 4.5) / 3) * 5 + fx.portal * 22;
-    if (fx.intro < 1) { const t = smooth(0, 1, fx.intro); r.pos.lerpVectors(r.from, r.pos.clone(), t); r.quat.copy(r.fromQ.clone().slerp(r.quat, t)); fov = lerp(ENTRY.fov, fov, t); }
+    if (fx.intro < 1) { const t = smooth(0, 1, fx.intro); r.pos.lerpVectors(r.from, r.pos.clone(), t); r.quat.copy(r.fromQ.clone().slerp(r.quat, t)); fov = lerp(entryFov(camera.aspect), fov, t); }
     shared.uFocus.value = r.arm * clamp(fx.intro);
     camera.position.copy(r.pos); camera.quaternion.copy(r.quat);
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fx.intro < 1 ? fov : damp(camera.fov, fov, 9, dt); camera.updateProjectionMatrix(); }

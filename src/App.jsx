@@ -16,6 +16,9 @@ const WorldUI = lazy(() => import('./ui/WorldUI.jsx'));
 const Panel = lazy(() => import('./ui/Panel.jsx'));
 const LOOK = import.meta.env.DEV && new URLSearchParams(location.search).has('look');
 
+/** The still and the live view are the same picture. For this long (ms) one dissolves into the other, and nothing moves until it is over: two moving pictures on top of each other would look double. */
+const HANDOFF = 220;
+
 export default function App() {
   const phase = useStore((s) => s.phase);
   const set = useStore((s) => s.set), panel = useStore((s) => s.panel), quality = useSettings((s) => s.quality);
@@ -45,11 +48,11 @@ export default function App() {
     if (skip || calm() || useStore.getState().phase !== 'entering') fx.intro = 1;
     else {
       Object.assign(player, { x, y, z, vy: 0, grounded: false, yaw: Math.PI, auto: null, teleport: player.teleport + 1 }); view.yaw = 0; view.pitch = 0.16; fx.intro = 0;
-      gsap.to(fx, { intro: 1, duration: 2.9, ease: 'none', delay: 0.35 });
+      gsap.to(fx, { intro: 1, duration: 2.9, ease: 'none', delay: HANDOFF / 1000 + 0.05 }); // he only starts to fall, and the camera to move, once the still is gone
     }
     const go = useStore.getState().phase === 'entering';
     set({ worldReady: true, ...(go ? { phase: 'world', location: skip ? 'arcade' : 'plaza' } : {}) });
-    if (go) { setHandoff(true); setTimeout(() => setHandoff(false), 750); }
+    if (go) { setHandoff(true); setTimeout(() => setHandoff(false), HANDOFF); }
   }, [set]);
 
   const entry = !LOOK && (phase === 'entry' || phase === 'entering' || (phase === 'world' && handoff));

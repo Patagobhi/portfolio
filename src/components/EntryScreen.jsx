@@ -14,7 +14,7 @@ const EntryScene = lazy(() => import('../scenes/EntryScene.jsx'));
 class Quiet extends Component { state = { off: false }; static getDerivedStateFromError() { return { off: true }; } render() { return this.state.off ? null : this.props.children; } }
 
 export default function EntryScreen({ onRevealed, leaving }) {
-  const root = useRef(), phase = useStore((s) => s.phase), enter = useStore((s) => s.enter), skip = useStore((s) => s.skipToProjects), [painted, setPainted] = useState(false);
+  const root = useRef(), phase = useStore((s) => s.phase), enter = useStore((s) => s.enter), skip = useStore((s) => s.skipToProjects), [painted, setPainted] = useState(false), [open, setOpen] = useState(false);
   // One plain object drives both canvases: smoothed pointer, arrival (in), the name (ink), departure (fly) and the opening world (reveal).
   const control = useMemo(() => ({ mx: 0, my: 0, sx: 0, sy: 0, in: 0, ink: 0, fly: 0, reveal: 0, hover: 0, label: null }), []);
   const calm = useMemo(isCalm, []);
@@ -34,13 +34,15 @@ export default function EntryScreen({ onRevealed, leaving }) {
     gsap.killTweensOf('.entry__fade'); gsap.killTweensOf(control);
     tl.to('.entry__fade', { autoAlpha: 0, y: 18, duration: 0.45, ease: 'power2.in', stagger: 0.03 }, 0).to(control, { ink: 0, duration: calm ? 0.2 : 1.1, ease: 'power1.in' }, 0).set(control, { in: 1 }, 0)
       .to(control, { fly: 1, duration: calm ? 0.2 : 1.75, ease: 'power1.in' }, 0.1).to(control, { reveal: 1, duration: calm ? 0.4 : 1.9, ease: 'power2.inOut' }, calm ? 0.1 : 0.45)
-      .to('.entry__stage', { autoAlpha: 0, duration: 0.3 }, calm ? 0.1 : 1.6).call(onRevealed, null, calm ? 0.6 : 2.4);
+      .to('.entry__copy', { autoAlpha: 0, duration: 0.3, ease: 'none' }, 0.1).set('.entry__stage', { autoAlpha: 0 }, calm ? 0.25 : 1.87) // solid until it has flown past the camera: a see-through controller would ghost over the world
+      .call(() => { setOpen(true); onRevealed(); }, null, calm ? 0.6 : 2.4); // from here only the still of the world is left on this screen
     return () => tl.kill();
   }, [phase, control, onRevealed, calm]);
 
   return (
     <main className={`entry${painted ? ' is-painted' : ''}${phase === 'entering' || leaving ? ' is-going' : ''}${leaving ? ' is-leaving' : ''}`} ref={root} onPointerMove={(e) => { if (calm || e.pointerType === 'touch') return; root.current.style.setProperty('--px', ((e.clientX / innerWidth) * 2 - 1).toFixed(2)); root.current.style.setProperty('--py', ((e.clientY / innerHeight) * 2 - 1).toFixed(2)); }}>
       <SkyPortal control={control} onPainted={onPainted} />
+      {!open && <>
       <Corners quiet />
       <h1 className="entry__name"><span>{profile.first}</span> <span>{profile.last}</span></h1>
       <Quiet><Suspense fallback={null}><EntryScene control={control} onReady={onReady} /></Suspense></Quiet>
@@ -51,6 +53,7 @@ export default function EntryScreen({ onRevealed, leaving }) {
         <p className="entry__fade entry__tag">{profile.tagline}</p>
         <div className="entry__fade entry__actions"><button className="button button--big" onClick={enter}><span>Enter my world</span><Arrow /></button><button className="text-button" onClick={skip}>Skip to projects</button></div>
       </section>
+      </>}
     </main>
   );
 }

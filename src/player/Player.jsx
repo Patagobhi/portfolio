@@ -95,7 +95,7 @@ export default function Player() {
 
     if (player.seat) { const q = player.seat; Object.assign(player, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, vx: 0, vy: 0, vz: 0, grounded: true, ride: null, speed: 0 }); }
     else if (player.climb) climb(s, dt);
-    else {
+    else if (fx.intro > 0) { // (he waits above the picture until the title screen has let go of it)
     // ---- integrate in short steps so a slow frame cannot tunnel through a wall ----
     if (player.ride) { player.x += player.ride.dx; player.z += player.ride.dz; if (player.ride.dy) player.y += player.ride.dy; }
     const travel = Math.hypot(player.vx, player.vz) * dt, n = Math.max(1, Math.ceil(travel / 0.2)), h = dt / n;
@@ -140,7 +140,7 @@ export default function Player() {
     mixer.update(dt);
     const foot = Math.floor(s.phase * 2); if (foot !== s.foot) { s.foot = foot; if (player.grounded && v > 1 && !scooter.riding) emit('step'); }
 
-    root.current.position.set(player.x, player.y, player.z); root.current.rotation.y = player.yaw;
+    root.current.position.set(player.x, player.y, player.z); root.current.rotation.y = player.yaw; root.current.visible = fx.intro > 0;
     // ---- indoors or out, and where the scooter is ----
     const room = roomAt(player.x, player.z, player.y); if (room !== player.room) { player.room = room; store.set({ room }); if (room && scooter.riding) leaveAtDoor(room); }
     scooter.pop = Math.min(1, scooter.pop + dt * 3.2); lean.current.position.y = scooter.riding ? Math.sin(scooter.pop * Math.PI) * 0.16 : 0;

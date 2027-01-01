@@ -37,7 +37,7 @@ void main(){
   vec3 sky = texture2D(uSky, vec2(uv.x,1.-uv.y)).rgb, col = mix(sky, world, open);
   // the name: ink on the sky, cream on the world; it condenses out of the cloud and evaporates again
   vec4 nm = texture2D(uName, uv); float ink = nm.a; float form = smoothstep(0.,.32, uInk*1.45 - ns(q*7.+3.)*.62 - abs(uv.x-.5)*.35 + .06*step(.999,uInk)); ink *= clamp(form,0.,1.);
-  if (open > .3) { float dark = 0.; for (int i = 0; i < 8; i++) { float t = float(i) * .785; dark += texture2D(uName, uv + vec2(cos(t), sin(t)) * (mod(float(i), 2.) < .5 ? .012 : .024) * vec2(1., .7)).a; } col *= 1. - .055 * dark * open; } // a soft shade under the cream letters
+  if (open > .3 && uInk > .001) { float dark = 0.; for (int i = 0; i < 8; i++) { float t = float(i) * .785; dark += texture2D(uName, uv + vec2(cos(t), sin(t)) * (mod(float(i), 2.) < .5 ? .012 : .024) * vec2(1., .7)).a; } col *= 1. - .055 * dark * open * clamp(form,0.,1.); } // a soft shade under the cream letters
   col = mix(col, mix(nm.rgb, vec3(1.,.985,.96), smoothstep(.35,.75,open)), ink);
   // the rim: a white-hot thread inside a golden haze, broken by the turbulence
   float s = d-1., fil = .45+.9*smoothstep(.30,.75,ns(q*13.+vec2(-t*.8,t*.6))*.6+n3*.5), on = uHas*smoothstep(3.5,1.6,d);
