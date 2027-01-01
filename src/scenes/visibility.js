@@ -19,7 +19,7 @@ export function withAllStanding(fn) {
   try { fn(); } finally { for (const o of back) o.visible = false; }
 }
 
-const GLASS = { arcade: 34 }; // buildings with open windows: seen into from this many metres, and seen out of
+export const GLASS = { arcade: 34, studio: 26 }; // buildings with open windows: seen into from this many metres, and seen out of
 const SHADOW = 42; // a building nearer than this may be out of sight and still throw a shadow you can see
 class Probe {
   constructor(it, gl, mat) {

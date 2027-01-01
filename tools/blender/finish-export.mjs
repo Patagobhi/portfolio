@@ -34,6 +34,23 @@ for (const name of want) {
     await doc.transform(weld(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 14 }));
     await io.write('public/models/flora.glb', doc); console.log('flora.glb', Math.round(statSync('public/models/flora.glb').size / 1024), 'KB', root.listNodes().length, 'nodes'); continue;
   }
+  if (name === 'flowers') { // one material, one picture: its channels are data, so no pixel may become fully transparent (webp would forget its colour)
+    for (const m of root.listMaterials()) m.setName('flower');
+    await doc.transform(weld(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 14 }));
+    await io.write('public/models/flowers.glb', doc);
+    const { data, info } = await sharp('blender-projects/_export/flower_atlas.png').ensureAlpha().raw().toBuffer({ resolveWithObject: true }); for (let i = 3; i < data.length; i += 4) data[i] = Math.max(data[i], 3);
+    const pic = () => sharp(data, { raw: info }); await pic().webp({ quality: 90, alphaQuality: 90, smartSubsample: true, effort: 6 }).toFile('public/textures/flower.webp'); await pic().resize(info.width / 2, info.height / 2, { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 90, smartSubsample: true, effort: 6 }).toFile('public/textures/flower-s.webp');
+    console.log('flowers', ...['models/flowers.glb', 'textures/flower.webp', 'textures/flower-s.webp'].map((f) => `${f} ${Math.round(statSync(`public/${f}`).size / 1024)} KB`), root.listNodes().length, 'nodes'); continue;
+  }
+  if (name === 'workshop') { // lit room: every material keeps its name, the light pictures become webp
+    for (const n of root.listNodes()) n.getMesh()?.setName(n.getName());
+    for (const n of root.listNodes()) if (n.getName() === 'robotHead') { const m = n.getMesh(); n.setMesh(null).addChild(doc.createNode('robotHeadShell').setMesh(m)); } // packing moves the node that carries the mesh; the neck joint must stay where it is
+    for (const m of root.listMaterials()) m.setName(m.getName().replace(/\.\d+$/, ''));
+    await doc.transform(weld(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 16 }));
+    await io.write('public/models/workshop.glb', doc);
+    for (const [id, q] of [['workshop-light', 90], ['workshop-sun', 84]]) for (const [tag, size] of [['', 2048], ['-s', 1024]]) await sharp(`blender-projects/_export/${id}.png`).resize(size, size).webp({ quality: q, effort: 6 }).toFile(`public/textures/${id}${tag}.webp`);
+    const kb = (f) => Math.round(statSync(f).size / 1024); console.log('workshop.glb', kb('public/models/workshop.glb'), 'KB', root.listMeshes().map((m) => `${m.getName()}:${m.listPrimitives().map((p) => p.listSemantics().join('+')).join('|')}`).join(' '), '\nlight', kb('public/textures/workshop-light.webp'), kb('public/textures/workshop-light-s.webp'), 'sun', kb('public/textures/workshop-sun.webp'), kb('public/textures/workshop-sun-s.webp')); continue;
+  }
   for (const m of root.listMaterials()) m.setName(/glow/i.test(m.getName()) ? 'glow' : 'solid');
   for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
     const has = p.listSemantics();

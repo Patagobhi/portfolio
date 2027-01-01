@@ -1,13 +1,16 @@
 // The tiling materials (stone, wood, bark, slate, cloth, paint, metal, earth) as one texture array: rg = slope, b = colour, a = roughness.
-import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat } from 'three';
+import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Texture } from 'three';
 import { asset } from '../systems/asset.js';
 
 const LAYERS = 8;
 const picture = async (url) => { const r = await fetch(asset(url)); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
 
-export const textures = { surfaces: { value: null }, leaf: { value: null } };
+export const textures = { surfaces: { value: null }, leaf: { value: null }, roomLight: { value: null }, roomSun: { value: null } };
+/** A light picture: stored as written by Blender, never mipmapped, because its patches lie close together. */
+const lightPicture = async (url) => { const t = new Texture(await picture(url)); t.colorSpace = NoColorSpace; t.flipY = false; t.premultiplyAlpha = false; t.generateMipmaps = false; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; };
 export async function loadTextures(small) {
-  const [s, l] = await Promise.all([picture(small ? '/textures/surfaces-s.webp' : '/textures/surfaces.webp'), picture('/textures/leaf.webp')]);
+  const tag = small ? '-s' : '';
+  const [s, l, a, b] = await Promise.all([picture(small ? '/textures/surfaces-s.webp' : '/textures/surfaces.webp'), picture('/textures/leaf.webp'), lightPicture(`/textures/workshop-light${tag}.webp`), lightPicture(`/textures/workshop-sun${tag}.webp`)]); textures.roomLight.value = a; textures.roomSun.value = b;
   const S = s.width / 4, c = new OffscreenCanvasOr(s.width, S), g = c.getContext('2d', { willReadFrequently: true }), out = new Uint8Array(S * S * 4 * LAYERS);
   for (let k = 0; k < LAYERS; k++) {
     g.drawImage(s, 0, -k * S); const d = g.getImageData(0, 0, s.width, S).data, W = s.width, base = k * S * S * 4;

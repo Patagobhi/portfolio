@@ -117,7 +117,7 @@ export default function WorldCanvas({ onReady }) {
             <Climb />
             <Wheel />
           </Outdoors>
-          {['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'wheel'].map((id) => <Place key={id} id={id} />)}
+          {['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'wheel'].map((id) => <Place key={id} id={id} small={quality.name === 'low'} />)}
           <Machines />
           <Doors />
           <Scooter />

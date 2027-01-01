@@ -4,14 +4,15 @@ import { Object3D } from 'three';
 import { SUN } from './atmosphere.js';
 import { shared } from './materials.js';
 import { layeredShadows } from './shadows.js';
+import { roomPresence } from './Workshop.jsx';
 import { player } from '../systems/runtime.js';
 
 /** One sun with one shadow map that follows the player in whole-texel steps, plus a violet/teal sky fill. */
 export default function Lighting({ shadow }) {
   const gl = useThree((s) => s.gl); useEffect(() => (shadow ? layeredShadows(gl) : undefined), [gl, shadow]);
   const ref = useRef(), target = useMemo(() => new Object3D(), []), R = 36, texel = (R * 2) / (shadow || 1024);
-  useFrame(() => {
-    const step = texel * Math.round(2.25 / texel), s = (v) => Math.round(v / step) * step; // whole texels, so the edges never crawl
+  useFrame((_, dt) => {
+    roomPresence(dt); const step = texel * Math.round(2.25 / texel), s = (v) => Math.round(v / step) * step; // whole texels, so the edges never crawl
     target.position.set(s(player.x), Math.max(0, Math.round((player.y - 6) / 4) * 4), s(player.z - 5)); // follows him up the climb and round the wheel
     target.updateMatrixWorld();
     ref.current.intensity = 4.1 + 0.34 * Math.sin(shared.uTime.value * 0.11) + 0.16 * Math.sin(shared.uTime.value * 0.047 + 2); // thin cloud passing over the sun
