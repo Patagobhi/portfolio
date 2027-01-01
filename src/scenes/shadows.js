@@ -4,6 +4,8 @@ import { withAllStanding } from './visibility.js';
 import { player } from '../systems/runtime.js';
 
 const MOVES = 2, STILL = 3;
+/** Layer mask for things that only throw shadows and are never drawn themselves. */
+export const SHADOW_ONLY = 1 << STILL;
 /** Mark a group whose meshes move: <group userData={moving}>. */
 export const moving = { moves: true };
 export const shadowStats = { still: 0 };

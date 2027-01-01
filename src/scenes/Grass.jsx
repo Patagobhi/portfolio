@@ -37,7 +37,7 @@ export default function Grass({ count, patch }) {
           vec2 gp = aOff.xy * P; gp += floor((uCenter.xz - gp) / P + .5) * P;
           vec4 sf = texture2D(uSurf, mapUV(gp));
           float far = length(gp - cameraPosition.xz), edge = max(abs(gp.x - uCenter.x), abs(gp.y - uCenter.z)) / (P * .5);
-          float size = (.36 + .34 * aOff.z) * (.75 + .5 * sf.a) * smoothstep(.12, .75, sf.b) * smoothstep(1., .78, edge);
+          float size = (.27 + .31 * aOff.z) * (.75 + .5 * sf.a) * smoothstep(.12, .75, sf.b) * smoothstep(1., .78, edge);
           float a = aOff.w * 6.283, ca = cos(a), sa = sin(a);
           vec3 q = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca);
           q.xz *= 1. + far * .034; q *= vec3(1.15, 1., 1.15) * size;

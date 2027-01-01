@@ -6,6 +6,7 @@ export const SUN = new Vector3(-0.8, 0.5, 0.42).normalize();        // where the
 export const GLOW = new Vector3(-0.42, 0.06, -0.9).normalize();     // where the sky burns brightest
 const v = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 const d = (V) => `vec3(${V.x.toFixed(4)}, ${V.y.toFixed(4)}, ${V.z.toFixed(4)})`;
+export const sunGLSL = d(SUN);
 
 export const skyGLSL = /* glsl */ `
 vec3 skyColor(vec3 dir) {

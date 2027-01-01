@@ -29,6 +29,11 @@ for (const name of want) {
     await doc.transform(resample(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }));
     await io.write('public/models/character.glb', doc); console.log('character.glb', Math.round(statSync('public/models/character.glb').size / 1024), 'KB'); continue;
   }
+  if (name === 'flora') {
+    for (const m of root.listMaterials()) m.setName(/glow/i.test(m.getName()) ? 'glow' : /leaf/i.test(m.getName()) ? 'leaf' : 'solid');
+    await doc.transform(weld(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 14 }));
+    await io.write('public/models/flora.glb', doc); console.log('flora.glb', Math.round(statSync('public/models/flora.glb').size / 1024), 'KB', root.listNodes().length, 'nodes'); continue;
+  }
   for (const m of root.listMaterials()) m.setName(/glow/i.test(m.getName()) ? 'glow' : 'solid');
   for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
     const has = p.listSemantics();

@@ -2,9 +2,9 @@ import { settings } from './settings.js';
 
 // Pick a tier once from what the device tells us; the frame governor in WorldCanvas trims resolution after that.
 const tiers = {
-  high: { name: 'high', dpr: 1.5, grass: 46000, patch: 58, shadow: 2048, post: true, msaa: 4, treeLod: 36, ao: true, lens: true, particles: 260, clouds: 26, view: 1.2 },
-  medium: { name: 'medium', dpr: 1.15, grass: 24000, patch: 46, shadow: 1024, post: true, msaa: 2, treeLod: 24, ao: false, lens: true, particles: 150, clouds: 18, view: 1 },
-  low: { name: 'low', dpr: 1, grass: 8000, patch: 32, shadow: 512, post: false, msaa: 0, treeLod: 10, ao: false, lens: false, particles: 60, clouds: 10, view: 0.7 },
+  high: { name: 'high', dpr: 1.5, grass: 46000, patch: 58, shadow: 2048, post: true, msaa: 4, treeLod: 30, pbr: true, ao: true, lens: true, particles: 260, clouds: 26, view: 1.2 },
+  medium: { name: 'medium', dpr: 1.15, grass: 24000, patch: 46, shadow: 1024, post: true, msaa: 2, treeLod: 20, pbr: true, ao: false, lens: true, particles: 150, clouds: 18, view: 1 },
+  low: { name: 'low', dpr: 1, grass: 8000, patch: 32, shadow: 512, post: false, msaa: 0, treeLod: 11, pbr: false, ao: false, lens: false, particles: 60, clouds: 10, view: 0.7 },
 };
 
 export function detectQuality() {

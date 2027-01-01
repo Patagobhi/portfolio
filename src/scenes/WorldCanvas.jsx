@@ -5,7 +5,8 @@ import { useStore } from '../systems/store.js';
 import { detectQuality, repick } from '../systems/quality.js';
 import { ENTRY } from '../data/entry.js';
 import { loadAssets } from './assets.js';
-import { makeDetail, shared } from './materials.js';
+import { look, makeDetail, shared } from './materials.js';
+import { loadTextures } from './surface.js';
 import Sky from './Sky.jsx';
 import Ground from './Ground.jsx';
 import Grass from './Grass.jsx';
@@ -87,9 +88,9 @@ export default function WorldCanvas({ onReady }) {
     let live = true;
     if (import.meta.env.DEV) import('../systems/debug.js');
     set({ quality: quality.name, loadError: null });
-    makeDetail();
+    makeDetail(); look.pbr = quality.pbr;
     document.fonts.load('700 40px "Outfit Variable"'); document.fonts.load('700 40px "Archivo Variable"');
-    Promise.all([loadAssets((p) => live && set({ loadProgress: p })), document.fonts.ready]).then(() => {
+    Promise.all([loadAssets((p) => live && set({ loadProgress: p })), loadTextures(quality.name === 'low'), document.fonts.ready]).then(() => {
       if (!live) return; performance.mark('w:assets');
       world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders), ...doors.flatMap((d) => d.leaves.map((l) => l.col))]; indexColliders(world.colliders);
       const { skip, phase } = useStore.getState(); if (phase === 'entering') placeAt(skip ? 'arcade' : 'plaza'); if (phase === 'entering' && !skip) { scooter.follow = false; park(2.5, 7.4, 0.7); } setReady(true);
@@ -108,7 +109,7 @@ export default function WorldCanvas({ onReady }) {
           <Ground />
           <Outdoors>
             <Grass count={quality.grass} patch={quality.patch} />
-            <Flora lod={quality.treeLod} view={quality.view} />
+            <Flora lod={quality.treeLod} view={quality.view} a2c={quality.msaa > 0} shadow={quality.shadow} />
             <Scenery />
             <Fountain />
             <Air amount={quality.particles} />
