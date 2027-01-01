@@ -4,7 +4,7 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { Box3, CanvasTexture, Euler, Group, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { planes } from '../systems/planes.js';
 import { asset } from '../systems/asset.js';
 import { calm } from '../systems/settings.js';
 import { HOVER } from '../data/entry.js';
@@ -132,7 +132,7 @@ function Controller({ nodes, control, still, focus }) {
 const PARTS = ['controller', 'dpad', 'btn0', 'btn1', 'btn2', 'btn3', 'stickL', 'stickR', 'trigL', 'trigR'];
 
 function Stage({ control, onReady }) {
-  use(loadTreasure()); const gltf = useLoader(GLTFLoader, asset('/models/entry.glb'), (l) => l.setMeshoptDecoder(MeshoptDecoder)), still = useMemo(() => calm(), []), key = useRef(), focus = useFocus(control);
+  use(loadTreasure()); const gltf = useLoader(GLTFLoader, asset('/models/entry.glb'), (l) => l.register(planes)), still = useMemo(() => calm(), []), key = useRef(), focus = useFocus(control);
   // Work from a copy: mounting an object takes it out of the loaded (and cached) scene.
   const nodes = useMemo(() => Object.fromEntries(gltf.scene.children.map((c) => [c.name, c.clone()])), [gltf]);
   const pieces = useMemo(() => Object.fromEntries(THINGS.map(({ n }) => [n, gltf.scene.children.filter((c) => c.name === n || (PART.test(c.name) && c.name.replace(PART, '') === n))])), [gltf]);

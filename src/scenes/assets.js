@@ -1,8 +1,8 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RGBAFormat, BufferAttribute, BufferGeometry, Matrix4 } from 'three';
 import { asset } from '../systems/asset.js';
 import { FILES as files } from '../systems/files.js';
+import { planes } from '../systems/planes.js';
 import { WORLD_HALF } from '../world/terrain.js';
 import GroundWorker from '../world/ground.worker.js?worker&inline'; // travels with this code: as a file of its own it queued behind all the models, and the ground was only started once they were in
 
@@ -37,7 +37,7 @@ function buildGround(onProgress) {
 /** Fetch and decode everything the world needs. Progress is real: bytes in, plus ground building. */
 export function loadAssets(onProgress = () => {}) {
   if (pending) return pending;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loader = new GLTFLoader().register(planes);
   const part = Object.fromEntries([...files, 'ground'].map((f) => [f, 0]));
   const report = (k, v) => { part[k] = v; onProgress(Object.values(part).reduce((a, b) => a + b, 0) / (files.length + 1)); };
   let left = files.length; pending = Promise.all([

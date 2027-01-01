@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { Document } from '@gltf-transform/core';
 import { dequantize } from '@gltf-transform/functions';
 import { io } from '../lib/export.mjs';
+import { open } from '../lib/pack.mjs';
 import { groundHeight, coast, pathMask, pathLines } from '../../src/world/terrain.js';
 import { scatter, flagstones } from '../../src/world/scatter.js';
 import { locations } from '../../src/data/locations.js';
@@ -17,7 +18,7 @@ const places = Object.fromEntries(['plaza', 'studio', 'arcade', 'lab', 'hall', '
 const OUT = 'blender-projects/_import';
 mkdirSync(OUT, { recursive: true });
 for (const f of readdirSync('public/models').filter((n) => n.endsWith('.glb') && n !== 'character.glb')) {
-  const doc = await io.read(`public/models/${f}`);
+  const doc = await open(io, `public/models/${f}`);
   await doc.transform(dequantize({ pattern: /^(POSITION|NORMAL)$/ }));
   for (const e of doc.getRoot().listExtensionsUsed()) if (/meshopt/i.test(e.extensionName)) e.dispose();
   await io.write(`${OUT}/${f}`, doc);

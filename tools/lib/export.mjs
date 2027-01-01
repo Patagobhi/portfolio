@@ -1,10 +1,11 @@
-// Kits -> welded, quantised, meshopt-compressed GLB
+// Kits -> welded, quantised, packed GLB
 import { Document, Logger, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, EXTTextureWebP, KHRMaterialsEmissiveStrength, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { weld, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { statSync } from 'node:fs';
 import { bake } from './bake.mjs';
+import { pack } from './pack.mjs';
 import { clamp } from '../../src/world/math.js';
 
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
@@ -47,7 +48,7 @@ export async function writeGLB(file, parts, { extras } = {}) {
   }
   if (extras) scene.setExtras(extras);
   await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
-  await io.write(file, doc);
+  await io.write(file, doc); await pack(io, file);
   const kb = Math.round(statSync(file).size / 1024);
   console.log(`${file.replace(/\\/g, '/').split('/').pop().padEnd(16)} ${String(Math.round(tris)).padStart(7)} tris  ${String(kb).padStart(5)} KB`);
 }
