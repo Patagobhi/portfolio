@@ -4,6 +4,7 @@ import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilte
 import { asset } from '../systems/asset.js';
 import { FILES as files } from '../systems/files.js';
 import { WORLD_HALF } from '../world/terrain.js';
+import GroundWorker from '../world/ground.worker.js?worker&inline'; // travels with this code: as a file of its own it queued behind all the models, and the ground was only started once they were in
 
 export const assets = {};
 const index = new Map();
@@ -13,7 +14,7 @@ let pending = null;
 
 function buildGround(onProgress) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(new URL('../world/ground.worker.js', import.meta.url), { type: 'module' });
+    const w = new GroundWorker();
     w.onerror = (e) => reject(new Error(`Ground worker: ${e.message}`));
     w.onmessage = ({ data }) => {
       if (data.progress) return onProgress(data.progress);

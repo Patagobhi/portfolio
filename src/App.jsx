@@ -35,6 +35,7 @@ export default function App() {
     if (phase !== 'entering') return;
     emit('enter');
     Promise.all([import('./scenes/WorldCanvas.jsx'), import('./ui/WorldUI.jsx')]).catch(() => set({ loadError: 'The 3D world could not be downloaded.' }));
+    if (detectQuality().ao) import('n8ao').catch(() => {}); // the world asks for it last, and then waits for it
     import('./scenes/assets.js').then((m) => m.loadAssets((p) => set({ loadProgress: p }))).catch(() => {});
     import('./scenes/surface.js').then((m) => m.loadTextures(detectQuality().name === 'low')).catch(() => {});
   }, [phase, set]);
@@ -42,7 +43,7 @@ export default function App() {
   // While the title screen is quiet, the world's files are fetched into the browser cache, so the click has little left to wait for. Nothing is unpacked yet.
   useEffect(() => {
     if (phase !== 'entry' || LOOK || navigator.connection?.saveData) return; let live = true;
-    const t = setTimeout(async () => { try { const { FILES, pictures } = await import('./systems/files.js'); import('./scenes/WorldCanvas.jsx'); import('./ui/WorldUI.jsx'); for (const f of [...FILES.map((n) => `/models/${n}.glb`), ...Object.values(pictures(detectQuality().name === 'low'))]) { if (!live) return; await (await fetch(asset(f), { priority: 'low' })).arrayBuffer(); } } catch { /* it will load on the click instead */ } }, 2600);
+    const t = setTimeout(async () => { try { const { FILES, pictures } = await import('./systems/files.js'); import('./scenes/WorldCanvas.jsx'); import('./ui/WorldUI.jsx'); const q = detectQuality(), list = [...FILES.map((n) => `/models/${n}.glb`), ...Object.values(pictures(q.name === 'low'))]; if (q.ao) import('n8ao'); await Promise.all([0, 1, 2].map(async () => { while (live && list.length) await (await fetch(asset(list.shift()), { priority: 'low' })).arrayBuffer(); })); } catch { /* it will load on the click instead */ } }, 2600);
     return () => { live = false; clearTimeout(t); };
   }, [phase]);
 
