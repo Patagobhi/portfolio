@@ -54,6 +54,11 @@ export class Kit {
       N.normalize();
     }
     const nn = normals?.map((n) => n.clone().transformDirection(this.m));
+    if (!uv) {
+      const e1 = pts[1].clone().sub(pts[0]), nl = V(0, 0, 0); for (let i = 2; i < pts.length; i++) nl.add(e1.clone().cross(pts[i].clone().sub(pts[0])));
+      const ax = Math.abs(nl.x), ay = Math.abs(nl.y), az = Math.abs(nl.z), o = mat === MAT.stone ? [this.r() * 4, this.r() * 4] : [0, 0]; // every stone its own piece of the picture
+      uv = pts.map((p) => (ay >= ax && ay >= az ? [p.x + o[0], p.z + o[1]] : ax > az ? [p.z + o[0], p.y + o[1]] : [p.x + o[0], p.y + o[1]]));
+    }
     const put = (i) => {
       const n = N || nn[i], s = shade ? shade[i] : 1;
       B.p.push(w[i].x, w[i].y, w[i].z); B.n.push(n.x, n.y, n.z);

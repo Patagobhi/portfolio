@@ -22,8 +22,9 @@ export function scatter() {
   };
   const boulder = (x, z, type, s) => {
     if (doorstep(x, z)) return;
-    put(type, x, z, s, undefined, 0.1 * s); taken.push([x, z, s * 1.05]);
-    const y = groundHeight(x, z); colliders.push({ t: 'c', x, z, r: s * 0.86, y0: y - 1, y1: y + s * { rockA: 0.72, rockB: 1.25, rockC: 0.55 }[type] });
+    const top = groundHeight(x, z), low = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => groundHeight(x + Math.sin(i * 0.785) * s * 0.85, z + Math.cos(i * 0.785) * s * 0.85))), sink = 0.1 * s + Math.min(top - low, 0.7 * s);
+    put(type, x, z, s, undefined, sink); taken.push([x, z, s * 1.05]);
+    const y = top - sink + 0.1 * s; colliders.push({ t: 'c', x, z, r: s * 0.86, y0: y - 1, y1: y + s * { rockA: 0.72, rockB: 1.25, rockC: 0.55 }[type] });
   };
 
   // Hand-placed: they frame the entry shot and the views between places

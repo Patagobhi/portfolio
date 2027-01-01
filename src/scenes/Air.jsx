@@ -26,8 +26,10 @@ function leaves(count) {
         vec3 p = position; p.y += abs(p.x) * .35; float spin = mix(T * (1.6 + aSeed.x * 2.) + ph, ph, rest);
         p = ry(spin) * rx(mix(sin(T * 2.3 + ph) * 1.1 + .5, 1.5708, smoothstep(.93, 1., fall))) * p * smoothstep(0., .04, t) * smoothstep(1., .93, t);
         vec3 w = aAt.xyz + vec3(T * .34 * gust + sin(T * 1.5 + ph) * .38, aAt.w * (1. - fall) + .05, T * .2 * gust + cos(T * 1.2 + ph) * .34); ${fade}
-        vU = uv; vC = aTone * (.62 + .5 * abs(sin(spin + T * flutter))) * mix(.75, 1., 1. - rest); gl_Position = projectionMatrix * viewMatrix * vec4(w + p * step(.02, air), 1.); }`,
-    fragmentShader: 'varying vec3 vC; varying vec2 vU; void main() { vec2 p = vU * 2. - 1.; if (abs(p.y) > 1. - p.x * p.x) discard; gl_FragColor = vec4(vC * (abs(p.y) < .1 ? .8 : 1.), 1.); }' })];
+        vU = uv; vC = aTone * (.62 + .5 * abs(sin(spin + T * flutter))) * mix(.75, 1., 1. - rest); gl_Position = projectionMatrix * viewMatrix * vec4(w + p * step(.02, air) * smoothstep(1.2, 2.6, distance(w, cameraPosition)), 1.); }`,
+    fragmentShader: /* glsl */ `varying vec3 vC; varying vec2 vU;
+      void main() { vec2 p = vU * 2. - 1.; float x = p.x * .5 + .5, half_ = x < .1 ? .07 : pow(sin(3.1416 * pow((x - .1) / .9, .72)), .8) * (.86 + .14 * abs(sin(x * 21.))); if (abs(p.y) > half_) discard; // stalk, belly, point and a toothed rim
+        float vein = smoothstep(.07, .0, abs(p.y)) + .5 * smoothstep(.16, .0, abs(fract(x * 5. - abs(p.y) * 1.3) - .5)) * step(.1, x); gl_FragColor = vec4(vC * (1. - .22 * vein) * (.82 + .3 * abs(p.y)), 1.); }` })];
 }
 
 /** kind 0: a firefly with a home among the flowers. kind 1: dust that travels with the camera. */
