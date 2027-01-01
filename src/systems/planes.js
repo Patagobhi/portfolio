@@ -28,14 +28,14 @@ export async function inflate(bytes) {
   return (await import('three/examples/jsm/libs/fflate.module.js')).inflateSync(bytes);
 }
 
-/** Lets three's GLTFLoader read it. */
-export const planes = (parser) => {
+/** Lets three's GLTFLoader read it. `gently` unpacks one list at a time and lets frames through in between. */
+export const planes = (parser, gently = false) => {
   const own = parser.json.extensions?.[NAME]; let data = null;
   return {
     name: NAME,
     loadBufferView(i) {
       const v = parser.json.bufferViews[i].extensions?.[NAME]; if (!v) return null;
-      data ??= parser.getDependency('buffer', 0).then((b) => inflate(new Uint8Array(b, own.o, own.l))); return data.then((d) => unpack(d, v));
+      data ??= parser.getDependency('buffer', 0).then((b) => inflate(new Uint8Array(b, own.o, own.l))); return gently ? data.then((d) => new Promise((done) => setTimeout(() => done(unpack(d, v))))) : data.then((d) => unpack(d, v));
     },
   };
 };

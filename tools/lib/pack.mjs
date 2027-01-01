@@ -2,7 +2,8 @@
 // The exporters call it; tools/pack-models.mjs does it by hand.
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { VertexLayout } from '@gltf-transform/core';
+import { Logger, PropertyType, VertexLayout } from '@gltf-transform/core';
+import { cloneDocument, dedup, mergeDocuments, prune, unpartition } from '@gltf-transform/functions';
 import { NAME, unpack } from '../../src/systems/planes.js';
 
 const C = { 5120: [Int8Array, 1], 5121: [Uint8Array, 1], 5122: [Int16Array, 2], 5123: [Uint16Array, 2], 5125: [Uint32Array, 4], 5126: [Float32Array, 4] }, SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -38,7 +39,26 @@ export async function open(io, file) {
 
 /** What a model is seen from decides how exact it must be: some are held up to the camera, the landscape never is. */
 const FINE = /(character|entry)\.glb$/, FAR = /(islands|mountains|flora|flowers)\.glb$/;
+/** Parts with a file of their own: the rooms nobody can see from outside come after the rest (src/scenes/later.js), and the panes that hide the workshop until then come before it. */
+const APART = { hall: ['hallIn', 'hall-in'], tower: ['towerIn', 'tower-in'], workshop: ['room_pane', 'panes'] };
+const apart = (file) => { const [, dir, id] = file.replace(/\\/g, '/').match(/^(.*?)([^/]+)\.glb$/); return APART[id] && { node: APART[id][0], file: `${dir}${APART[id][1]}.glb` }; };
+const top = (doc) => doc.getRoot().listScenes()[0].listChildren(), fell = (n) => { for (const c of n.listChildren()) fell(c); n.dispose(); };
+/** A model with the part that was split off back in its place. */
+export async function whole(io, file) {
+  const doc = await open(io, file), part = apart(file); if (!part || top(doc).some((n) => n.getName() === part.node)) return doc;
+  mergeDocuments(doc, await open(io, part.file)); const [scene, more] = doc.getRoot().listScenes(); for (const n of more.listChildren()) scene.addChild(n); more.dispose();
+  doc.setLogger(new Logger(Logger.Verbosity.ERROR)); return doc.transform(unpartition(), dedup({ propertyTypes: [PropertyType.MATERIAL], keepUniqueNames: true })); // one block of data, and one `solid` instead of two
+}
 export async function pack(io, file) {
+  const part = apart(file), all = part && await open(io, file);
+  if (part && top(all).some((n) => n.getName() === part.node)) {
+    const was = statSync(file).size, made = []; all.setLogger(new Logger(Logger.Verbosity.ERROR));
+    for (const [f, own] of [[file, false], [part.file, true]]) { const d = cloneDocument(all); for (const n of top(d)) if ((n.getName() === part.node) !== own) fell(n); await d.transform(prune({ keepAttributes: true, keepLeaves: true })); await io.write(f, d); made.push(await packed(io, f)); }
+    return [was, made[0][1] + made[1][1]];
+  }
+  return packed(io, file);
+}
+async function packed(io, file) {
   const fine = FINE.test(file), far = FAR.test(file);
   const was = statSync(file).size, doc = await open(io, file), root = doc.getRoot(); for (const e of root.listExtensionsUsed()) if (e.extensionName === 'EXT_meshopt_compression') e.dispose();
   const use = new Map(), tell = (a, s) => a && !use.has(a) && use.set(a, s); for (const m of root.listMeshes()) for (const p of m.listPrimitives()) { tell(p.getIndices(), 'index'); for (const s of p.listSemantics()) tell(p.getAttribute(s), s); }

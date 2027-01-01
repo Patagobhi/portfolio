@@ -6,6 +6,7 @@ import { ENTRY } from './data/entry.js';
 import { asset } from './systems/asset.js';
 import { emit } from './systems/audio.js';
 import { calm, settings, useSettings } from './systems/settings.js';
+import { later } from './systems/later.js';
 import { watchGraphics } from './systems/graphics.js';
 import { detectQuality } from './systems/quality.js';
 import EntryScreen from './components/EntryScreen.jsx';
@@ -43,7 +44,7 @@ export default function App() {
   // While the title screen is quiet, the world's files are fetched into the browser cache, so the click has little left to wait for. Nothing is unpacked yet.
   useEffect(() => {
     if (phase !== 'entry' || LOOK || navigator.connection?.saveData) return; let live = true;
-    const t = setTimeout(async () => { try { const { FILES, pictures } = await import('./systems/files.js'); import('./scenes/WorldCanvas.jsx'); import('./ui/WorldUI.jsx'); const q = detectQuality(), list = [...FILES.map((n) => `/models/${n}.glb`), ...Object.values(pictures(q.name === 'low'))]; if (q.ao) import('n8ao'); await Promise.all([0, 1, 2].map(async () => { while (live && list.length) await (await fetch(asset(list.shift()), { priority: 'low' })).arrayBuffer(); })); } catch { /* it will load on the click instead */ } }, 2600);
+    const t = setTimeout(async () => { try { const { ahead } = await import('./systems/files.js'); import('./scenes/WorldCanvas.jsx'); import('./ui/WorldUI.jsx'); const q = detectQuality(), list = ahead(q.name === 'low'); if (q.ao) import('n8ao'); await Promise.all([0, 1, 2].map(async () => { while (live && list.length) await (await fetch(asset(list.shift()), { priority: 'low' })).arrayBuffer(); })); if (live) later.cached = true; } catch { /* it will load on the click instead */ } }, 2600);
     return () => { live = false; clearTimeout(t); };
   }, [phase]);
 

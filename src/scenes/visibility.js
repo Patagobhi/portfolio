@@ -6,11 +6,21 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Box3, BoxGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import { doors } from '../systems/doors.js';
 import { player } from '../systems/runtime.js';
+import { roomReady } from '../systems/later.js';
 
 const items = new Map(); let outdoors = null;
 export const cull = { hidden: [], indoors: false, queries: 0, off: false }; // read by the development tools
 /** Register a place. `outer` may be hidden when something stands in front of it, `inside` when nobody can see in. */
 export function watch(id, outer, inside, room = id) { items.set(id, { id, outer, inside, door: doors.find((d) => d.id === room), room }); return () => items.delete(id); }
+export const insideOf = (id) => items.get(id).inside;
+/** Draws a hidden room behind its own walls, a few pieces more with every frame, so its models reach the graphics card now and not all at once when the door opens. */
+export const drawHidden = (id) => new Promise((done) => {
+  const i = items.get(id), was = []; i.inside.traverse((o) => { if (!o.isMesh && !o.isPoints) return; was.push([o, o.visible, o.frustumCulled]); o.visible = o.frustumCulled = false; }); let n = 0;
+  i.step = () => {
+    if (n > was.length) { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } i.step = null; return done(); }
+    let size = 0; while (n < was.length && size < 40000) { const o = was[n++][0]; o.visible = true; size += 2000 + o.geometry.attributes.position.count; } if (n === was.length) n++;
+  };
+});
 export function Outdoors({ children }) { const ref = useRef(); useEffect(() => { outdoors = ref.current; return () => { outdoors = null; }; }, []); return createElement('group', { ref }, children); }
 
 /** Runs `fn` with every building standing, seen or not: a hidden one still keeps the sun out. */
@@ -46,9 +56,10 @@ export default function Visibility() {
   }, [gl, scene]);
   useFrame(() => {
     me.set(player.x, player.y, player.z); const here = player.room && items.get(player.room), shut = !cull.off && !!here && !GLASS[player.room] && Math.abs(here.door?.angle ?? 1) < 0.01; cull.indoors = shut; cull.hidden.length = 0; if (outdoors) outdoors.visible = !shut;
-    for (const i of items.values()) { const d = i.door; if (i.inside) i.inside.visible = cull.off || player.room === i.room || !!d && (Math.abs(d.angle) > 0.01 || cam(d) < -0.2 || Math.hypot(camera.position.x - d.x, camera.position.z - d.z) < (GLASS[d.id] ?? 0)); if (i.outer) i.outer.visible = !shut || i.room === player.room; if (i.outer && !i.outer.visible) cull.hidden.push(i.id); }
+    for (const i of items.values()) { const d = i.door; if (i.inside) i.inside.visible = roomReady(i.room) && (cull.off || player.room === i.room || !!d && (Math.abs(d.angle) > 0.01 || cam(d) < -0.2 || Math.hypot(camera.position.x - d.x, camera.position.z - d.z) < (GLASS[d.id] ?? 0))); if (i.outer) i.outer.visible = !shut || i.room === player.room; if (i.outer && !i.outer.visible) cull.hidden.push(i.id); }
     const turning = was.angleTo(camera.quaternion) > 0.003; was.copy(camera.quaternion);
     for (const p of probes.current) { const h = p.step(camera.position, me, turning); if (shut) p.mesh.visible = false; else if (h && !cull.off) { p.it.outer.visible = false; cull.hidden.push(p.it.id); } }
+    for (const i of items.values()) if (i.step) { i.step(); if (i.step) i.inside.visible = i.outer.visible = true; }
   }, -0.5);
   /** How far the camera stands in front of a door; negative once it is behind the doorway, close enough to be indoors. */
   const cam = (d) => { const dx = camera.position.x - d.x, dz = camera.position.z - d.z; return Math.hypot(dx, dz) > 14 ? 1 : dx * d.s + dz * d.c; };

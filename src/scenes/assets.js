@@ -2,7 +2,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RGBAFormat, BufferAttribute, BufferGeometry, Matrix4 } from 'three';
 import { asset } from '../systems/asset.js';
 import { FILES as files } from '../systems/files.js';
+import { later, LATER, useRooms } from '../systems/later.js';
 import { planes } from '../systems/planes.js';
+import { loadRoomLight } from './surface.js';
 import { WORLD_HALF } from '../world/terrain.js';
 import GroundWorker from '../world/ground.worker.js?worker&inline'; // travels with this code: as a file of its own it queued behind all the models, and the ground was only started once they were in
 
@@ -10,7 +12,7 @@ export const assets = {};
 const index = new Map();
 /** Look a model up by file and node name. Indexed at load, so it still works after the object joins the live scene. */
 export const model = (file, name) => { const o = index.get(`${file}/${name}`); if (!o) throw new Error(`Model ${file}/${name} is missing`); return o; };
-let pending = null;
+let pending = null, modelsIn = null;
 
 function buildGround(onProgress) {
   return new Promise((resolve, reject) => {
@@ -34,18 +36,29 @@ function buildGround(onProgress) {
   });
 }
 
+const keep = (f) => (g) => { assets[f] = g.scene; g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); return g; };
 /** Fetch and decode everything the world needs. Progress is real: bytes in, plus ground building. */
 export function loadAssets(onProgress = () => {}) {
   if (pending) return pending;
   const loader = new GLTFLoader().register(planes);
   const part = Object.fromEntries([...files, 'ground'].map((f) => [f, 0]));
   const report = (k, v) => { part[k] = v; onProgress(Object.values(part).reduce((a, b) => a + b, 0) / (files.length + 1)); };
-  let left = files.length; pending = Promise.all([
+  const models = files.map((f) => loader.loadAsync(asset(`/models/${f}.glb`), (e) => e.total && report(f, 0.9 * (e.loaded / e.total))).then(keep(f)).then((g) => { if (f === 'character') assets.characterClips = g.animations; report(f, 1); }));
+  modelsIn = Promise.all(models).then(() => performance.mark('w:models')); pending = Promise.all([
     buildGround((p) => report('ground', p)).then((g) => { assets.ground = g; performance.mark('w:ground'); }),
-    ...files.map((f) => loader.loadAsync(asset(`/models/${f}.glb`), (e) => e.total && report(f, 0.9 * (e.loaded / e.total))).then((g) => { assets[f] = g.scene; g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); if (f === 'character') assets.characterClips = g.animations; report(f, 1); if (--left === 0) performance.mark('w:models'); })),
+    modelsIn,
   ]).then(() => assets).catch((e) => { pending = null; throw e; });
   return pending;
 }
+
+const coming = {};
+/** One late room: its model, and for the workshop the pictures of its light. */
+function loadRoom(id, small) {
+  const say = (state) => useRooms.setState({ [id]: state }); if (useRooms.getState()[id] === 'lost') say('coming');
+  return coming[id] ??= Promise.all([new GLTFLoader().register((p) => planes(p, true)).loadAsync(asset(`/models/${LATER[id]}.glb`)), id === 'studio' && loadRoomLight(small)]).then(([g]) => { keep(LATER[id])(g); say('here'); }).catch((e) => { console.warn(`The inside of ${id} did not arrive`, e); coming[id] = null; say('lost'); });
+}
+/** The rooms nobody can see into from outside, once everything else is down the line. */
+export async function loadRooms(small) { later.fetch = (id) => loadRoom(id, small); await modelsIn; for (const id of Object.keys(LATER)) await loadRoom(id, small); performance.mark('w:rooms'); }
 
 /** Quantised meshes carry their scale on the node; instancing needs it in the vertices. */
 export function flatten(mesh) {

@@ -4,7 +4,9 @@ import { DoubleSide, ShaderMaterial, WebGLRenderTarget } from 'three';
 import { useStore } from '../systems/store.js';
 import { detectQuality, repick } from '../systems/quality.js';
 import { ENTRY } from '../data/entry.js';
-import { loadAssets } from './assets.js';
+import { loadAssets, loadRooms } from './assets.js';
+import { later, useRooms } from '../systems/later.js';
+import Rooms from './Rooms.jsx';
 import { look, makeDetail, shared } from './materials.js';
 import { loadTextures } from './surface.js';
 import Sky from './Sky.jsx';
@@ -98,8 +100,10 @@ export default function WorldCanvas({ onReady }) {
     set({ quality: quality.name, loadError: null, worldReady: false });
     makeDetail(); look.pbr = quality.pbr;
     document.fonts.load('700 40px "Outfit Variable"'); document.fonts.load('700 40px "Archivo Variable"');
-    Promise.all([loadAssets((p) => live && set({ loadProgress: p })), loadTextures(quality.name === 'low'), document.fonts.ready]).then(() => {
+    const world_ = loadAssets((p) => live && set({ loadProgress: p })), rooms = loadRooms(quality.name === 'low').catch(() => {});
+    Promise.all([world_, loadTextures(quality.name === 'low'), document.fonts.ready]).then(() => later.cached && rooms).then(() => {
       if (!live) return; performance.mark('w:assets');
+      useRooms.setState((r) => Object.fromEntries(Object.entries(r).map(([id, s]) => [id, s === 'here' || s === 'in' ? 'ready' : s]))); // a room that is here already is prepared with the rest
       world.ground = assets.ground; world.colliders = [...assets.ground.colliders, ...Object.values(places).flatMap((p) => p.colliders), ...doors.flatMap((d) => d.leaves.map((l) => l.col))]; indexColliders(world.colliders);
       const { skip, phase } = useStore.getState(); if (phase === 'entering') placeAt(skip ? 'arcade' : 'plaza'); if (phase === 'entering' && !skip) { scooter.follow = false; park(2.5, 7.4, 0.7); } setReady(true);
     }).catch((e) => { console.error(e); if (live) set({ loadError: 'The world could not be loaded.' }); });
@@ -136,6 +140,7 @@ export default function WorldCanvas({ onReady }) {
           <Governor max={quality.dpr} name={quality.name} />
           {quality.post ? <PostFX msaa={quality.msaa} ao={quality.ao} lens={quality.lens} fxaa={quality.fxaa} /> : <PlainTone />}
           {LOOK && <DevCamera />}
+          <Rooms />
           <Ready onReady={onReady} />
         </>
       )}

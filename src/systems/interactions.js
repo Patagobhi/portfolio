@@ -38,7 +38,7 @@ export const points = [
   ...steps.filter((q) => q.check).flatMap((q) => add('climb', `flag${q.i}`, 'Ride the wind down', windDown)).map((q) => ({ ...q, r: 1.5, high: 2.9, quiet: true })),
   ...add('climb', 'goal', 'Ride the wind down', windDown).map((q) => ({ ...q, r: 3.4, high: 2.6, quiet: true, get off() { return run.on; } })),
   { ...add('wheel', 'board', '', call)[0], label: () => (wheel.mode === 'call' ? 'Your cabin is coming' : 'Take a seat on the wheel') },
-  ...doors.map((d) => ({ id: `door:${d.id}`, p: [d.x, d.y + 1, d.z], r: 2.1, label: () => (d.open ? 'Close the door' : 'Open the door'), act: () => toggleDoor(d), room: null, door: true })),
+  ...doors.map((d) => ({ id: `door:${d.id}`, p: [d.x, d.y + 1, d.z], r: 2.1, label: () => (d.open ? 'Close the door' : d.wait ? 'Opening in a moment' : 'Open the door'), act: () => toggleDoor(d), room: null, door: true })),
   { id: 'scooter', p: [0, 0, 0], r: 1.35, label: 'Ride the scooter', act: mount, quiet: true, room: null, get off() { return scooter.riding || !!player.room; } },
 ];
 const ride = points[points.length - 1];

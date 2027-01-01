@@ -9,6 +9,7 @@ import { textures } from './surface.js';
 import { workshopPicture } from './workshopScreens.js';
 import { byId } from '../data/locations.js';
 import { player } from '../systems/runtime.js';
+import { roomReady } from '../systems/later.js';
 
 const at = byId.studio, C = Math.cos(at.yaw), S = Math.sin(at.yaw);
 /** Where he is, measured from the middle of the room. */
@@ -39,14 +40,19 @@ const dustMaterial = () => new ShaderMaterial({
   fragmentShader: 'varying float vA; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(1., .78, .5) * smoothstep(.5, .1, d) * vA * .8, 1.); }',
 });
 
-let kit = null;
+let kit = null, glass = null; const painted = {};
+const picture = (id, small) => (painted[id] ??= workshopPicture(id, small));
+/** The screens and the banner, painted one at a time, for a world that is already running. */
+export const PICTURES = ['engine', 'code', 'ui', 'banner'].map((id) => (small) => picture(id, small).material.map);
+/** The panes come before the room: until it is in, they are all there is to see. */
+const panes = () => { if (!glass) { glass = { o: model('panes', 'room_pane'), m: new MeshBasicMaterial({ color: new Color(1.25, 0.62, 0.24), transparent: true, opacity: 0.05, depthWrite: false }) }; glass.o.removeFromParent(); glass.o.traverse((o) => { if (o.isMesh) o.material = glass.m; }); } return glass; };
 /** Materials are made once; the room can leave the scene and come back. */
 function build(small) {
   if (kit) return kit; const light = [textures.roomLight.value, textures.roomSun.value], pictures = [];
-  const M = { baked: solidMaterial({ room: 'map', light }), solid: solidMaterial({ room: 'vertex' }), leaf: leafMaterial({ sway: 0.35, indoor: true }), glow: glowMaterial({ boost: 1.5, near: true, cut: true }), lamp: glowMaterial({ boost: 1.7, near: true, cut: true }), pane: new MeshBasicMaterial({ color: new Color(1.25, 0.62, 0.24), transparent: true, opacity: 0.05, depthWrite: false }) };
-  const root = model('workshop', 'room_baked').parent, panes = model('workshop', 'room_pane'), head = model('workshop', 'robotHead');
-  root.traverse((o) => { if (!o.isMesh) return; const n = o.material.name; if (n.startsWith('picture_')) { const p = workshopPicture(n.slice(8), small); o.material = p.material; o.renderOrder = 2; p.mesh = o; pictures.push(p); } else o.material = M[n] ?? M.solid; o.castShadow = false; o.receiveShadow = false; });
-  panes.removeFromParent(); kit = { root, panes, head, pictures, M }; if (import.meta.env.DEV) window.__workshop = kit; return kit;
+  const M = { baked: solidMaterial({ room: 'map', light }), solid: solidMaterial({ room: 'vertex' }), leaf: leafMaterial({ sway: 0.35, indoor: true }), glow: glowMaterial({ boost: 1.5, near: true, cut: true }), lamp: glowMaterial({ boost: 1.7, near: true, cut: true }) };
+  const root = model('workshop', 'room_baked').parent, head = model('workshop', 'robotHead');
+  root.traverse((o) => { if (!o.isMesh) return; const n = o.material.name; if (n.startsWith('picture_')) { const p = picture(n.slice(8), small); o.material = p.material; o.renderOrder = 2; p.mesh = o; pictures.push(p); } else o.material = M[n] ?? M.solid; o.castShadow = false; o.receiveShadow = false; });
+  kit = { root, head, pictures, M }; if (import.meta.env.DEV) window.__workshop = kit; return kit;
 }
 
 export default function Workshop({ small }) {
@@ -70,10 +76,13 @@ export default function Workshop({ small }) {
 }
 
 /** Seen from far away the windows are warm panes; coming closer they clear, and the room behind them appears. */
-export function WorkshopPanes({ far, small }) {
-  const k = useMemo(() => build(small), [small]);
-  useFrame(({ camera }) => { const d = Math.hypot(camera.position.x - at.x, camera.position.z - at.z), s = Math.min(1, Math.max(0, (d - far + 9) / 8)), a = player.room === 'studio' ? 0.0 : 0.04 + 0.96 * s * s * (3 - 2 * s); k.M.pane.opacity = a; k.M.pane.transparent = a < 0.995; k.panes.visible = a > 0; });
-  return <group position={[0, ROOM.floor, 0]}><primitive object={k.panes} /></group>;
+export function WorkshopPanes({ far }) {
+  const k = useMemo(panes, []), clear = useRef(roomReady('studio') ? 1 : 0);
+  useFrame(({ camera }, dt) => {
+    if (roomReady('studio')) clear.current = Math.min(1, clear.current + dt * 1.2);
+    const d = Math.hypot(camera.position.x - at.x, camera.position.z - at.z), s = Math.min(1, Math.max(0, (d - far + 9) / 8)), a = player.room === 'studio' ? 0.0 : 1 - 0.96 * clear.current * (1 - s * s * (3 - 2 * s)); k.m.opacity = a; k.m.transparent = a < 0.995; k.o.visible = a > 0;
+  });
+  return <group position={[0, ROOM.floor, 0]}><primitive object={k.o} /></group>;
 }
 /** His light follows him in and out. */
 export const roomPresence = (dt) => { const u = shared.uRoom.value, goal = player.room === 'studio' ? 1 : 0; u[3] += (goal - u[3]) * Math.min(1, dt * 6); if (Math.abs(goal - u[3]) < 0.01) u[3] = goal; };

@@ -4,6 +4,8 @@ import { places } from '../world/generated/index.js';
 import { player } from './runtime.js';
 import { distance, RADIUS } from './collision.js';
 import { emit } from './audio.js';
+import { later, roomReady, useRooms } from './later.js';
+import { useStore } from './store.js';
 
 const OPEN = 1.72, SPEED = 3.4, THICK = 0.07;
 export const doors = Object.entries(places).flatMap(([id, p]) => {
@@ -20,11 +22,16 @@ function place(d, angle) {
 const touching = (d) => player.y < d.y + d.h && player.y > d.y - 1.6 && d.leaves.some((l) => distance(l.col, player.x, player.z).d < RADIUS - 0.03);
 
 export function toggleDoor(d) {
+  if (!d.open && !roomReady(d.id)) { // what is behind it is still on its way
+    if (useRooms.getState()[d.id] === 'lost') later.fetch(d.id);
+    if (!d.wait) useStore.getState().notify('This room is still loading. The door opens by itself when it is ready'); d.wait = true; return;
+  }
   d.open = !d.open; emit(d.open ? 'doorOpen' : 'doorClose');
   if (!d.open) { d.goal = 0; return; }
   const side = (player.x - d.x) * d.s + (player.z - d.z) * d.c; // > 0: standing outside
   d.goal = Math.abs(d.angle) > 0.2 ? Math.sign(d.angle) * OPEN : side > 0 ? OPEN : -OPEN;
 }
+useRooms.subscribe((rooms) => { for (const d of doors) if (d.wait && (rooms[d.id] === 'ready' || rooms[d.id] === 'lost')) { d.wait = false; if (rooms[d.id] === 'lost') useStore.getState().notify('This room could not be downloaded. Try the door again'); else if (!d.open && Math.hypot(player.x - d.x, player.z - d.z) < 6) toggleDoor(d); } });
 export function updateDoors(dt) {
   for (const d of doors) {
     if (d.angle === d.goal) continue;

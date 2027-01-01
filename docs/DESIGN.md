@@ -44,7 +44,7 @@ tools/  (Node, offline)          src/  (browser)
   models/*.mjs  modelling  -->     components/  entry screen (DOM, sky shader), icons
   blender/*.py  character, cinema, renders
   lib/bake.mjs  AO + lamps -->     scenes/      R3F world, lazily imported
-  *.glb (meshopt)          -->     systems/     store, input, collision, doors, scooter, rooms, audio
+  lib/pack.mjs  *.glb      -->     systems/     store, input, collision, doors, scooter, rooms, audio
                                    player/      character controller, follow camera
                                    climb/       the Sky Climb: run, checkpoints, moving parts
                                    wheel/       the Ferris wheel: ride states, cabins, bulbs
@@ -54,6 +54,10 @@ tools/  (Node, offline)          src/  (browser)
 ```
 
 The sky shader and the text draw first without Three.js; the entry objects and the world are separate chunks loaded after it.
+
+**Models are packed for the wire** by `tools/lib/pack.mjs` and unpacked by `src/systems/planes.js`: each list of numbers is stored as steps from one point to the next, split into byte planes, and the whole file is deflated once. The packer unpacks every list again with the site's own code before it writes the file.
+
+**Rooms nobody can see into come last** (`src/systems/later.js`, `src/scenes/Rooms.jsx`): the workshop with its light pictures and the insides of the hall and the tower are fetched once the rest is in. Until then the workshop's windows are closed warm panes, and a door that is asked to open waits and opens by itself. A room is brought in over many frames: pictures, shaders, then its models drawn behind their own walls.
 
 ## 4. How the world is made
 

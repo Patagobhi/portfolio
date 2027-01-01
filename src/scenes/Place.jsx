@@ -6,6 +6,7 @@ import { signMaterial, screenMaterial } from './screens.js';
 import { model } from './assets.js';
 import { byId } from '../data/locations.js';
 import { roomAt } from '../systems/rooms.js';
+import { LATER, useRooms } from '../systems/later.js';
 import { GLASS, watch } from './visibility.js';
 import Workshop, { WorkshopPanes } from './Workshop.jsx';
 import { places, machines } from '../world/generated/index.js';
@@ -42,15 +43,16 @@ export function Signs({ list }) {
 }
 
 export default function Place({ id, small }) {
-  const l = byId[id], c = Math.cos(l.yaw), s = Math.sin(l.yaw), inside = useRef(), outer = useRef(), indoor = !!places[id].anchors.room;
-  const { object, room, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: dress(model(id, id)), room: indoor ? dress(model(id, `${id}In`)) : null, out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
+  const l = byId[id], c = Math.cos(l.yaw), s = Math.sin(l.yaw), inside = useRef(), outer = useRef(), indoor = !!places[id].anchors.room, state = useRooms((r) => r[id]), here = !(id in LATER) || state === 'in' || state === 'ready', own = id === 'studio'; // the shell of the studio has its walls inside; what comes late is the furniture
+  const { object, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: dress(model(id, id)), out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
+  const room = useMemo(() => (indoor && (here || own) ? dress(model(own ? id : LATER[id] ?? id, `${id}In`)) : null), [id, indoor, here, own]);
   useEffect(() => watch(id, outer.current, inside.current), [id]);
   return (
     <group name={`place-${id}`} ref={outer} position={[l.x, l.y, l.z]} rotation-y={l.yaw}>
       <primitive object={object} />
       <Signs list={out} />
-      {room && <group ref={inside}><primitive object={room} /><Signs list={within} />{id === 'studio' && <Workshop small={small} />}</group>}
-      {id === 'studio' && <WorkshopPanes far={GLASS.studio} small={small} />}
+      {indoor && <group ref={inside}>{room && <primitive object={room} />}<Signs list={within} />{own && here && <Workshop small={small} />}</group>}
+      {own && <WorkshopPanes far={GLASS.studio} />}
     </group>
   );
 }

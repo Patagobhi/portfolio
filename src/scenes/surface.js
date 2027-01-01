@@ -1,7 +1,7 @@
 // The tiling materials (stone, wood, bark, slate, cloth, paint, metal, earth) as one texture array: rg = slope, b = colour, a = roughness.
 import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RedFormat, RGBAFormat, Texture } from 'three';
 import { asset } from '../systems/asset.js';
-import { pictures } from '../systems/files.js';
+import { pictures, roomPictures } from '../systems/files.js';
 
 const LAYERS = 8;
 const picture = async (url) => { const r = await fetch(asset(url)); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
@@ -20,6 +20,8 @@ export async function surfaceArray(small) {
   }
   s.close(); const t = new DataArrayTexture(out, S, S, LAYERS); t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = small ? 2 : 6; t.colorSpace = NoColorSpace; t.needsUpdate = true; return t;
 }
+/** The light in the workshop, which arrives with the room itself. */
+export async function loadRoomLight(small) { const p = roomPictures(small); [textures.roomLight.value, textures.roomSun.value] = await Promise.all([lightPicture(p['workshop-light']), lightPicture(p['workshop-sun'])]); }
 let last = null;
 /** Asked for on the click and again by the world: the second time they are already on their way. A changed size replaces them. */
 export function loadTextures(small) {
@@ -27,7 +29,7 @@ export function loadTextures(small) {
 }
 async function load(small) {
   const p = pictures(small);
-  const [t, l, a, b, f, clouds, sea, banks, ridge] = await Promise.all([surfaceArray(small), picture(p.leaf), lightPicture(p['workshop-light']), lightPicture(p['workshop-sun']), picture(p.flower), sheet(p.clouds, true), sheet(p.sea, true), sheet(p.banks), sheet(p.ridge, true)]); textures.ridge.value = ridge; textures.clouds.value = clouds; textures.sea.value = sea; textures.banks.value = banks; textures.roomLight.value = a; textures.roomSun.value = b;
+  const [t, l, f, clouds, sea, banks, ridge] = await Promise.all([surfaceArray(small), picture(p.leaf), picture(p.flower), sheet(p.clouds, true), sheet(p.sea, true), sheet(p.banks), sheet(p.ridge, true)]); textures.ridge.value = ridge; textures.clouds.value = clouds; textures.sea.value = sea; textures.banks.value = banks;
   const e = Math.min(l.width, small ? 512 : 1024), cl = new OffscreenCanvasOr(e, e), gl = cl.getContext('2d'); gl.drawImage(l, 0, 0, e, e);
   const leaf = new CanvasTexture(cl); leaf.colorSpace = NoColorSpace; leaf.minFilter = LinearMipmapLinearFilter; leaf.anisotropy = 4; leaf.premultiplyAlpha = false; leaf.flipY = false;
   const flower = new Texture(f); flower.colorSpace = NoColorSpace; flower.minFilter = LinearMipmapLinearFilter; flower.anisotropy = small ? 2 : 4; flower.premultiplyAlpha = false; flower.flipY = false; flower.needsUpdate = true; textures.flower.value = flower;

@@ -76,6 +76,7 @@ Put project screenshots in `public/images/projects/`.
 - Collections: character `06`, rig `07`, room architecture `14`, the tree in the room `15`, room furniture `16`, room props `17`, plants `04`, buildings `03`, surroundings `01`, props `05`, machinery `13`, things he can use `18`.
 - `tools/models/`: buildings with their interiors, doors, the fountain, the scooter, the climb and the Ferris wheel, built with `npm run assets`. It takes in the detailed pieces made by `tools/blender/50_places.py`.
 - `tools/blender/`: scripts for everything modelled in Blender: character (`10` to `12`), plants (`20`), surface pictures (`21`), flowers (`22`), workshop and its light (`30`, `31`), mountains (`40`), islands (`41`), building details (`50`), title-screen treasures (`60`). After a script has exported, `node tools/blender/finish-export.mjs <name>` compresses the result into `public/models/`.
+- The files in `public/models/` use a packing of their own (see `docs/DESIGN.md`), which Blender and other viewers cannot open. `node tools/blender/prepare-import.mjs` writes plain copies to `blender-projects/_import/`. `hall-in`, `tower-in` and `panes` are split off from `hall`, `tower` and `workshop` automatically.
 
 ## Publish on GitHub Pages
 
