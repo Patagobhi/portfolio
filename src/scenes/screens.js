@@ -33,7 +33,7 @@ const sky = (g, a, b, h = H) => { const q = g.createLinearGradient(0, 0, 0, h); 
 const title = (id) => projects.find((p) => p.id === id)?.title ?? '';
 
 /** A small picture, one letter per pixel. */
-const INK = { w: '#ffffff', d: '#2b2430', k: '#14121c', t: '#3f9c76', c: '#62ffcf', G: '#3dff3d', h: '#6b3a2c', f: '#ffeab8', F: '#ffbf78', g: '#6ac23a', e: '#3b7a35', b: '#3a6a9c', s: '#6a7bff' };
+const INK = { m: '#a8404c', M: '#74283a', j: '#6273a6', w: '#ffffff', d: '#2b2430', k: '#14121c', t: '#3f9c76', c: '#62ffcf', G: '#3dff3d', h: '#6b3a2c', f: '#ffeab8', F: '#ffbf78', g: '#6ac23a', e: '#3b7a35', b: '#3a6a9c', s: '#6a7bff' };
 const pic = (g, rows, x, y) => rows.forEach((row, j) => [...row].forEach((ch, i) => INK[ch] && bar(g, INK[ch], x + i, y + j, 1, 1)));
 // Clueless: the boy, two of the masks and a level, drawn after the game's own pixel art.
 const BOY = ['.hhhhhhhhhh.', 'hhffffffffhh', 'hffffffffffF', 'fffdffffdffF', 'fffdffffdffF', 'ffffffffffFF', '.ffffddffFF.', '..ffffffff..', '.ggwttttwge.', 'gggwttttwgge', 'gggwttttwgge', '.ggwttttwge.', '...bb..bb...', '...ss..ss...'];
@@ -46,6 +46,25 @@ function clueLevel() {
   const wall = (x, y, w) => { bar(g, '#33296b', x, y, w, 20); for (let i = 0; i * 8 < w; i++) for (let j = 0; j < 3; j++) { const q = x + i * 8 + (j % 2) * 3; bar(g, j < 2 ? '#f0dca0' : '#4c3f9c', q, y + 1 + j * 6, 7, 5); bar(g, j < 2 ? (i + j) % 3 ? '#cf9ccb' : '#deb2d8' : '#5d50b4', q, y + 1 + j * 6, 6, 4); } for (let i = 0; i < w; i += 3) bar(g, '#7be04a', x + i, y + 19 - (i % 2), 1, 2); };
   wall(0, 0, W); wall(0, 32, 52); wall(80, 32, 30); return c;
 }
+
+// Orb of Valor: Moe in his red jumper, and the three worlds of the story.
+const MOE = ['...hhhhh...', '..hhhhhhh..', '..hhhfffh..', '..hhffdff..', '...fffff...', '..mmmmmm...', '.Mmmmmmmm..', '.Mm.mmm.mm.', 'ff..mmm..ff', '....mmm....', '...MMMMM...', '...jjjjj...'], STRIDE = ['..jjj.jj...', '.jjj...jj..', 'jjj.....jj.', 'kk......kkk'], STEP = ['...jjjjj...', '....jjjj...', '....jj.jj..', '....kkk.kk.'];
+const ground = (g, a, b, t) => { bar(g, a, 0, 81, W, 12); for (let i = 0; i < 9; i++) bar(g, b, ((i * 23 - t * 46) % 184 + 184) % 184 - 12, 83 + (i % 3) * 3, 10, 2); }, along = (i, gap, n, speed, t) => ((i * gap - t * speed) % (gap * n) + gap * n) % (gap * n) - gap;
+const WORLDS = [
+  (g, t) => { // the land of dinosaurs
+    sky(g, '#1d6f74', '#e9d98a', 84); g.fillStyle = '#3c8f74'; for (let i = 0; i < 4; i++) { const x = along(i, 62, 4, 7, t); g.beginPath(); g.moveTo(x - 30, 82); g.lineTo(x + 8, 40 + (i % 2) * 9); g.lineTo(x + 46, 82); g.fill(); }
+    const x = 128 - ((t % 4) * 9), n = Math.sin(t * 2) * 2; g.fillStyle = '#1f5248'; g.strokeStyle = '#1f5248'; g.lineCap = 'round'; g.beginPath(); g.ellipse(x, 63, 21, 11, 0, 0, 7); g.fill(); for (const [w, p] of [[8, [-16, 58, -30, 48, -27, 27 + n]], [6, [17, 60, 34, 62, 46, 74]]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x + p[0], p[1]); g.quadraticCurveTo(x + p[2], p[3], x + p[4], p[5]); g.stroke(); } bar(g, '#1f5248', x - 37, 23 + n, 13, 7); for (const l of [-14, -6, 7, 14]) bar(g, '#1f5248', x + l - 2, 68, 6, 15);
+    ground(g, '#2b5a2c', '#4f8a3a', t); for (let i = 0; i < 6; i++) { const q = along(i, 37, 6, 46, t); g.fillStyle = '#3f8f3c'; for (const e of [-7, -3, 3, 7]) { g.beginPath(); g.moveTo(q, 84); g.lineTo(q + e, 72 + Math.abs(e)); g.lineTo(q + 3, 84); g.fill(); } }
+  },
+  (g, t) => { // the medieval palace
+    sky(g, '#2c2a66', '#e58a6a', 84); for (let i = 0; i < 4; i++) { const x = along(i, 54, 4, 12, t), h = 34 + (i % 2) * 14; bar(g, '#564a80', x, 82 - h, 24, h); bar(g, '#564a80', x + 24, 58, 30, 24); for (let k = 0; k < 3; k++) bar(g, '#564a80', x + k * 9, 78 - h, 6, 5); for (let k = 0; k < 4; k++) bar(g, '#564a80', x + 25 + k * 8, 55, 5, 4); bar(g, '#ffd98a', x + 10, 90 - h, 4, 7); bar(g, i % 2 ? '#c8404a' : '#e0a23c', x + 11, 66 - h, 9, 5); bar(g, '#33294f', x + 10, 66 - h, 1, 13); if (i % 2) { bar(g, '#241d3c', x + 32, 65, 14, 17); for (let k = 0; k < 4; k++) bar(g, '#8a80ac', x + 33 + k * 4, 65, 1, 17); } }
+    ground(g, '#4b4264', '#6d628c', t);
+  },
+  (g, t) => { // the broken future
+    sky(g, '#1c1226', '#c0452f', 84); for (let i = 0; i < 6; i++) { const x = along(i, 34, 6, 14, t), h = 30 + ((i * 17) % 32); g.fillStyle = '#4b2b47'; g.beginPath(); g.moveTo(x, 82); g.lineTo(x, 82 - h); g.lineTo(x + 9, 88 - h); g.lineTo(x + 14, 79 - h); g.lineTo(x + 25, 90 - h); g.lineTo(x + 25, 82); g.fill(); for (let k = 0; k < 9; k++) if ((i * 5 + k * 3) % 4 === 0 || (i + k + Math.floor(t * 3)) % 11 === 0) bar(g, k % 2 ? '#62f0e0' : '#ff7ad0', x + 4 + (k % 3) * 7, 94 - h + Math.floor(k / 3) * 7, 3, 3); }
+    ground(g, '#241a2c', '#53324a', t); for (let i = 0; i < 24; i++) bar(g, 'rgba(255,170,120,.5)', (i * 37 + t * 20) % W, (i * 23 + t * 9) % 82, 1, 1);
+  },
+];
 
 const art = {
   welcome(g, t) {
@@ -69,9 +88,11 @@ const art = {
     const on = Math.sin(t * 3) > -0.6; bar(g, on ? '#ff3a28' : '#4a1212', 74, 45, 12, 16); if (Math.sin(t * 0.9) > 0.93) { bar(g, '#000', 77, 46, 6, 14); bar(g, '#fff', 78, 49, 1, 1); bar(g, '#fff', 81, 49, 1, 1); }
     for (let i = 0; i < 150; i++) bar(g, `rgba(255,220,210,${Math.random() * 0.25})`, Math.random() * W, Math.random() * H, 2, 1); const r = (t * 40) % 150; bar(g, 'rgba(255,200,190,.10)', 0, r, W, 12); const j = Math.random() < 0.08 ? 4 : 0; g.save(); g.translate(j, 0); label(g, title('broadcast-404'), 100, '#ff9a84', 20); g.restore();
   },
-  'orb-of-valor'(g, t) {
-    sky(g, '#2b2a78', '#ff9d62', 86); const hill = (c, y, a, sp) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 4) g.lineTo(x, y + Math.sin((x + t * sp) * 0.05) * a + Math.sin((x + t * sp) * 0.021) * a); g.lineTo(W, H); g.fill(); }; hill('#8a4c96', 58, 9, 5); hill('#4a3380', 70, 7, 12); hill('#1d6b70', 86, 2.5, 26);
-    const y = 38 + Math.sin(t * 2) * 5, q = g.createRadialGradient(112, y, 1, 112, y, 24); q.addColorStop(0, '#fff6cf'); q.addColorStop(0.3, '#ffc14d'); q.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = q; g.fillRect(86, y - 26, 52, 52); const s = Math.abs(Math.sin(t * 7)) * 2, k = 50; bar(g, '#1c1533', k, 66 - s, 9, 14); bar(g, '#ffe6c4', k + 1, 60 - s, 7, 7); bar(g, '#d8443f', k - 6, 67 - s, 6, 9); bar(g, '#e8f0ff', k + 9, 64 - s, 13, 2); bar(g, '#1c1533', k + 1 + s, 80 - s, 3, 4); bar(g, '#1c1533', k + 6 - s, 80 - s, 3, 4); label(g, title('orb-of-valor'), 106, '#ffe9b0', 20);
+  'orb-of-valor'(g, t) { // Moe runs after the artifact, and every few seconds it throws him into the next world
+    const u = (t % 4) / 4; WORLDS[Math.floor(t / 4) % 3](g, t); const hop = Math.max(0, Math.sin(u * 12.6 - 1.2)) ** 2 * 13, run = hop > 1.5 || Math.floor(t * 7) % 2; pic(g, MOE, 44, 65 - hop); pic(g, run ? STRIDE : STEP, 44, 77 - hop);
+    const y = 54 + Math.sin(t * 2.6) * 5, r = 15 + Math.sin(t * 6) * 3, q = g.createRadialGradient(112, y, 1, 112, y, r); q.addColorStop(0, '#fffbe0'); q.addColorStop(0.3, '#ffc14d'); q.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = q; g.fillRect(112 - r, y - r, r * 2, r * 2);
+    bar(g, '#3b2413', 8, 6, 46, 7); bar(g, '#2f9c3a', 12, 8, 40, 3); g.fillStyle = '#efe3c2'; g.beginPath(); g.arc(9, 9.5, 5, 0, 7); g.fill(); // the health bar of the game
+    bar(g, 'rgba(10,9,20,.8)', 0, 91, W, 25); label(g, title('orb-of-valor'), 109, '#ffd27a', 20); const flash = Math.max(0, 1 - Math.min(u, 1 - u) * 14); if (flash) { g.globalAlpha = flash; bar(g, '#fff0c4', 0, 0, W, 91); g.globalAlpha = 1; }
   },
   'aura-maxxers'(g, t, v) {
     if (v === 0) { bar(g, '#2a0f45', 0, 0, W, H); for (let i = 0; i < 9; i++) { const r = ((t * 22 + i * 14) % 126); g.strokeStyle = `hsla(${310 + i * 9},95%,65%,${1 - r / 126})`; g.lineWidth = 3; g.beginPath(); g.arc(80, 60, r, 0, 7); g.stroke(); } bar(g, '#fff0dc', 75, 45, 10, 10); bar(g, '#ff58c8', 72, 56, 16, 18); label(g, 'Aura', 104, '#ffd0f2', 24); }
