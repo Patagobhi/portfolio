@@ -50,7 +50,7 @@ export const projects = [
     title: 'Clueless',
     kind: '2D puzzle game',
     description: 'A top-down, grid-based puzzle game made for the Global Game Jam. You cross small levels by swapping magical masks. Each mask gives you one ability, and you can only wear one at a time. There is no combat and no time limit: think ahead, try things and restart as often as you like.',
-    contribution: 'Gameplay programming, in a team of four with MickeyDev, ThatHumanGuy and Yuriold55.',
+    contribution: 'Gameplay programming, in a team of four with Vansh Saha, Sambhav Arora and Harshit Rana.',
     technologies: ['Unity', 'Aseprite'],
     screenshots: [1, 2, 3, 4, 5].map((n) => `/images/projects/clueless-${n}.webp`),
     video: '',
