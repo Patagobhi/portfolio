@@ -7,9 +7,9 @@ import * as LEHENGA from '../data/lehenga.js';
 
 const SERIF = '"Outfit Variable", sans-serif', SANS = SERIF;
 /** His photograph on the About Me stand: a still from the game, by the water. */
-function portraitMaterial() { const t = new TextureLoader().load(asset('/textures/portrait.webp')); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return new MeshBasicMaterial({ map: t, color: new Color(0.9, 0.88, 0.92) }); }
-export function signMaterial({ type, text, sub, style, color, w, h }) {
-  if (type === 'portrait') return portraitMaterial();
+function portraitMaterial(src = '/textures/portrait.webp') { const t = new TextureLoader().load(asset(src)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return new MeshBasicMaterial({ map: t, color: new Color(0.9, 0.88, 0.92) }); }
+export function signMaterial({ type, text, sub, style, color, src, w, h }) {
+  if (type === 'portrait') return portraitMaterial(src);
   const H = 160, W = Math.round((H * w) / h), c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = (t, font, max, size) => { do { g.font = `700 ${size}px ${font}`; size -= 3; } while (g.measureText(t).width > max && size > 12); };
