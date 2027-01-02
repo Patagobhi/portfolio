@@ -3,6 +3,7 @@
 import { CanvasTexture, Color, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, SRGBColorSpace, TextureLoader } from 'three';
 import { asset } from '../systems/asset.js';
 import { projects } from '../data/projects.js';
+import * as LEHENGA from '../data/lehenga.js';
 
 const SERIF = '"Outfit Variable", sans-serif', SANS = SERIF;
 /** His photograph on the About Me stand: a still from the game, by the water. */
@@ -34,7 +35,7 @@ const title = (id) => projects.find((p) => p.id === id)?.title ?? '';
 
 /** A small picture, one letter per pixel. */
 const INK = { m: '#a8404c', M: '#74283a', j: '#6273a6', w: '#ffffff', d: '#2b2430', k: '#14121c', t: '#3f9c76', c: '#62ffcf', G: '#3dff3d', h: '#6b3a2c', f: '#ffeab8', F: '#ffbf78', g: '#6ac23a', e: '#3b7a35', b: '#3a6a9c', s: '#6a7bff' };
-const pic = (g, rows, x, y) => rows.forEach((row, j) => [...row].forEach((ch, i) => INK[ch] && bar(g, INK[ch], x + i, y + j, 1, 1)));
+const pic = (g, rows, x, y, ink = INK) => rows.forEach((row, j) => [...row].forEach((ch, i) => ink[ch] && bar(g, ink[ch], x + i, y + j, 1, 1)));
 // Clueless: the boy, two of the masks and a level, drawn after the game's own pixel art.
 const BOY = ['.hhhhhhhhhh.', 'hhffffffffhh', 'hffffffffffF', 'fffdffffdffF', 'fffdffffdffF', 'ffffffffffFF', '.ffffddffFF.', '..ffffffff..', '.ggwttttwge.', 'gggwttttwgge', 'gggwttttwgge', '.ggwttttwge.', '...bb..bb...', '...ss..ss...'];
 const MASKS = { skull: ['.wwwwwwww.', 'wwwwwwwwww', 'wwwwwwwwww', 'wddwwwwddw', 'wddwddwddw', 'wwwwddwwww', '.wwwwwwww.', '..wdwwdw..'], goggles: ['....kkk.....', 'cttttttttttt', 'kkkktttkkkkt', 'kGwkkkkkGwkk', 'kkkktttkkkkt', 'cttttttttttt'] };
@@ -92,6 +93,14 @@ const MINIGAMES = [
   },
 ];
 
+// Lehenga Me AK47: he holds three arenas of the game, each against its own enemy and with one of his powers.
+const ARENAS = [
+  { foe: LEHENGA.SKELETON, floor(g) { bar(g, '#231c1d', 0, 0, W, 92); for (let j = 0; j < 14; j++) for (let i = -1; i < 12; i++) bar(g, ['#453a3b', '#4f4344', '#3c3233'][(i * 5 + j * 7 + 21) % 3], i * 15 + (j % 2) * 7, j * 7, 14, 6); } },
+  { foe: LEHENGA.BULL, floor(g) { bar(g, '#3f8a24', 0, 0, W, 92); for (let i = 0; i < 130; i++) bar(g, i % 2 ? '#4f9c2e' : '#35791c', (i * 53) % W, (i * 37) % 90, 4, 1); for (const [x, y, r] of [[18, 70, 13], [34, 76, 10], [140, 20, 12], [126, 14, 9], [12, 14, 9]]) { disc(g, '#245c17', x, y, r); disc(g, '#2f7420', x - 2, y - 3, r * 0.6); } bar(g, '#8d9188', 118, 74, 18, 9); bar(g, '#b4b8ae', 120, 72, 14, 6); } },
+  { foe: LEHENGA.GOBLIN, floor(g) { bar(g, '#73741d', 0, 0, W, 92); for (let i = 0; i < 90; i++) bar(g, i % 2 ? '#84852a' : '#646518', (i * 47) % W, (i * 31) % 90, 3, 1); for (const [x, y] of [[24, 24], [44, 24], [24, 44], [64, 64], [84, 64], [104, 24], [124, 44]]) for (const [a, b] of [[0, 0], [9, 0], [0, 9], [9, 9]]) bar(g, '#85867c', x + a, y + b, 8, 8); bar(g, '#565a5c', 134, 62, 20, 22); bar(g, '#7d8284', 136, 60, 16, 20); bar(g, '#565a5c', 140, 66, 8, 2); bar(g, '#565a5c', 140, 70, 8, 2); } },
+];
+function arena(a) { if (!a.picture) { a.picture = document.createElement('canvas'); a.picture.width = W; a.picture.height = H; a.floor(a.picture.getContext('2d')); } return a.picture; }
+
 const art = {
   welcome(g, t) {
     sky(g, '#0a2e44', '#0d4a55'); for (let y = 0; y < H; y += 8) bar(g, 'rgba(95,224,196,.06)', 0, y, W, 1);
@@ -127,6 +136,15 @@ const art = {
     bar(g, `rgba(255,255,255,${0.75 + 0.25 * Math.sin(t * 5)})`, ...at(9, 1), 13, 13); if (s < 3) put('skull', 3, 3); if (s < 7) put('goggles', 6, 4); else put('skull', 6, 4);
     const x = (c0 + (c1 - c0) * k) * T + 2, y = at(0, r0 + (r1 - r0) * k)[1] - 4 - (k < 1 ? Math.sin(k * 3.14) * 2 : 0); pic(g, BOY, x, y); if (worn) pic(g, MASKS[worn], x + (worn === 'skull' ? 1 : 0), y + 1);
     bar(g, 'rgba(12,10,20,.78)', 0, 91, W, 25); label(g, title('clueless'), 109, '#ff9a2e', 21);
+  },
+  'lehenga-me-ak47'(g, t) { // the wave closes in, he shoots, then a power clears the arena
+    const n = Math.floor(t / 4) % 3, u = (t % 4) / 4, p = Math.max(0, (u - 0.6) / 0.4), near = Math.min(1, u / 0.6), ink = LEHENGA.INK, dash = n === 2 ? Math.min(1, p * 2.2) : 0, hx = 80 - 26 * (n === 2) + dash * 62, hy = 45; g.drawImage(arena(ARENAS[n]), 0, 0);
+    if (n === 2 && p) for (let i = 0; i < 8; i++) if (i / 8 < dash) { const x = 54 + i * 8, h = 7 + Math.abs(Math.sin(t * 11 + i * 2)) * 6; disc(g, '#ff6a24', x, hy + 9 - h * 0.3, h * 0.55); disc(g, '#ffc52e', x, hy + 10, h * 0.3); }
+    if (n === 1 && p) { const r = p < 0.7 ? 7 + Math.sin(t * 14) * 2 : (p - 0.7) * 120; g.globalAlpha = p < 0.7 ? 1 : Math.max(0, 1 - (p - 0.7) * 3.3); disc(g, p < 0.7 ? '#4a1fb0' : '#b58cff', 120, 48, r); g.strokeStyle = '#b58cff'; g.lineWidth = 1.5; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(120, 48, r + 4 + i * 5, t * 7 + i * 2, t * 7 + i * 2 + 3.4); g.stroke(); } g.globalAlpha = 1; }
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.5 + n, r = 74 - near * (30 + (i % 3) * 7); let x = hx + Math.cos(a) * r * 1.15, y = hy + Math.sin(a) * r * 0.62, gone = 0; if (n === 0) { x += Math.cos(a) * p * 60; y += Math.sin(a) * p * 40; gone = p; } else if (n === 1) { const k = Math.min(1, p * 1.5); x += (120 - x) * k; y += (48 - y) * k; gone = p > 0.7 ? 1 : 0; } else { x = 80 - 26 + Math.cos(a) * r * 1.15 + 18; gone = Math.max(0, dash - 0.3) * 1.4; } if (gone < 1) { g.globalAlpha = 1 - gone; pic(g, ARENAS[n].foe, x - 6, y - 6 + Math.abs(Math.sin(t * 8 + i)) * 2, ink); g.globalAlpha = 1; } }
+    if (n === 0 && p) { g.globalAlpha = 1 - p; g.strokeStyle = '#bfeaff'; g.lineWidth = 4; g.beginPath(); g.ellipse(hx, hy + 3, 12 + p * 80, 8 + p * 54, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
+    pic(g, LEHENGA.HERO, hx - 10, hy - 11 + Math.sin(t * 9), ink); if (!p) for (let i = 0; i < 4; i++) bar(g, '#ffd86a', hx + 14 + ((t * 90 + i * 17) % 68), hy + 5 + i % 2, 4, 1);
+    for (let i = 0; i < 5; i++) pic(g, LEHENGA.HEART, 5 + i * 9, 4, i < 5 - n ? ink : { h: '#5b5660' }); bar(g, 'rgba(8,10,30,.86)', 0, 91, W, 25); label(g, title('lehenga-me-ak47'), 109, '#ffd91a', 17);
   },
 };
 

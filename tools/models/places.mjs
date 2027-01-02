@@ -4,6 +4,7 @@ import { pal } from '../../src/world/palette.js';
 import { lerp } from '../../src/world/math.js';
 
 import { stoneDisc, barrel, crate } from './props.mjs';
+import { INK, HERO, SKELETON, ZOMBIE, BULL, GOBLIN, HEART } from '../../src/data/lehenga.js';
 
 /** Pixel art with thickness: one letter per pixel, map = { letter: [colour, depth, glow] }. Only faces that can be seen are made. */
 const voxels = (k, rows, s, map) => { const w = rows[0].length, h = rows.length, cell = (i, j) => map[rows[j]?.[i]], deep = (i, j) => cell(i, j)?.[1] ?? 0;
@@ -77,6 +78,27 @@ export function machines() {
     const side = (e, fn) => { k.beam([e * 0.6, 2.24, 0], [e * 1.0, 2.24, 0.03], 0.05, 0.05, S({ c: pal.iron })); k.beam([e * 0.97, 2.25, 0.03], [e * 0.97, 2.02, 0.04], 0.022, 0.022, S({ c: pal.brass })); k.at(e * 0.97, 1.85, 0.03, fn, { ry: e * 0.22 }); k.light(e * 0.95, 1.9, 0.8, '#ffe9c8', 0.6, 1.6); };
     side(-1, (q) => voxels(q, ['....kkk.....', 'cttttttttttt', 'ctrttttttttt', 'kkkkttkkkkkt', 'kGwkkkkGwkkk', 'kkkkttkkkkkt', 'cttttttttttt', 'cttttttttttt'], 0.046, { t: ['#3f9c76', 0.07], c: ['#62ffcf', 0.07], r: ['#ff3a3a', 0.07], k: ['#1a1724', 0.1], G: ['#3dff3d', 0.07, 1], w: ['#eaffea', 0.07, 1] }));
     side(1, (q) => voxels(q, ['......ll..', '.....ll...', '.....ll...', '..bbbbbb.b', '.bbbbbbbbb', 'bbeeebeeeb', 'bbeneBeneb', 'bbeeebeeeb', 'bbbbBBbbbb', '.bbbBbbbb.'], 0.05, { l: ['#9dff4a', 0.05], b: ['#9a5a44', 0.09], B: ['#6e3b30', 0.09], e: ['#74b6ff', 0.06], n: ['#1d2f52', 0.06] }));
+  });
+  mk('lehenga-me-ak47', 5, (k) => { // midnight in the crypt: the hooded hero before the moon of the title screen, and the four kinds of enemy closing in from both sides
+    const gold = '#e2b96c', deep = { n: 0.2, N: 0.2, y: 0.215, V: 0.12, v: 0.13, w: 0.135, a: 0.3, A: 0.3, k: 0.08, e: 0.09, W: 0.1, i: 0.12, Y: 0.12, h: 0.03 }, map = Object.fromEntries(Object.entries(INK).map(([l, c]) => [l, [c, deep[l] ?? 0.16, 'wiYh'.includes(l)]]));
+    k.block(0, 0, -0.06, 2.3, 0.12, 1.08, { c: '#1f2c62', mat: MAT.stone, wobble: 0.02 }); k.block(0, 0.12, -0.2, 1.24, 2.22, 0.64, { c: '#39415f', mat: MAT.stone }); for (const e of [-1, 1]) k.beam([e * 0.6, 0.14, 0.125], [e * 0.6, 2.1, 0.125], 0.05, 0.04, S({ c: gold }));
+    k.beam([0, 1.56, 0.1], [0, 1.56, 0.22], 1.1, 0.82, S({ c: '#0f1530', chamfer: 0.14 })); k.sign(0, 1.56, 0.232, 0.94, 0.68, { type: 'screen', id: 'lehenga-me-ak47' }); k.light(0, 1.56, 0.9, '#a9ccff', 1.3, 4); coin(k, 0.6, 0.14, '#ffd91a');
+    for (let i = 0; i < 5; i++) k.at((i - 2) * 0.17, 2.045, 0.125, (q) => voxels(q, HEART, 0.02, map)); // five lives
+    k.at(0, 2.23, 0.12, (q) => { q.beam([0, 0, 0], [0, 0, 0.08], 1.36, 0.25, S({ c: '#ffd91a', chamfer: 0.08 })); q.beam([0, 0, 0.08], [0, 0, 0.1], 1.28, 0.18, S({ c: '#12173a', chamfer: 0.06 })); q.sign(0, 0, 0.108, 1.18, 0.16, { type: 'text', text: 'LEHENGA ME AK47', style: 'neon', color: '#ffd91a' }); }, { rz: 0.035 });
+    k.at(0, 1.0, 0.36, (q) => { // the two touch sticks of the game, and the three powers between them
+      q.beam([-0.6, 0, 0], [0.6, 0, 0], 0.5, 0.1, S({ c: pal.iron })); q.beam([-0.58, 0, 0.255], [0.58, 0, 0.255], 0.03, 0.05, S({ c: '#ffd91a' }));
+      for (const [e, c, dark] of [[-1, '#4f8fd6', '#27466e'], [1, '#d6525a', '#6e2a30']]) { const x = e * 0.37, z = 0.01; q.lathe(x, 0.05, z, [[0.18, 0], [0.18, 0.022], [0.155, 0.024], [0.15, 0.012], [0.001, 0.012]], { n: 26, mat: MAT.smooth, jitter: 0, colors: ['#dfe5ef', '#dfe5ef', dark, dark] }); q.lathe(x, 0.062, z, [[0.1, 0], [0.1, 0.05], [0.085, 0.064], [0.001, 0.06]], { n: 22, c, mat: MAT.smooth });
+        for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, s = Math.sin(a), o = Math.cos(a), at = (u, w) => V(x + s * u + o * w, 0.13, z + o * u - s * w); if (e < 0) q.poly([at(0.045, -0.022), at(0.045, 0.022), at(0.076, 0)], q.color('#ffffff', 0), { mat: MAT.smooth, glow: true }); else q.beam([x + s * 0.02, 0.126, z + o * 0.02], [x + s * 0.08, 0.126, z + o * 0.08], 0.01, 0.008, S({ c: '#ffffff' })); } }
+      for (const [x, z, c] of [[-0.085, 0.06, '#ff6a24'], [0.085, 0.06, '#ffc52e'], [0, -0.09, '#8a4cff']]) { q.lathe(x, 0.05, z, [[0.066, 0], [0.062, 0.016], [0.05, 0.018]], { n: 18, c: '#dfe5ef', mat: MAT.smooth }); q.lathe(x, 0.05, z, [[0.048, 0.01], [0.048, 0.036], [0.038, 0.044], [0.001, 0.04]], { n: 18, c, glow: true, jitter: 0 }); }
+    }, { rx: 0.28 });
+    k.at(0.05, 3.0, -0.42, (q) => { const disc = (x, y, z, r, c) => q.beam([x, y, z], [x, y, z + 0.05], r * 2, r * 2, { c, glow: true, round: 30, bow: 0, seg: 1, wobble: 0, jitter: 0 }); disc(0, 0, 0, 0.68, '#a9d6ff'); for (const [x, y, r] of [[-0.45, 0.3, 0.1], [0.42, 0.36, 0.07], [0.5, 0.02, 0.1], [-0.55, -0.02, 0.06]]) disc(x, y, 0.005, r, '#6fb0f2'); q.torus(0, 0, -0.01, 0.72, 0.022, { c: '#2f7fe0', glow: true, axis: 'z', n: 44, k: 5 }); }); k.light(0.3, 3.2, 0.45, '#9fd0ff', 1.6, 3.2);
+    for (const [x, r, h, c] of [[-0.44, 0.24, 0.42, '#1f57b8'], [0.47, 0.26, 0.55, '#2a6fd6'], [0.2, 0.2, 0.34, '#1b4a9e']]) k.lathe(x, 2.33, -0.24, [[r, 0], [0.001, h]], { n: 4, c, mat: MAT.smooth });
+    k.at(0, 2.82, -0.06, (q) => voxels(q, HERO, 0.048, map));
+    for (const e of [-1, 1]) for (const [x, z, h, who] of e < 0 ? [[0.9, 0.14, 0.48, SKELETON], [0.87, -0.34, 1.28, ZOMBIE]] : [[0.9, 0.14, 0.48, GOBLIN], [0.87, -0.34, 1.28, BULL]]) {
+      for (let j = 0; j * 0.16 < h - 0.01; j++) k.block(e * x, 0.12 + j * 0.16, z, 0.43 + (j % 2) * 0.03, 0.155, 0.44, { c: ['#5a5068', '#685d76', '#4d455b'][(j + (e > 0 ? 1 : 0)) % 3], mat: MAT.stone, wobble: 0.04, chamfer: 0.14 });
+      k.at(e * x, 0.12 + h + 0.235, z - 0.03, (q) => voxels(q, who, 0.043, map), { ry: -e * 0.24 }); k.light(e * x, 0.5 + h, z + 0.5, '#ffe2b8', 0.7, 1.6);
+    }
+    for (const e of [-1, 1]) { k.lathe(e * 0.66, 0.12, 0.4, [[0.05, 0], [0.045, 0.16], [0.001, 0.165]], { n: 10, c: '#8c7fb8', mat: MAT.smooth }); k.sphere(e * 0.66, 0.325, 0.4, 0.028, { c: '#ffb648', glow: true, rings: 5, n: 8, sy: 1.7 }); k.light(e * 0.66, 0.38, 0.5, '#ffab4a', 0.8, 1.5); }
   });
   return out;
 }

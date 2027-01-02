@@ -1,4 +1,4 @@
-"""Finishes the scooter and the four game cabinets: every knife-sharp edge becomes a small rounded one that catches the light.
+"""Finishes the scooter and the game cabinets: every knife-sharp edge becomes a small rounded one that catches the light.
 Always start from the plain shapes, or the edges are rounded twice:
   npm run assets -- scooter machines  ->  node tools/blender/prepare-import.mjs  ->  this file in Blender with ROOT defined  ->  node tools/blender/finish-export.mjs scooter machines"""
 import bpy, bmesh, math, os

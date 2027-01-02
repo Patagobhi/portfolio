@@ -60,4 +60,18 @@ export const projects = [
     play: 'https://simantdev.itch.io/clueless', playLabel: 'Play on itch.io',
     color: '#8fdc4a',
   },
+  {
+    // From https://www.linkedin.com/posts/simant-pandit-634a13312_gamedevelopment-unity-indiegame-activity-7393207568191410176-dlxJ
+    id: 'lehenga-me-ak47',
+    title: 'Lehenga Me AK47',
+    kind: '2D action game for Android',
+    description: 'A top-down shooter with four levels and an endless survival mode, where enemies grow stronger and spawn faster the longer you last. Three abilities keep you alive: Shockwave Pulse stuns enemies and pushes them back, Fire Dash leaves a burning trail, and Gravity Mine pulls them in before it explodes.',
+    contribution: 'Design, coding and playtesting.',
+    technologies: ['Unity', 'C#'],
+    screenshots: [1, 2, 3, 4, 5, 6].map((n) => `/images/projects/lehenga-me-ak47-${n}.webp`),
+    video: '',
+    github: '',
+    play: 'https://drive.google.com/file/d/1m6ZJFhMEZePsuG9MMUeigmkwwo2QLEfp/view?usp=sharing', playLabel: 'Download for Android',
+    color: '#3aa0ff',
+  },
 ];

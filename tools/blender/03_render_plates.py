@@ -38,7 +38,7 @@ def entry_plates():
 
 def cabinets():
     data = json.load(open(ROOT + "/src/world/generated/machines.json", encoding="utf8")); C = Matrix.Rotation(math.pi / 2, 4, "X"); prj = bpy.data.collections["10_PORTFOLIO_OBJECTS"]
-    names = {"broadcast-404": "BROADCAST 404", "orb-of-valor": "ORB OF VALOR", "aura-maxxers": "AURA MAXXERS", "clueless": "CLUELESS"}
+    names = {"broadcast-404": "BROADCAST 404", "orb-of-valor": "ORB OF VALOR", "aura-maxxers": "AURA MAXXERS", "clueless": "CLUELESS", "lehenga-me-ak47": "LEHENGA ME AK47"}
     for k, v in data.items():
         cab = bpy.data.objects["PRJ_Cabinet_" + k]
         for i, s in enumerate(v["signs"]):
