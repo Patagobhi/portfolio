@@ -9,7 +9,7 @@ import { links } from '../data/links.js';
 import { ArrowOut, Brand, Next, Prev } from '../components/Icons.jsx';
 import { Framed } from '../components/Shapes.jsx';
 
-const external = (url) => (/^https?:/.test(url) ? { target: '_blank', rel: 'noreferrer' } : {});
+const external = (url) => (url.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noreferrer' });
 
 /** Where to find you, as a row of icons. A link that has no address yet is left out. */
 const IconRow = () => <ul className="icon-row">{links.filter((l) => l.url).map((l) => <li key={l.id}><a href={l.url} {...external(l.url)} aria-label={l.label} title={l.label}><Brand name={l.id} /></a></li>)}</ul>;

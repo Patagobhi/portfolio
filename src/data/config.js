@@ -7,7 +7,7 @@ export const GITHUB_URL = 'https://github.com/Patagobhi';
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/simant-pandit-634a13312/';
 export const YOUTUBE_URL = 'https://www.youtube.com/@SimantDevYT';
 export const EMAIL = 'simantpandit7d@gmail.com'; // plain address, no "mailto:"
-export const RESUME_URL = '';            // [YOUR RESUME URL]             or put the PDF in public/ and use '/resume.pdf'
+export const RESUME_URL = '/Simant-Pandit-Resume.pdf'; // the PDF in public/ (without the phone number: this file is public)
 
 // YouTube or Vimeo page link, or a file in public/ such as '/video/reel.mp4'.
 export const GAMEPLAY_TRAILER_URL = '';  // [YOUR GAMEPLAY TRAILER VIDEO URL]
