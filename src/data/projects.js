@@ -33,13 +33,14 @@ export const projects = [
     color: '#ffc14d',
   },
   {
+    // From https://www.roblox.com/games/134517865046979/Aura-Maxxers
     id: 'aura-maxxers',
     title: 'Aura Maxxers',
-    kind: 'Game jam collection',
-    description: 'A collection of three mini-games and side quests created during a game jam.',
-    contribution: 'Gameplay programming, as part of a game jam team.',
+    kind: 'Roblox minigame hub',
+    description: 'A minigame hub about online safety, positive connections and digital wellbeing. It has three games: Tyred Up (collaboration), Elemental Duels (positive connection) and Anti Scammer (avoiding online scams). You earn Aura Points and help build a better online community. Made for the Games 4 Change x Roblox Game Jam at IIT Delhi.',
+    contribution: 'Gameplay programming in Elemental Duels.',
     technologies: ['Roblox Studio', 'Lua'],
-    screenshots: ['/images/projects/aura-maxxers-1.webp'],
+    screenshots: ['/images/projects/aura-maxxers-2.webp', '/images/projects/aura-maxxers-3.webp'],
     video: '',
     github: '',
     play: 'https://www.roblox.com/games/134517865046979/Aura-Maxxers', playLabel: 'Play on Roblox',

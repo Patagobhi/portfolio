@@ -1,6 +1,7 @@
 // The project cabinets and the open-air systems yard. Local space: ground at y = 0, front faces +z.
 import { Kit, MAT, V } from '../lib/kit.mjs';
 import { pal } from '../../src/world/palette.js';
+import { lerp } from '../../src/world/math.js';
 
 import { stoneDisc, barrel, crate } from './props.mjs';
 
@@ -9,6 +10,11 @@ const voxels = (k, rows, s, map) => { const w = rows[0].length, h = rows.length,
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const m = cell(i, j); if (!m) continue; const [c, z, glow] = m, x0 = (i - w / 2) * s, x1 = x0 + s, y1 = (h / 2 - j) * s, y0 = y1 - s, o = { mat: MAT.smooth, glow: !!glow }, col = k.color(c, 0), f = (...p) => k.poly(p.map((v) => V(...v)), col, o);
     f([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]); if (!cell(i - 1, j)) { let e = i; while (cell(e + 1, j)) e++; const xe = x0 + (e - i + 1) * s; f([xe, y0, 0], [x0, y0, 0], [x0, y1, 0], [xe, y1, 0]); } const r = deep(i + 1, j), l = deep(i - 1, j), u = deep(i, j - 1), d = deep(i, j + 1);
     if (r < z) f([x1, y0, z], [x1, y0, r], [x1, y1, r], [x1, y1, z]); if (l < z) f([x0, y0, l], [x0, y0, z], [x0, y1, z], [x0, y1, l]); if (u < z) f([x0, y1, z], [x1, y1, z], [x1, y1, u], [x0, y1, u]); if (d < z) f([x0, y0, d], [x1, y0, d], [x1, y0, z], [x0, y0, z]); } };
+
+/** A temple roof with hollow slopes and lifted corners. y = the eaves. */
+const roof = (k, y, z, { W, D, w, d, h, lift, c, n = 8, m = 3 }) => { const edge = k.color('#5c2a20', 0), under = k.color('#2b1512', 0), cols = c.map((q) => k.color(q, 0));
+  for (let side = 0; side < 4; side++) k.at(0, y, z, (q) => { const [A, B, a, b] = side % 2 ? [D, W, d, w] : [W, D, w, d], at = (i, j, drop = 0) => { const t = j / m, s = (i / n) * 2 - 1, up = lift * Math.abs(s) ** 3 * (1 - t) ** 2; return V(s * lerp(A / 2, a / 2, t), h * t ** 1.5 + up - drop, lerp(B / 2, b / 2, t)); }, o = { mat: MAT.smooth };
+    for (let i = 0; i < n; i++) { for (let j = 0; j < m; j++) q.poly([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], cols[i % cols.length], o); q.poly([at(i, 0, 0.045), at(i + 1, 0, 0.045), at(i + 1, 0), at(i, 0)], edge, o); const p = at(i + 1, 0, 0.045), r = at(i, 0, 0.045); q.poly([p, r, V(r.x * 0.5, 0, b / 2), V(p.x * 0.5, 0, b / 2)], under, o); } }, { ry: (side * Math.PI) / 2 }); };
 
 export function machines() {
   const out = {}, S = (x) => ({ mat: MAT.smooth, bow: 0, wobble: 0.01, seg: 1, ...x });
@@ -44,11 +50,20 @@ export function machines() {
     k.lathe(0, 2.31, 0, [[0.42, 0], [0.42, 0.05], [0.33, 0.055], [0.33, 0.1], [0.2, 0.105], [0.2, 0.08], [0.001, 0.08]], { n: 26, c: dark, mat: MAT.smooth, jitter: 0, colors: [dark, '#9aa3b8', dark, '#9aa3b8', dark, '#ffb84a'] }); for (let i = 0; i < 6; i++) k.at(0, 2.38, 0, (q) => q.torus(0, 0, 0, 0.37, 0.026, { c: i % 2 ? '#2b6b4a' : '#1d4a38', axis: 'z', arc: 0.17, n: 7, k: 6 }), { ry: (i * Math.PI) / 3 });
     k.sphere(0, 2.66, 0, 0.19, { c: '#ffc95a', glow: true, n: 18, rings: 11, jitter: 0, colors: ['#a84a10', '#bd5a14', '#d06c1a', '#e07f22', '#ec932e', '#f5a83e', '#fbbc54', '#ffcf70', '#ffdf92', '#ffebb4', '#fff3cf'] }); k.torus(0, 2.66, 0, 0.27, 0.009, { c: '#ffd98a', glow: true, axis: 'z', n: 30, k: 4 }); k.light(0, 2.68, 0.3, '#ffc14d', 1.9, 3.4);
   });
-  mk('aura-maxxers', 3, (k) => { // three-headed cabinet
-    k.lathe(0, 0, -0.1, [[0.78, 0], [0.72, 0.12], [0.5, 0.5], [0.56, 0.95]], { n: 6, c: '#5b2f8f', mat: MAT.smooth }); k.lathe(0, 0.06, -0.1, [[0.8, 0], [0.8, 0.04]], { n: 6, c: pal.magenta, glow: true });
-    panel(k, 0.99, 0.28, 1.2, ['#ff58c8', '#45e6ee', '#b7ff5a']); coin(k, 0.6, 0.36, '#ff58c8');
-    [[-0.62, 1.55, 0.42], [0.62, 1.55, -0.42], [0, 2.3, 0]].forEach(([x, y, a], i) => k.at(x, y, i === 2 ? -0.12 : 0, (m) => { m.beam([0, 0, -0.42], [0, 0, 0.1], 0.94, 0.74, S({ c: ['#e0508f', '#3a8fc9', '#8a4fd0'][i], chamfer: 0.14 })); m.beam([0, 0, 0.08], [0, 0, 0.14], 0.8, 0.6, S({ c: '#1d1a3c' })); m.sign(0, 0, 0.148, 0.7, 0.5, { type: 'screen', id: 'aura-maxxers', v: i }); m.light(0, 0, 0.6, [pal.magenta, pal.cyan, '#b58bff'][i], 0.9, 3.2); for (const e of [-1, 1]) m.beam([e * 0.3, 0.36, -0.15], [e * 0.4, 0.62, -0.15], 0.07, 0.07, S({ c: pal.brass, taper: 0.3 })); }, { ry: a }));
-    k.block(0, 0.95, -0.3, 0.5, 1.2, 0.4, { c: '#46246f', mat: MAT.smooth }); k.torus(0, 1.9, -0.42, 1.22, 0.035, { c: pal.magenta, glow: true, axis: 'z', n: 40 }); k.torus(0, 1.9, -0.48, 1.38, 0.018, { c: pal.cyan, glow: true, axis: 'z', n: 40 });
+  mk('aura-maxxers', 3, (k) => { // the lobby of the game: its pagoda between cherry trees, a billboard for each minigame, and the aura behind it all
+    const wood = '#3d1d19', red = '#a83a22', frame = '#5b3f9c', shoji = (q, rows) => voxels(q, rows, 0.056, { k: ['#2a1310', 0.024], w: ['#ffd893', 0.006, 1] });
+    k.block(0, 0, -0.08, 2.5, 0.09, 1.1, { c: '#9a90b4', mat: MAT.stone }); k.block(0, 0.09, -0.12, 1.6, 0.08, 0.92, { c: '#7a3a26', mat: MAT.wood }); k.block(0, 0.17, -0.16, 1.1, 0.8, 0.66, { c: wood, mat: MAT.wood }); k.block(0, 0.97, -0.24, 1.06, 1.18, 0.5, { c: wood, mat: MAT.wood });
+    for (const e of [-1, 1]) { k.beam([e * 0.6, 0.17, 0.14], [e * 0.6, 2.16, 0.06], 0.11, 0.11, { c: red, mat: MAT.wood, seg: 1, bow: 0 }); k.at(e * 0.37, 0.56, 0.17, (q) => shoji(q, ['kkkkk', 'kwkwk', 'kwkwk', 'kkkkk', 'kwkwk', 'kwkwk', 'kkkkk', 'kwkwk', 'kwkwk', 'kkkkk'])); }
+    k.beam([0, 1.62, 0], [0, 1.62, 0.1], 0.98, 0.76, S({ c: '#22121a', chamfer: 0.14 })); k.sign(0, 1.62, 0.112, 0.86, 0.62, { type: 'screen', id: 'aura-maxxers', v: 1 }); k.light(0, 1.5, 0.9, '#ffd9a0', 1.3, 4); panel(k, 1.0, 0.3, 1.15, ['#ff7a2c', '#49c6ff', '#8be04e']); coin(k, 0.58, 0.19, '#ff7ad0');
+    k.beam([-0.74, 2.12, 0.09], [0.74, 2.12, 0.09], 0.12, 0.2, S({ c: red })); k.sign(0, 2.12, 0.156, 1.06, 0.17, { type: 'text', text: 'AURA MAXXERS', style: 'neon', color: '#ff7ad0' });
+    roof(k, 2.22, -0.16, { W: 1.84, D: 1.3, w: 0.84, d: 0.46, h: 0.26, lift: 0.15, c: ['#4b4f74', '#585d86'] }); k.block(0, 2.4, -0.18, 0.84, 0.46, 0.48, { c: wood, mat: MAT.wood }); k.at(0, 2.64, 0.06, (q) => shoji(q, ['kkkkkkkkkkkkk', 'kwkwkwkwkwkwk', 'kwkwkwkwkwkwk', 'kkkkkkkkkkkkk', 'kwkwkwkwkwkwk', 'kkkkkkkkkkkkk'])); roof(k, 2.84, -0.16, { W: 1.34, D: 0.98, w: 0.56, d: 0.06, h: 0.36, lift: 0.14, c: ['#a9adc4', '#bcc0d4'] }); k.beam([-0.33, 3.21, -0.16], [0.33, 3.21, -0.16], 0.07, 0.07, S({ c: '#6b3320' }));
+    k.at(0, 3.4, -0.14, (q) => { q.at(0, 0, -0.03, (o) => o.lathe(0, 0, 0, [[0.001, 0], [0.17, 0], [0.17, 0.045], [0.135, 0.05], [0.001, 0.05]], { n: 24, c: '#2c86e6', glow: true, jitter: 0, colors: ['#1b5cb0', '#7cc4ff', '#7cc4ff', '#2c86e6'] }), { rx: Math.PI / 2 }); voxels(q, ['....y....', '...yyy...', 'yyyyyyyyy', '.yyyyyyy.', '..yyyyy..', '.yyy.yyy.', '.yy...yy.'], 0.024, { y: ['#fff3c0', 0.035, 1] }); }); // an Aura Point
+    for (const e of [-1, 1]) {
+      k.at(e * 1.03, 0, 0.06, (q) => { for (const x of [-0.26, 0.26]) q.beam([x, 0.09, -0.02], [x, 1.42, -0.02], 0.065, 0.065, S({ c: frame })); q.beam([0, 1.58, -0.04], [0, 1.58, 0.03], 0.74, 0.56, S({ c: frame, chamfer: 0.06 })); q.beam([-0.4, 1.89, 0], [0.4, 1.89, 0], 0.11, 0.055, S({ c: '#7a5cc4' })); q.sign(0, 1.58, 0.038, 0.63, 0.455, { type: 'screen', id: 'aura-maxxers', v: e < 0 ? 0 : 2 }); q.light(0, 1.6, 0.6, e < 0 ? '#9fb8ff' : '#7dffb0', 0.8, 2.6); }, { ry: -e * 0.4 });
+      k.beam([e * 0.98, 0.09, -0.46], [e * 1.06, 2.15, -0.42], 0.13, 0.13, { c: '#7d4540', mat: MAT.wood, bow: 0.05, seg: 3, taper: 0.6 }); [[0.95, 2.26, 0.2], [1.2, 2.16, 0.18], [1.38, 2.3, 0.15], [1.12, 2.42, 0.21], [0.84, 2.46, 0.15], [1.31, 2.52, 0.15], [1.0, 2.62, 0.16], [1.17, 2.7, 0.12], [0.78, 2.2, 0.12]].forEach(([x, y, r], i) => k.sphere(e * x, y, -0.42 + ((i * 2) % 5) * 0.06, r, { c: ['#f3b3d3', '#e99bc6', '#fbd0e4', '#efa6cc'][i % 4], rings: 7, n: 9, sy: 0.86, wobble: 0.34, jitter: 0.05 })); k.light(e * 1.15, 2.3, 0.35, '#ffc4e6', 1, 2.2);
+      k.beam([e * 0.84, 2.3, 0.4], [e * 0.84, 2.12, 0.4], 0.014, 0.014, S({ c: '#2a1310' })); k.sphere(e * 0.84, 2.05, 0.4, 0.075, { c: '#ffd27a', glow: true, rings: 7, n: 12 }); k.block(e * 0.84, 2.11, 0.4, 0.07, 0.025, 0.07, S({ c: '#2a1310' })); k.light(e * 0.84, 1.9, 0.55, '#ffc46a', 0.9, 1.8);
+    }
+    k.torus(0, 1.95, -0.6, 1.3, 0.034, { c: pal.magenta, glow: true, axis: 'z', n: 44, k: 6 }); k.torus(0, 1.95, -0.64, 1.45, 0.018, { c: pal.cyan, glow: true, axis: 'z', n: 44, k: 5 });
   });
   mk('clueless', 4, (k) => { // a piece of the game's stone wall, with the mask being worn on top and the two others waiting at the sides
     k.block(0, 0, -0.08, 1.5, 0.14, 1.06, { c: '#6f7a24', mat: MAT.smooth, wobble: 0.02 }); for (let i = 0; i < 10; i++) { const x = -0.7 + (i % 5) * 0.28, z = i < 5 ? 0.42 : 0.16; k.poly([V(x, 0.146, z), V(x + 0.28, 0.146, z), V(x + 0.28, 0.146, z - 0.26), V(x, 0.146, z - 0.26)], k.color(i % 2 ? '#95a636' : '#76852a', 0), { mat: MAT.smooth }); }

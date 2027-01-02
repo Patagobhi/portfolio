@@ -66,6 +66,32 @@ const WORLDS = [
   },
 ];
 
+// Aura Maxxers: a blocky player, and its three minigames after the billboards and the dojo of the game.
+const player = (g, x, y, shirt, legs, walk = 0, arm = 0) => { bar(g, '#f2c79a', x + 3, y, 7, 7); bar(g, '#2b1a14', x + 3, y - 1, 7, 2); bar(g, shirt, x + 2, y + 7, 9, 9); bar(g, '#f2c79a', arm > 0 ? x + 10 : x - 1, y + 8, arm ? 7 : 3, arm ? 3 : 8); if (arm < 0) bar(g, '#f2c79a', x - 5, y + 8, 7, 3); bar(g, legs, x + 2 - walk, y + 16, 4, 7); bar(g, legs, x + 7 + walk, y + 16, 4, 7); };
+const caption = (g, t, c, s) => { bar(g, 'rgba(12,8,24,.82)', 0, 92, W, 24); label(g, t, 109, c, s); }, disc = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+const MINIGAMES = [
+  (g, t) => { // Tyred Up: two players roll the missing wheel to the jeep
+    sky(g, '#1b2a6b', '#6f8fd8', 78); for (let i = 0; i < 26; i++) bar(g, '#dfe8ff', (i * 47) % W, (i * 29) % 50, 1, 1); g.fillStyle = '#8fa4d6'; g.beginPath(); g.moveTo(0, 78); g.lineTo(34, 44); g.lineTo(70, 78); g.fill(); bar(g, '#c9d6f2', 0, 77, W, 20);
+    const u = (t % 5) / 5, on = u > 0.68, x = Math.min(96, 4 + u * 136), y = 74, lift = on ? Math.abs(Math.sin((u - 0.68) * 30)) * 4 * (1 - u) * 3 : 0, j = on ? -lift : 4 - 4 * Math.min(1, u * 1.4) + 2;
+    g.save(); g.translate(0, j); bar(g, '#eef1fa', 86, 50, 56, 17); bar(g, '#eef1fa', 98, 35, 34, 16); bar(g, '#16203f', 101, 38, 13, 11); bar(g, '#16203f', 117, 38, 12, 11); bar(g, '#2c3358', 84, 64, 60, 4); bar(g, '#ffd76a', 86, 53, 3, 5); g.restore();
+    const wheel = (wx, wy, a) => { disc(g, '#14141f', wx, wy, 9); disc(g, '#9aa2bd', wx, wy, 4); g.strokeStyle = '#4b5068'; g.lineWidth = 2; g.beginPath(); g.moveTo(wx + Math.cos(a) * 8, wy + Math.sin(a) * 8); g.lineTo(wx - Math.cos(a) * 8, wy - Math.sin(a) * 8); g.stroke(); }; wheel(131, y, 0.6); wheel(x, y, on ? 0.6 : x * 0.14);
+    const k = on ? 0 : Math.sin(t * 12) * 2, hop = on ? Math.abs(Math.sin(t * 8)) * 5 : 0; player(g, x - 27, 60 - hop, '#e8863a', '#3f8f46', k, on ? 0 : 1); player(g, x - 42, 60 - (on ? 5 - hop : 0), '#3a8fe0', '#39415e', -k, on ? 0 : 1); caption(g, 'Tyred Up', '#ffd76a', 21);
+  },
+  (g, t) => { // Elemental Duels: the dojo, its two pads and the two health bars
+    bar(g, '#17110f', 0, 0, W, 62); for (const x of [12, 60, 108]) { bar(g, '#e8e4d8', x, 20, 40, 36); for (let i = 0; i <= 5; i++) bar(g, '#1c1512', x + i * 8 - 1, 20, 2, 36); for (let i = 0; i <= 4; i++) bar(g, '#1c1512', x, 19 + i * 9, 40, 2); } for (const x of [0, 53, 101, 153]) bar(g, '#a3421f', x, 12, 7, 50); bar(g, '#7c3319', 0, 11, W, 6); for (const x of [56, 104]) disc(g, '#ffdf9a', x, 22, 3.5);
+    const mat = g.createLinearGradient(0, 60, 0, 94); mat.addColorStop(0, '#c8863c'); mat.addColorStop(1, '#8a4a1e'); g.fillStyle = mat; g.fillRect(0, 60, W, 34); g.strokeStyle = 'rgba(70,30,8,.45)'; g.lineWidth = 1; g.beginPath(); for (let i = -7; i <= 7; i++) { g.moveTo(80 + i * 9, 60); g.lineTo(80 + i * 22, 94); } g.stroke(); bar(g, '#e0433f', 20, 84, 30, 5); bar(g, '#3f63e8', 110, 84, 30, 5);
+    const n = Math.floor(t / 2.6) % 2, u = (t % 2.6) / 2.6, [a, b] = [['#ff7a2c', '#49c6ff'], ['#8be04e', '#ffe14d']][n], go = Math.min(1, Math.max(0, (u - 0.22) / 0.33)), cast = u > 0.12 && u < 0.5, bob = Math.sin(t * 5); player(g, 28, 61 + bob, '#d8443f', '#2b2f45', 0, cast ? 1 : 0); player(g, 119, 61 - bob, '#3f6be8', '#2b2f45', 0, cast ? -1 : 0);
+    if (u > 0.12 && go < 1) for (const [c, x] of [[a, 48 + go * 26], [b, 112 - go * 26]]) { const r = 3 + Math.min(1, (u - 0.12) * 9) * 4; g.globalAlpha = 0.35; disc(g, c, x, 71, r + 4); g.globalAlpha = 1; disc(g, c, x, 71, r); disc(g, '#fffbe8', x, 71, r * 0.45); }
+    if (go === 1) { const k = (u - 0.55) / 0.45; g.globalAlpha = 1 - k; for (let i = 0; i < 12; i++) { const w = i * 0.524, r = 5 + k * 30; disc(g, i % 2 ? a : b, 80 + Math.cos(w) * r, 68 + Math.sin(w) * r * 0.7, 3.4 - k * 2); } disc(g, '#fff7dc', 80, 69, 9 * (1 - k)); g.globalAlpha = 1; }
+    for (const [x, c, w] of [[8, '#f0303a', 34 - n * 8], [110, '#2c46f0', 30 - n * 5]]) { bar(g, '#ffffff', x, 3, 42, 6); bar(g, '#1a1420', x + 1, 4, 40, 4); bar(g, c, x + 1, 4, w, 4); } caption(g, 'Elemental Duels', '#ffc98a', 18);
+  },
+  (g, t) => { // Anti Scammer: a message drops in, and the player blocks it
+    bar(g, '#050d10', 0, 0, W, H); g.strokeStyle = '#1f9a55'; g.lineWidth = 1.5; g.beginPath(); for (let i = -8; i <= 8; i++) { g.moveTo(80 + i * 6, 46); g.lineTo(80 + i * 30, 94); } for (let i = 0; i < 6; i++) { const y = 46 + 48 * ((i + (t * 0.7) % 1) / 6) ** 2; g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+    const u = (t % 4) / 4, y = Math.min(12, -26 + u * 190), no = u > 0.45; bar(g, no ? '#4a1622' : '#f4f1ff', 34, y, 92, 24); bar(g, no ? '#4a1622' : '#f4f1ff', 72, y + 24, 8, 5); g.font = `700 13px ${SANS}`; g.textAlign = 'center'; g.fillStyle = no ? '#ff8a94' : '#2a1f4a'; g.fillText(no ? 'Scam blocked' : 'Free prize!!', 80, y + 17);
+    if (no) { g.strokeStyle = '#ff3b4e'; g.lineWidth = 3; const k = Math.min(1, (u - 0.45) * 12); g.beginPath(); g.moveTo(36, y + 2); g.lineTo(36 + 88 * k, y + 2 + 20 * k); g.stroke(); disc(g, `rgba(70,255,150,${0.28 * (1 - u)})`, 80, 72, 16 + (u - 0.45) * 60); } player(g, 73, 66, '#8a5cf0', '#1d2238', 0, no && u < 0.7 ? 1 : 0); caption(g, 'Anti Scammer', '#7dffb0', 20);
+  },
+];
+
 const art = {
   welcome(g, t) {
     sky(g, '#0a2e44', '#0d4a55'); for (let y = 0; y < H; y += 8) bar(g, 'rgba(95,224,196,.06)', 0, y, W, 1);
@@ -94,11 +120,7 @@ const art = {
     bar(g, '#3b2413', 8, 6, 46, 7); bar(g, '#2f9c3a', 12, 8, 40, 3); g.fillStyle = '#efe3c2'; g.beginPath(); g.arc(9, 9.5, 5, 0, 7); g.fill(); // the health bar of the game
     bar(g, 'rgba(10,9,20,.8)', 0, 91, W, 25); label(g, title('orb-of-valor'), 109, '#ffd27a', 20); const flash = Math.max(0, 1 - Math.min(u, 1 - u) * 14); if (flash) { g.globalAlpha = flash; bar(g, '#fff0c4', 0, 0, W, 91); g.globalAlpha = 1; }
   },
-  'aura-maxxers'(g, t, v) {
-    if (v === 0) { bar(g, '#2a0f45', 0, 0, W, H); for (let i = 0; i < 9; i++) { const r = ((t * 22 + i * 14) % 126); g.strokeStyle = `hsla(${310 + i * 9},95%,65%,${1 - r / 126})`; g.lineWidth = 3; g.beginPath(); g.arc(80, 60, r, 0, 7); g.stroke(); } bar(g, '#fff0dc', 75, 45, 10, 10); bar(g, '#ff58c8', 72, 56, 16, 18); label(g, 'Aura', 104, '#ffd0f2', 24); }
-    else if (v === 1) { bar(g, '#0b2f52', 0, 0, W, H); for (let i = 0; i < 6; i++) { const x = (i * 41 + t * 34) % 190 - 15; bar(g, ['#45e6ee', '#ffc46b', '#ff7a5a'][i % 3], x, 20 + ((i * 17) % 50) + Math.sin(t * 3 + i) * 6, 13, 13); } bar(g, '#e8fbff', 80 + Math.sin(t * 1.7) * 52, 86, 24, 5); label(g, '×3', 74, '#c9fbff', 30); }
-    else { sky(g, '#3a1a6b', '#e0508f'); const p = Math.floor(t * 6) % 10; for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) bar(g, (i + j + p) % 5 ? 'rgba(255,240,220,.16)' : '#b7ff5a', 8 + i * 15, 14 + j * 15, 11, 11); label(g, 'Maxxers', 92, '#fff0dc', 27); }
-  },
+  'aura-maxxers'(g, t, v) { MINIGAMES[v](g, t); }, // one screen for each of its minigames
   clueless(g, t) { // he walks the grid: a new mask goes on, the old one stays where he stood
     g.drawImage(level ??= clueLevel(), 0, 0); const T = 16, s = Math.min(t % 6.5, 4.6) * 2.5, i = Math.min(STEPS.length - 2, Math.floor(s)), k = Math.min(1, (s - i) * 1.6), [c0, r0] = STEPS[i], [c1, r1] = STEPS[i + 1], at = (c, r) => [c * T, r * T + 20];
     const worn = s < 3 ? null : s < 7 ? 'skull' : 'goggles', put = (id, c, r) => pic(g, MASKS[id], at(c, r)[0] + 2, at(c, r)[1] + 3 + Math.sin(t * 4) * 1.2);
