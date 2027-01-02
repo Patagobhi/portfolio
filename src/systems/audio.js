@@ -40,11 +40,11 @@ function startAmbience() {
 
 // ---- the music ----
 export const useMusic = create(() => 'idle'); // idle -> playing -> done
-let song = null, songGain = null, stopping = 0;
+let song = null, songGain = null, stopping = 0, film = null; // film: the last video somebody started
 const ramp = (param, to, s) => { const t = ctx.currentTime; param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.linearRampToValueAtTime(to, t + s); };
 const loud = () => settings().music * (useStore.getState().panel?.type === 'reel' ? 0.15 : 1);
 function playSong(fade) {
-  if (!ctx || useMusic.getState() === 'done' || !useStore.getState().sound || document.hidden || !['entering', 'world'].includes(useStore.getState().phase)) return; clearTimeout(stopping);
+  if (!ctx || film?.paused === false || useMusic.getState() === 'done' || !useStore.getState().sound || document.hidden || !['entering', 'world'].includes(useStore.getState().phase)) return; clearTimeout(stopping);
   if (!song) {
     song = new Audio(); song.preload = 'auto'; song.loop = false; song.src = asset(`/audio/lanterns-at-dusk.${song.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3'}`);
     songGain = ctx.createGain(); songGain.gain.value = 0; ctx.createMediaElementSource(song).connect(songGain).connect(master); song.addEventListener('ended', () => useMusic.setState('done', true)); song.addEventListener('error', () => useMusic.setState('done', true)); // without the file the world still has its wind and water
@@ -52,6 +52,8 @@ function playSong(fade) {
   song.play().then(() => { useMusic.setState('playing', true); ramp(songGain.gain, loud(), fade); }).catch(() => { /* the browser wants another gesture; the next one tries again */ });
 }
 function hushSong(fade, after) { clearTimeout(stopping); if (!song) return; ramp(songGain.gain, 0, fade); stopping = setTimeout(() => { song.pause(); after?.(); }, fade * 1000 + 60); }
+// The music waits while a video plays. Its stop is heard on the video itself: closing the card takes it off the page, and then nothing reaches the document.
+document.addEventListener('play', (e) => { film = e.target; hushSong(0.5); film.addEventListener('pause', () => playSong(1.5), { once: true }); }, true);
 
 /** First gesture: build the graph. Later calls only bring it back. */
 function wake() {
