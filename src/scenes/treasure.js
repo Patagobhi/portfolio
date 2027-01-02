@@ -7,7 +7,7 @@ import { surfaceArray } from './surface.js';
 const time = { value: 0 }, tiles = { value: null }; let sheet = null, asked = null;
 export const flow = (t) => { time.value = t; };
 /** Both pictures, once. The small surface sheet is enough here: nothing on this screen is larger than a hand. */
-export const loadTreasure = () => (asked ??= Promise.all([surfaceArray(true).then((t) => { t.anisotropy = 4; tiles.value = t; }), new TextureLoader().loadAsync(asset('/textures/prints.webp')).then((t) => { t.colorSpace = SRGBColorSpace; t.flipY = false; t.anisotropy = 4; sheet = t; })]));
+export const loadTreasure = () => (asked ??= Promise.all([surfaceArray().then((t) => { t.anisotropy = 4; tiles.value = t; }), new TextureLoader().loadAsync(asset('/textures/prints.webp')).then((t) => { t.colorSpace = SRGBColorSpace; t.flipY = false; t.anisotropy = 4; sheet = t; })]));
 export const dropTreasure = () => { tiles.value?.dispose(); sheet?.dispose(); tiles.value = sheet = asked = null; };
 
 const HEAD_V = 'attribute vec4 _light; varying float vId; varying vec2 vUvM;\n', BODY_V = '\nvId = _light.a; vUvM = vec2(uv.x, 1. - uv.y) * 64. - 16.;';

@@ -12,13 +12,13 @@ import Tower from './Tower.jsx';
 import Workshop, { WorkshopPanes } from './Workshop.jsx';
 import { places, machines } from '../world/generated/index.js';
 
-let solid, glow;
-export const mats = () => { solid ??= solidMaterial(); glow ??= glowMaterial(); return { solid, glow }; };
+let solid, room, glow;
+export const mats = () => { solid ??= solidMaterial(); room ??= solidMaterial({ indoor: true }); glow ??= glowMaterial(); return { solid, room, glow }; };
 
-/** Give a loaded model our materials. */
-export function dress(object, { cast = true } = {}) {
+/** Give a loaded model our materials. indoor: it stands in a room. */
+export function dress(object, { cast = true, indoor = false } = {}) {
   const m = mats();
-  object.traverse((o) => { if (o.isMesh) { const isGlow = o.material.name === 'glow' || o.material === m.glow; o.material = isGlow ? m.glow : m.solid; o.castShadow = cast && !isGlow; o.receiveShadow = !isGlow; } });
+  object.traverse((o) => { if (o.isMesh) { const isGlow = o.material.name === 'glow' || o.material === m.glow; o.material = isGlow ? m.glow : indoor ? m.room : m.solid; o.castShadow = cast && !isGlow; o.receiveShadow = !isGlow; } });
   return object;
 }
 
@@ -46,7 +46,7 @@ export function Signs({ list }) {
 export default function Place({ id, small }) {
   const l = byId[id], c = Math.cos(l.yaw), s = Math.sin(l.yaw), inside = useRef(), outer = useRef(), indoor = !!places[id].anchors.room, state = useRooms((r) => r[id]), here = !(id in LATER) || state === 'in' || state === 'ready', own = id === 'studio'; // the shell of the studio has its walls inside; what comes late is the furniture
   const { object, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: dress(model(id, id)), out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
-  const room = useMemo(() => (indoor && (here || own) && id !== 'tower' ? dress(model(own ? id : LATER[id] ?? id, `${id}In`)) : null), [id, indoor, here, own]);
+  const room = useMemo(() => (indoor && (here || own) && id !== 'tower' ? dress(model(own ? id : LATER[id] ?? id, `${id}In`), { indoor: true }) : null), [id, indoor, here, own]);
   useEffect(() => watch(id, outer.current, inside.current), [id]);
   return (
     <group name={`place-${id}`} ref={outer} position={[l.x, l.y, l.z]} rotation-y={l.yaw}>
@@ -59,7 +59,7 @@ export default function Place({ id, small }) {
 }
 
 export function Machines() {
-  const items = useMemo(() => Object.keys(machines).map((id) => ({ id, a: places.arcade.anchors[`machine:${id}`], object: dress(model('machines', id)) })), []);
+  const items = useMemo(() => Object.keys(machines).map((id) => ({ id, a: places.arcade.anchors[`machine:${id}`], object: dress(model('machines', id), { indoor: true }) })), []);
   const ref = useRef(); useEffect(() => watch('machines', null, ref.current, 'arcade'), []);
   return <group ref={ref}>{items.map(({ id, a, object }) => <group key={id} position={a.p} rotation-y={a.yaw}><primitive object={object} /><Signs list={machines[id].signs} /></group>)}</group>;
 }

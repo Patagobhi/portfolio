@@ -3,7 +3,10 @@ import { Matrix4, Vector3, Color, Euler, Quaternion } from 'three';
 import { rng, noise3, fbm3, lerp, clamp } from '../../src/world/math.js';
 import { pal } from '../../src/world/palette.js';
 
-export const MAT = { stone: 0, wood: 0.25, slate: 0.5, leaf: 0.75, smooth: 1 };
+/** Material numbers, in sixteenths. Which painted surface each one wears: LAYER in src/scenes/materials.js. */
+export const MAT = { stone: 0, rock: 1 / 16, marble: 2 / 16, gravel: 3 / 16, wood: 0.25, slate: 0.5, cloth: 10 / 16, leaf: 0.75, metal: 14 / 16, smooth: 1 };
+/** These colours are metal wherever they are used on something smooth or unspecified. */
+const METALS = new Set([pal.brass, pal.iron, '#c9813f', '#e8a23c', '#2c2b45']);
 const V = (x, y, z) => new Vector3(x, y, z);
 const _c = new Color(), _hsl = {}, S1 = { mat: MAT.smooth, bow: 0, seg: 1, wobble: 0.01 };
 
@@ -36,12 +39,12 @@ export class Kit {
       _c.getHSL(_hsl);
       _c.setHSL(_hsl.h + (this.r() - 0.5) * jitter * 0.5, clamp(_hsl.s * (1 + (this.r() - 0.5) * jitter * 2)), clamp(_hsl.l * (1 + (this.r() - 0.5) * jitter * 4)));
     }
-    return [_c.r, _c.g, _c.b];
+    const out = [_c.r, _c.g, _c.b]; if (!this.own && METALS.has(c)) out.metal = true; return out;
   }
 
   /** Flat polygon (fan) with an optional explicit normal per vertex. */
   poly(pts, col, { mat = MAT.wood, uv = null, normals = null, glow = false, shade = null } = {}) {
-    const B = glow ? this.glow : this.solid;
+    const B = glow ? this.glow : this.solid; if (col.metal && !glow && (mat === MAT.smooth || mat === MAT.wood)) mat = MAT.metal;
     const w = pts.map((p) => p.clone().applyMatrix4(this.m));
     let N = null;
     if (!normals) {
@@ -56,7 +59,7 @@ export class Kit {
     const nn = normals?.map((n) => n.clone().transformDirection(this.m));
     if (!uv) {
       const e1 = pts[1].clone().sub(pts[0]), nl = V(0, 0, 0); for (let i = 2; i < pts.length; i++) nl.add(e1.clone().cross(pts[i].clone().sub(pts[0])));
-      const ax = Math.abs(nl.x), ay = Math.abs(nl.y), az = Math.abs(nl.z), o = mat === MAT.stone ? [this.r() * 4, this.r() * 4] : [0, 0]; // every stone its own piece of the picture
+      const ax = Math.abs(nl.x), ay = Math.abs(nl.y), az = Math.abs(nl.z), o = mat === MAT.stone || (mat === MAT.marble && !this.own) ? [this.r() * 4, this.r() * 4] : [0, 0]; // every stone its own piece of the picture
       uv = pts.map((p) => (ay >= ax && ay >= az ? [p.x + o[0], p.z + o[1]] : ax > az ? [p.z + o[0], p.y + o[1]] : [p.x + o[0], p.y + o[1]]));
     }
     const put = (i) => {
@@ -115,7 +118,7 @@ export class Kit {
       }
     }
     if (caps) {
-      const cc = endColor ? this.color(endColor, jitter) : mat === MAT.wood ? col.map((v) => Math.min(1, v * 1.35 + 0.02)) : col;
+      const cc = endColor ? this.color(endColor, jitter) : mat === MAT.wood && !col.metal ? col.map((v) => Math.min(1, v * 1.35 + 0.02)) : col;
       const F = rings[0][0], L = rings[rings.length - 1][0];
       this.poly([...F].reverse(), cc, { mat: MAT.smooth, glow });
       this.poly(L, cc, { mat: MAT.smooth, glow });
@@ -305,7 +308,7 @@ export class Kit {
     return this;
   }
   /** Something stuffed: a box with the air of a cushion. Centred on (x, y, z). `soft` 0.3 is firm, 0.8 is a pillow. */
-  cushion(x, y, z, w, h, d, { c = pal.cloth, soft = 0.45, n = 20, rings = 10, piping = null, jitter = 0.02, mat = MAT.smooth } = {}) {
+  cushion(x, y, z, w, h, d, { c = pal.cloth, soft = 0.45, n = 20, rings = 10, piping = null, jitter = 0.02, mat = this.own ? MAT.smooth : MAT.cloth } = {}) {
     const p = (v, e) => Math.sign(v) * Math.abs(v) ** e, col = this.color(c, jitter), f = 2 - soft;
     const pt = (i, j) => { const u = (i / n) * 6.28318, t = (j / rings - 0.5) * 3.14159, ct = Math.cos(t), st = Math.sin(t), cu = Math.cos(u), su = Math.sin(u); return [V(x + (w / 2) * p(ct, soft) * p(cu, soft), y + (h / 2) * p(st, soft), z + (d / 2) * p(ct, soft) * p(su, soft)), V((p(ct, f) * p(cu, f)) / w, p(st, f) / h, (p(ct, f) * p(su, f)) / d).normalize()]; };
     for (let j = 0; j < rings; j++) for (let i = 0; i < n; i++) { const q = [pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)]; this.poly(q.map((e) => e[0]), col, { mat, normals: q.map((e) => e[1]) }); }
@@ -365,7 +368,7 @@ export class Kit {
       out.copy(base).lerp(lite, clamp(n.y * 0.5 + 0.25 + 0.4 * noise3(cx * 0.9, cy * 2.2, cz * 0.9))).lerp(dark, clamp(-n.y * 0.7));
       const m = n.y + 0.35 * noise3(cx * 1.4 + 7, cy, cz * 1.4) > 1.25 - moss ? 1 : 0;
       if (m) out.copy(ms).multiplyScalar(0.85 + 0.35 * r());
-      this.poly([A, B, D], [out.r, out.g, out.b], { mat: m ? MAT.leaf : MAT.stone, uv: [A, B, D].map((p) => [p.x + p.z * 0.6, p.y]) });
+      this.poly([A, B, D], [out.r, out.g, out.b], { mat: m ? MAT.leaf : MAT.rock, uv: [A, B, D].map((p) => [p.x + p.z * 0.6, p.y]) });
     }
     return this;
   }

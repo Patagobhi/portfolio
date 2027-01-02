@@ -17,6 +17,7 @@ const vault = (r) => 3.94 + ((R0 - r) / (R0 - EYE)) * 0.8; // height of the ceil
 
 /** A kit whose beams are of one material all the way through: the cut ends of an oak board are oak. */
 class Room extends Kit {
+  own = true; // its materials are its own (T), so no colour stands for metal here
   poly(pts, col, o = {}) { return super.poly(pts, col, this.as != null ? { ...o, mat: this.as } : o); }
   beam(a, b, w, h, o = {}) { const was = this.as; if (OWN.has(o.mat)) this.as = o.mat; super.beam(a, b, w, h, { bow: 0, wobble: 0.008, seg: 1, jitter: 0.02, chamfer: 0.12, ...o }); this.as = was; return this; }
 }

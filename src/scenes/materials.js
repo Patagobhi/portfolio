@@ -16,7 +16,7 @@ export const shared = {
   uFocus: { value: 0 }, // distance from camera to character; foliage inside it dissolves so he is never hidden
 };
 
-/** 256px tiling texture: R wood grain, G stone mottling, B brush strokes. Generated once, ~15 ms. */
+/** 256px tiling texture: R wood grain, G stone mottling, B brush strokes, A the same mottling five times finer. Generated once, ~20 ms. */
 export function makeDetail() {
   const S = 256, data = new Uint8Array(S * S * 4);
   const tile = (x, y, f, z) => { // blend four shifted copies so the edges meet
@@ -28,7 +28,7 @@ export function makeDetail() {
     const grain = Math.sin((y / S) * Math.PI * 2 * 13 + warp * 5) * 0.5 + tile(x, y, 46, 9) * 0.5;
     const mott = tile(x, y, 7, 3) * 0.6 + tile(x, y, 19, 5) * 0.4 + tile(x, y, 44, 6) * 0.25;
     const brush = tile(x * 0.999, y, 11, 21) * 0.5 + Math.sin((x / S) * Math.PI * 2 * 9 + warp * 6) * 0.28;
-    data[i] = 128 + grain * 105; data[i + 1] = 128 + mott * 130; data[i + 2] = 128 + brush * 120; data[i + 3] = 255;
+    data[i] = 128 + grain * 105; data[i + 1] = 128 + mott * 130; data[i + 2] = 128 + brush * 120; data[i + 3] = 128 + (tile(x, y, 35, 13) * 0.6 + tile(x, y, 61, 14) * 0.3) * 130;
   }
   const t = new DataTexture(data, S, S, RGBAFormat);
   t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
@@ -58,43 +58,44 @@ const partF = (near, lo = .5, hi = 1.1) => `
         float vz = max(vViewPosition.z, .01), off = length(vViewPosition.xy) / vz, reach = mix(uFocus - .5, 1.4, smoothstep(${lo.toFixed(2)}, ${hi.toFixed(2)}, off));
         if (smoothstep(reach - .9, reach + .5, vz) < ign) discard; // nothing that grows may stand between the camera and him` : ''}`;
 
-const parsV = `attribute vec4 _light; varying vec4 vBaked; varying vec2 vDet; varying vec3 vWN; varying vec3 vWP; uniform float uTime;\n`;
-const parsF = `varying vec4 vBaked; varying vec2 vDet; varying vec3 vWN; varying vec3 vWP; uniform mediump sampler2DArray uSurf; uniform sampler2D uDetail; uniform float uLamp; uniform float uTime; uniform float uRim; uniform vec4 uRoom;
-  // id (sixteenths) -> layer, metres per tile, relief, metal
-  void surface(float id, vec2 uv, out vec4 s, out float relief, out float metal) {
-    float k = floor(id * 16. + .5); metal = 0.;
-    if (k < 2.) { s = texture(uSurf, vec3(uv * .5, 0.)); relief = 1.; }
-    else if (k < 4.5) { s = texture(uSurf, vec3(uv * vec2(.5, 1.), 1.)); relief = .9; }
-    else if (k < 6.5) { s = texture(uSurf, vec3(uv, 2.)); relief = 1.; }
-    else if (k < 9.5) { s = texture(uSurf, vec3(uv, 3.)); relief = .9; }
-    else if (k < 11.) { s = texture(uSurf, vec3(uv * 2., 4.)); relief = .8; }
-    else if (k < 13.) { s = vec4(.5, .5, .5, .82); relief = 0.; }
-    else if (k < 15.) { s = texture(uSurf, vec3(uv, 6.)); relief = .8; metal = .75; }
-    else { s = texture(uSurf, vec3(uv, 5.)); relief = .7; }
-  }
-  vec3 skyIn(vec3 d) { float w = pow(max(dot(d, vec3(${GLOW.x.toFixed(3)}, ${GLOW.y.toFixed(3)}, ${GLOW.z.toFixed(3)})), 0.), 6.); return mix(mix(vec3(.10, .09, .20), vec3(.42, .25, .55), smoothstep(-.25, .15, d.y)), vec3(.16, .13, .42), smoothstep(.1, .8, d.y)) + w * vec3(1.5, .72, .34); }\n`;
+// The painted materials (tools/blender/34_world_surfaces.py): stone, wood, bark, slate, cloth, paint, iron, earth, brass, cliff rock, gravel, marble.
+// Which one a triangle wears follows from its material number in sixteenths; the numbers are in tools/lib/kit.mjs. The choice is made per vertex, so a pixel only has to look it up.
+const parsV = `attribute vec4 _light; varying vec4 vBaked; varying vec4 vTile; varying vec3 vWN; varying vec3 vWP; uniform float uTime;
+  const int LAYER[17] = int[17](0, 9, 11, 10, 1, 2, 2, 8, 3, 3, 4, 7, -1, -1, 6, 5, 5);
+  const vec2 TILES[12] = vec2[12](vec2(.5), vec2(.5, 1.), vec2(1.), vec2(1.), vec2(2.), vec2(1.), vec2(1.), vec2(.5), vec2(1.), vec2(.3), vec2(.5), vec2(.833)); // per metre
+  vec4 tileOf(float k, vec2 metres, vec3 paint) {
+    int lay = LAYER[int(min(k, 16.))]; if (lay == 6 && paint.r > paint.b * 1.25) lay = 8; // warm metal is brass, cold metal is iron
+    return vec4(metres * TILES[max(lay, 0)], float(lay), k);
+  }\n`;
+const parsF = `varying vec4 vBaked; varying vec4 vTile; varying vec3 vWN; varying vec3 vWP; uniform mediump sampler2DArray uSkin; uniform mediump sampler2DArray uLean; uniform sampler2D uDetail; uniform float uLamp; uniform float uTime; uniform float uRim; uniform vec4 uRoom;
+  vec3 skyIn(vec3 d) { float w = pow(max(dot(d, vec3(${GLOW.x.toFixed(3)}, ${GLOW.y.toFixed(3)}, ${GLOW.z.toFixed(3)})), 0.), 6.); return mix(mix(vec3(.10, .09, .20), vec3(.42, .25, .55), smoothstep(-.25, .15, d.y)), vec3(.16, .13, .42), smoothstep(.1, .8, d.y)) + w * vec3(1.5, .72, .34); }
+  // A room at dusk as a smooth thing in it sees it: boards below, a dim vault above, warm walls with four lit windows, all brighter the more lamplight falls on the spot
+  vec3 hallIn(vec3 d, float lamp, float rough) {
+    vec3 c = mix(mix(vec3(.15, .08, .055), vec3(.30, .165, .135), smoothstep(-.35, .15, d.y)), vec3(.10, .075, .15), smoothstep(.45, .95, d.y)); float a = 2. * abs(d.x * d.z) / (dot(d.xz, d.xz) + .001), s = .04 + rough * .6;
+    return (c + vec3(2.3, 1.25, .62) * smoothstep(.72 - s, .72 + s, a) * smoothstep(-s, s, d.y) * smoothstep(.62 + s, .62 - s, d.y) * (1. - rough * .7)) * (.35 + 1.5 * min(lamp, 1.6)); }\n`;
 // The slope picture leans the surface. The frame comes from how the picture lies on the screen, so no tangents have to be stored.
-export const reliefF = `
+export const reliefF = (at = 'vDet') => `
         if (relief > 0.) {
-          vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 u0 = dFdx(vDet), u1 = dFdy(vDet);
+          vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 u0 = dFdx(${at}), u1 = dFdy(${at});
           vec3 N0 = normal, c1 = cross(q1, N0), c0 = cross(N0, q0), T = c1 * u0.x + c0 * u1.x, B_ = c1 * u0.y + c0 * u1.y; float dt = max(dot(T, T), dot(B_, B_)), sc = dt == 0. ? 0. : inversesqrt(dt);
           vec2 sl = (srf.rg - .5) * 2. * relief; normal = normalize(N0 * sqrt(max(.04, 1. - dot(sl, sl))) + (T * sl.x + B_ * sl.y) * sc * faceDirection);
         }`;
 
 /**
  * The surface used by all architecture, props, rocks and bark.
- * Vertex colour: rgb = sqrt(albedo), a = ambient occlusion. _light: rgb = sqrt(lamp / 4), a = material number (see surface()). uv: metres, packed.
+ * Vertex colour: rgb = sqrt(albedo), a = ambient occlusion. _light: rgb = sqrt(lamp / 4), a = material number (see LAYER). uv: metres, packed.
+ * rock: what is stone is a cliff, not masonry. indoor: smooth things mirror a lit room, not the sky.
  * room: 'map' (light from the two pictures in `light`, on their own uv set) or 'vertex' (light in _light: a also holds the sunlight). See room.js.
  */
-export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = null, fill = 0, fade = null, lying = false, room = null, light = null } = {}) {
+export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = null, fill = 0, fade = null, lying = false, rock = false, indoor = false, room = null, light = null } = {}) {
   const pbr = look.pbr, grow = !!fade, opts = { vertexColors: true, side: doubleSide ? DoubleSide : FrontSide };
   const m = pbr ? new MeshStandardMaterial({ ...opts, roughness: 1, metalness: 0 }) : new MeshLambertMaterial(opts);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: shared.uTime, uLamp: shared.uLamp, uDetail: shared.uDetail, uSurf: textures.surfaces, uRim: { value: rim }, uFocus: shared.uFocus, uRoom: shared.uRoom, uFade: { value: fade }, uPlayer: shared.uPlayer, uBaked: { value: light?.[0] }, uSunny: { value: light?.[1] } });
+    Object.assign(s.uniforms, { uTime: shared.uTime, uLamp: shared.uLamp, uDetail: shared.uDetail, uSkin: textures.skin, uLean: textures.lean, uRim: { value: rim }, uFocus: shared.uFocus, uRoom: shared.uRoom, uFade: { value: fade }, uPlayer: shared.uPlayer, uBaked: { value: light?.[0] }, uSunny: { value: light?.[1] } });
     s.vertexShader = (grow ? 'uniform vec4 uFade; varying vec2 vPart;\n' : '') + (room === 'map' ? 'attribute vec2 uv1; varying vec2 vLm;\n' : '') + parsV + s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${grow ? rootV(sway) : ''}${room === 'map' ? 'vLm = uv1;' : ''}
-        vBaked = _light; vDet = uv * 64. - 16.;`)
+        vBaked = _light; vTile = tileOf(${room ? 'floor(_light.a * 17. + .03)' : rock ? 'max(1., floor(_light.a * 16. + .5))' : 'floor(_light.a * 16. + .5)'}, uv * 64. - 16., color.rgb);`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wp0 = vec4(transformed, 1.); vec3 wn0 = objectNormal;
         #ifdef USE_INSTANCING
@@ -103,33 +104,36 @@ export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = 
         vWP = (modelMatrix * wp0).xyz; vWN = normalize(mat3(modelMatrix) * wn0);`);
     s.fragmentShader = (grow ? 'varying vec2 vPart; uniform float uFocus;\n' : '') + (room ? `varying vec2 vLm; uniform sampler2D uBaked; uniform sampler2D uSunny; uniform vec3 uPlayer;${roomGLSL}` : '') + parsF + s.fragmentShader
       .replace('#include <color_fragment>', `${grow ? partF(!lying, .14, .36) : ''}
-        ${room ? 'float mq = vBaked.a * 17. + .03, mid = floor(mq) / 16.;' : 'float mid = vBaked.a;'} vec4 srf; float relief, metal; surface(mid, vDet, srf, relief, metal);
-        vec3 alb = vColor.rgb * vColor.rgb * (.30 + 1.42 * srf.b);
+        float on = step(-.5, vTile.z), lay = max(floor(vTile.z + .5), 0.), metal = 0., relief = on; vec4 skin = mix(vec4(.5, .5, .5, .82), texture(uSkin, vec3(vTile.xy, lay)), on);${rock ? `
+        float mossy = smoothstep(.02, .14, vColor.g - vColor.r) * .8; skin = mix(skin, vec4(.5, .5, .5, .94), mossy); relief = on * (1. - mossy);                       // turf and moss lie over the cracks` : ''}
+        vec3 alb = vColor.rgb * vColor.rgb * skin.rgb * skin.rgb * 4.;
+        if (lay == 6. || lay == 8.) { metal = (1. - .85 * smoothstep(.46, .80, skin.a)) * .82; alb = mix(alb, alb * 1.35 + .05, metal); } // where metal is rough it is rust or patina
         // slow painterly drift of hue across big surfaces, which also hides the repeat of the tiles
-        float drift = texture2D(uDetail, vWP.xz * .021 + vWP.y * .017).g, patchy = texture2D(uDetail, vWP.zx * .11 + vWP.y * .09).g;
+        vec4 slow = texture2D(uDetail, vWP.xz * .021 + vWP.y * .017); float drift = slow.g, patchy = slow.a;
         alb = mix(alb, alb * vec3(1.12, .93, 1.1), (drift - .5) * 1.2) * (.86 + .28 * patchy);
         diffuseColor.rgb *= alb;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(srf.a * (1.08 - .2 * (patchy - .5)), .12, 1.);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal * .55;')
-      .replace('#include <normal_fragment_maps>', pbr ? reliefF : '')
-      .replace('#include <emissivemap_fragment>', room ? '' : `
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp((skin.a * (1.08 - .2 * (patchy - .5)) + .14 * (1. - vColor.a)) * (abs(vTile.w - 15.) < .5 ? .55 : 1.), .08, 1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
+      .replace('#include <normal_fragment_maps>', pbr ? `vec4 srf = texture(uLean, vec3(vTile.xy, lay)).rgrg;${reliefF('vTile.xy')}` : '')
+      .replace('#include <emissivemap_fragment>', `
+        vec3 wg = normalize(vWN), wv = normalize(cameraPosition - vWP), wn = ${pbr ? 'inverseTransformDirection(normal, viewMatrix)' : 'wg'}; float facing = clamp(dot(wv, wn), 0., 1.);${room ? '' : `
         vec3 lampLight = vBaked.rgb * vBaked.rgb * 4.;
-        totalEmissiveRadiance += lampLight * diffuseColor.rgb * uLamp * 1.25;`)
+        totalEmissiveRadiance += lampLight * diffuseColor.rgb * uLamp * 1.25 * (1. - .7 * metal)${pbr ? ' * clamp(1. + 1.15 * dot(wn - wg, vec3(.36, .80, .48)), .45, 1.7)' : ''}; // lamps hang above, so that is the side on which a bump is bright`}`)
+      .replace('#include <lights_fragment_maps>', pbr && !room ? `radiance += ${indoor ? 'hallIn(reflect(-wv, wn), dot(lampLight, vec3(.4, .45, .15)) * uLamp, material.roughness) * (1. + metal * .9)' : 'skyIn(reflect(-wv, wn)) * (1. + metal) + lampLight * uLamp * .35'};` : '')
       .replace('#include <aomap_fragment>', `
-        float ao = vColor.a; vec3 wv = normalize(cameraPosition - vWP), wn = ${pbr ? 'inverseTransformDirection(normal, viewMatrix)' : 'normalize(vWN)'}; float facing = clamp(dot(wv, wn), 0., 1.);
-        ${room ? `${room === 'map' ? 'vec3 lm = texture2D(uBaked, vLm).rgb; float sm = texture2D(uSunny, vLm).r;' : 'vec3 lm = vBaked.rgb; float sm = clamp((fract(mq) - .03) * 1.0714, 0., 1.);'} lm *= lm * 6.4;
+        float ao = vColor.a;
+        ${room ? `${room === 'map' ? 'vec3 lm = texture2D(uBaked, vLm).rgb; float sm = texture2D(uSunny, vLm).r;' : 'vec3 lm = vBaked.rgb; float mq = vBaked.a * 17. + .03, sm = clamp((fract(mq) - .03) * 1.0714, 0., 1.);'} lm *= lm * 6.4;
         ${roomLight('diffuseColor.rgb', pbr)}` : `
         reflectedLight.indirectDiffuse *= mix(vec3(.20, .12, .34), vec3(1.), ao);
         reflectedLight.directDiffuse *= mix(.45, 1., ao);`}${fill ? `
         reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.95, .62, .56) * float(${fill.toFixed(2)}) * (.55 + .45 * facing);` : ''}
-        ${pbr && !room ? `float gloss = 1. - material.roughness, fre = pow(1. - facing, 5.); // the sky mirrored in whatever is smooth enough to show it
-        reflectedLight.indirectSpecular += skyIn(reflect(-wv, wn)) * mix(vec3(.04), alb, metal) * (1. + metal * 1.6) * (gloss * gloss * 1.5 + fre * gloss * 6.) * ao;` : ''}`)
+        ${pbr && !room ? 'reflectedLight.indirectSpecular *= mix(ao * ao, 1., .08); reflectedLight.directSpecular *= ao;' : ''}`)
       .replace('#include <opaque_fragment>', `
         float fr = pow(1. - facing, 3.);
         ${room ? 'outgoingLight += fr * uRim * lm * .35;' : ''} outgoingLight += float(${room ? '0.' : '1.'}) * fr * ao * uRim * mix(vec3(.10, .12, .34), vec3(.62, .26, .16), smoothstep(-.4, .8, dot(wn, vec3(-.55, .35, -.6)))) * (.35 + diffuseColor.rgb);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `solid-${pbr}-${grow}-${lying}-${sway}-${rim}-${fill}-${room}`;
+  m.customProgramCacheKey = () => `solid-${pbr}-${grow}-${lying}-${sway}-${rim}-${fill}-${rock}-${indoor}-${room}`;
   if (tint) m.color = new Color(tint);
   return m;
 }

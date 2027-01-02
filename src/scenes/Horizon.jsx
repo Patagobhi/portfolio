@@ -11,12 +11,12 @@ import { textures } from './surface.js';
 export function Range() {
   const object = useMemo(() => {
     const mat = new ShaderMaterial({
-      uniforms: { uRidge: textures.ridge, uClouds: textures.clouds, uSurf: textures.surfaces },
+      uniforms: { uRidge: textures.ridge, uClouds: textures.clouds, uSkin: textures.skin },
       vertexShader: 'varying vec3 vW; varying vec2 vU; void main() { vW = (modelMatrix * vec4(position, 1.)).xyz; vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }',
-      fragmentShader: /* glsl */ `varying vec3 vW; varying vec2 vU; uniform mediump sampler2DArray uSurf; ${skyPack} ${tiles('uRidge', 'ridgeTile', 3)} ${grain}
+      fragmentShader: /* glsl */ `varying vec3 vW; varying vec2 vU; uniform mediump sampler2DArray uSkin; ${skyPack} ${tiles('uRidge', 'ridgeTile', 3)} ${grain}
         void main() {
           float lit = ridgeTile(0., vU), open = ridgeTile(1., vU), lay = ridgeTile(2., vU), snow = smoothstep(.50, .74, lay); lit *= lit; vec2 p = vec2(vU.x * 2070., vW.y * 1.6);
-          float fine = texture(uSurf, vec3(p * .045, 0.)).b * .6 + texture(uSurf, vec3(p * .013 + .3, 0.)).b * .7;
+          float fine = texture(uSkin, vec3(p * .045, 9.)).g * .6 + texture(uSkin, vec3(p * .013 + .3, 9.)).g * .7;
           vec3 rock = mix(vec3(.066, .058, .135), vec3(.205, .150, .215), smoothstep(.0, .5, lay)) * (.35 + fine), alb = mix(rock, vec3(.84, .78, .90), snow * .92);
           alb = mix(alb, vec3(.030, .150, .145) * (.5 + fine * .8), smoothstep(.56, .76, open) * smoothstep(30., -4., vW.y) * (1. - snow));           // woods on the gentler slopes
           vec3 ray = vW - cameraPosition; float dist = length(ray); vec3 d = ray / dist; float s = dot(d, ${disc}), s0 = max(s, 0.);
@@ -51,7 +51,7 @@ export function Isles({ low }) {
           gl_FragColor = vec4(mix(c, skyColor(normalize(vec3(d.x, .06, d.z))), 1. - exp(-dist / 420.)) * (1. + grain(gl_FragCoord.xy) * .015), body);
         }`,
     });
-    const mats = { solid: solidMaterial(), leaf: leafMaterial({ sway: 0.35 }), glow: glowMaterial(), fall };
+    const mats = { solid: solidMaterial({ rock: true }), leaf: leafMaterial({ sway: 0.35 }), glow: glowMaterial(), fall };
     const wear = (o) => { o.traverse((m) => { if (m.isMesh) { m.material = mats[m.material.name] ?? mats.solid; m.castShadow = false; m.receiveShadow = o.name.startsWith('keel'); m.raycast = () => {}; } }); return turn(o, ORDER.isles); }, part = (n) => wear(model('islands', n)), has = (n) => { try { return model('islands', n); } catch { return null; } };
     const isles = ISLES.map(([n]) => ['_solid', '_leaf', '_glow', '_fall', '_hub'].map((k) => n + k).filter(has).map(part)), m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), list = low ? ROCKS.filter((_, i) => i % 2) : ROCKS;
     sails.current = has('isletD_hub');

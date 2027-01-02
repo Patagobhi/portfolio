@@ -40,7 +40,7 @@ function make() {
         if (lay >= 0) { alb *= pow(skin.rgb, vec3(2.2)) * til.y; relief = 1.; srf.rg = texture(uLean, vec3(vDet * til.x, float(lay))).rg; if (lay == 3 || lay == 4) metal = 1. - .85 * smoothstep(.46, .80, skin.a); }
         else { srf.a = mid == 13 ? .17 : mid == 15 ? .06 : .78; own = mid == 13 ? .42 : mid == 15 ? .55 : 0.; } // enamel and glass: smooth, and bright enough to keep their colour
         diffuseColor.rgb *= alb;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(srf.a, .05, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;').replace('#include <normal_fragment_maps>', pbr ? reliefF : '')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(srf.a, .05, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;').replace('#include <normal_fragment_maps>', pbr ? reliefF() : '')
       .replace('#include <aomap_fragment>', `
         float ao = vColor.a; vec3 wg = normalize(vWN), wv = normalize(cameraPosition - vWP), wn = ${pbr ? 'inverseTransformDirection(normal, viewMatrix)' : 'wg'}, p = vWP - uHub; float nv = clamp(dot(wv, wn), 0., 1.);
         // the nearest lantern and the lens decide from where the baked light falls on a bump
