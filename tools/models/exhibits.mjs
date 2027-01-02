@@ -4,24 +4,30 @@ import { letters } from '../lib/letters.mjs';
 import { loops, raise } from '../lib/outline.mjs';
 import { pal } from '../../src/world/palette.js';
 
-const S = { mat: MAT.smooth, bow: 0, seg: 1, wobble: 0 }, BRONZE = '#c9813f', LIME = '#c8f03a', BLACK = '#17141f';
+const S = { mat: MAT.smooth, bow: 0, seg: 1, wobble: 0 }, BRONZE = '#c9813f', LIME = '#c8f03a', BLACK = '#17141f', PURPLE = '#4a0a86'; // the logo is #6a0ca8; the lamp brightens it
 const PAD = loops('M6.2 5.2C7.5 4.4 16.5 4.4 17.8 5.2 19.6 6 21.4 11 22.2 15.5 22.8 19 21 20.6 19.4 19.4 17.8 18.2 16.6 15.2 15.2 15H8.8C7.4 15.2 6.2 18.2 4.6 19.4 3 20.6 1.2 19 1.8 15.5 2.6 11 4.4 6 6.2 5.2Z', 5);
-const BUMPER = loops('M6.300 5C7.300 4.100 8.600 3.700 10 3.700V5.200C8.600 5.200 7 5.500 5.400 6.600Z', 4), STAR = loops('M12 1 15 9H23L16.500 14 19 22 12 17 5 22 7.500 14 1 9H9Z');
+const STAR = loops('M12 1 15 9H23L16.500 14 19 22 12 17 5 22 7.500 14 1 9H9Z');
 const FACE = 'M4 4.500C8 3 16 3 20 4.500 20.600 12 18.600 19.600 12 21.400 5.400 19.600 3.400 12 4 4.500Z', HOLES = 'M6.300 9.200C7.400 7.700 9.600 7.700 10.600 9.600 9.300 10.600 7.500 10.500 6.300 9.200ZM17.700 9.200C16.600 7.700 14.400 7.700 13.400 9.600 14.700 10.600 16.500 10.500 17.700 9.200ZM7.600 14C10 15.400 14 15.400 16.400 14 15.400 18 8.600 18 7.600 14Z';
 const mirror = (l) => l.map((p) => p.map(([x, y]) => [24 - x, y]).reverse());
+/** The club's logo in its own pixels (301 x 129), shape by shape: the controller, its bumpers and triggers, the white behind the letters, the letters. */
+const logo = (d) => loops(d).map((l) => l.map(([x, y]) => [x / 10 - 3.2, y / 10 + 5.8])), SIZE = 1.104;
+const BODY = 'M65 4.500H122C140 4.500 152 9 157 16 171 37 181 66 181.500 92 181.500 108 174 118 163 119.500 152 108 145 86 120 85.500H67C42 86 35 108 24 119.500 13 118 5.500 108 5.500 92 6 66 16 37 30 16 35 9 47 4.500 65 4.500Z', RIM = loops(BODY).map((l) => l.map(([x, y]) => [(93.5 + (x - 93.5) * 1.014) / 10 - 3.2, (62 + (y - 62) * 1.02) / 10 + 5.8]));
+const BUMPERS = logo('M33 14C42 4 50 0 57 0 61 0 64 2 66 6V12H36ZM154 14C145 4 137 0 130 0 126 0 123 2 121 6V12H151Z'), TRIGGERS = logo('M36 18.500C44 13 52 8.500 62 8.500 66 8.500 67 12 66.500 15 66 18 64 19 61 19ZM149 18.500C141 13 134 8.500 124 8.500 120 8.500 118 11 118 14 118 17 119 19 122 19Z');
+const WHITE = logo('M69 36.500H114V56L104 91.500H57.500ZM166 36.500H210V35.500H300V56.500H272.500L270 69.500H294V90.500H286V107H192V91.500H153.500Z'), WHITE_D = logo('M132 30 160.500 61 149 87.500 106 97.500Z');
+const G = (x) => `M${73 + x} 41H${109.5 + x}V53H${82.5 + x}L${78 + x} 75H${91.5 + x}L${93 + x} 70.500H${84 + x}V58.500H${109 + x}L${101 + x} 87H${62.5 + x}Z`, BLACKS = logo(`${G(0)}M212 42H249V54H222L220.500 59H251.500L240 88H203V76H232L234 71H205.500ZM255.500 42H292V54H265.500L261 76H285.500V88H246Z`), LETTER_D = logo('M134 38.500 155.500 61.500 146 82.500 113 91ZM138.500 60.500 141 64.500 136.500 73 132 74Z');
 const both = (k, fn) => { fn(k); k.at(0, 0, 0, fn, { ry: Math.PI }); };
 /** The land, 15 degrees to a letter, from the north pole down and from the date line east. */
 const LAND = ['........................', '.#######.##..###########', '...#####....##########..', '....###....#.#########..', '....##.....#####.####...', '......###..#####.#.#.#..', '......####...##....####.', '.......##....###....###.', '.......#.....#.......#.#', '.......#................'];
 
 export const exhibits = {
-  // the club's mark is a purple controller with its initials; the gavel is for its chair
+  // the club's logo, and a gavel for its chair
   'gamedev-guild': (p) => {
-    p.block(0, 0, 0, 0.66, 0.09, 0.44, { ...S, c: pal.woodDark }); p.beam([0, 0.09, -0.04], [0, 0.7, -0.04], 0.08, 0.08, { ...S, c: pal.brass, round: 10 });
-    p.at(0, 0.8, -0.04, (g) => {
-      both(g, (f) => { raise(f, PAD, { size: 1.2, depth: 0.13, c: '#7420c4', bevel: 0.03 }); for (const b of [BUMPER, mirror(BUMPER)]) raise(f, b, { size: 1.2, depth: 0.1, c: BLACK, bevel: 0.015 }); });
-      g.at(0, -0.075, 0.13, (l) => { letters(l, 'GDGSC', { size: 0.21, depth: 0.025, c: '#ffffff', side: BLACK }); l.at(0.028, 0, 0, (m) => letters(m, 'G', { size: 0.21, depth: 0.03, c: '#d59bff', side: BLACK })); });
-      g.beam([-0.36, 0.2, 0.13], [-0.2, 0.2, 0.13], 0.05, 0.055, { ...S, c: BLACK }); g.beam([-0.28, 0.12, 0.13], [-0.28, 0.28, 0.13], 0.055, 0.05, { ...S, c: BLACK, up: [0, 0, 1] });
-      for (const [x, y, c] of [[0.28, 0.265, '#ffd23f'], [0.28, 0.135, '#4fd06a'], [0.215, 0.2, '#3f8cff'], [0.345, 0.2, '#ff4f58']]) g.beam([x, y, 0.12], [x, y, 0.16], 0.062, 0.062, { ...S, c, round: 12 }); g.beam([0, 0.22, 0.12], [0, 0.22, 0.15], 0.1, 0.1, { ...S, c: '#ffffff', round: 16 });
+    p.block(0, 0, 0, 0.66, 0.09, 0.44, { ...S, c: pal.woodDark }); p.beam([0, 0.09, -0.03], [0, 0.62, -0.03], 0.07, 0.07, { ...S, c: pal.brass, round: 10 });
+    p.at(0, 0.68, -0.03, (g) => {
+      const cut = (list, o) => raise(g, list, { size: SIZE, bevel: 0.004, ...o }), slab = (list, front, back, o) => { cut(list, { z: 0, depth: front, ...o }); g.at(0, 0, 0, (b) => raise(b, mirror(list), { size: SIZE, bevel: 0.004, z: 0, depth: back, ...o }), { ry: Math.PI }); };
+      slab(logo(BODY), 0.1, 0.1, { c: PURPLE, bevel: 0.022 }); slab(RIM, 0.07, 0.07, { c: BLACK }); slab(BUMPERS, 0.085, 0.085, { c: BLACK, bevel: 0.012 }); cut(TRIGGERS, { z: 0.09, depth: 0.018, c: BLACK });
+      slab(WHITE, 0.13, 0.01, { c: '#ffffff' }); slab(WHITE_D, 0.15, 0.01, { c: '#ffffff' }); cut(BLACKS, { z: 0.125, depth: 0.035, c: BLACK }); cut(logo(G(96)), { z: 0.125, depth: 0.035, c: PURPLE }); cut(LETTER_D, { z: 0.145, depth: 0.035, c: BLACK });
+      g.at(0.398, -0.188, 0.13, (l) => letters(l, 'GGSIPU EDC', { size: 0.066, depth: 0.008, track: 0.01, c: BLACK, side: BLACK, glow: false }));
     });
     p.beam([-0.27, 0.16, 0.1], [-0.07, 0.16, 0.17], 0.13, 0.13, { ...S, c: pal.woodRed, mat: MAT.wood, round: 12 }); for (const t of [0.2, 0.8]) p.beam([-0.27 + 0.2 * t - 0.012, 0.16, 0.1 + 0.07 * t - 0.004], [-0.27 + 0.2 * t + 0.012, 0.16, 0.1 + 0.07 * t + 0.004], 0.142, 0.142, { ...S, c: pal.brass, round: 12 }); p.beam([-0.17, 0.15, 0.135], [0.25, 0.115, 0.17], 0.036, 0.036, { ...S, c: pal.woodLight, mat: MAT.wood, round: 8 });
   },
