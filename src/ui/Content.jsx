@@ -39,9 +39,7 @@ export function Skills({ focus }) {
   );
 }
 
-function ProjectLink({ url, label }) {
-  return url ? <a className="button" href={url} {...external(url)}>{label} <ArrowOut /></a> : <span className="button button--empty">{label}: link coming soon</span>;
-}
+const ProjectLink = ({ url, label }) => <a className="button" href={url} {...external(url)}>{label} <ArrowOut /></a>;
 
 /** Pictures in a frame, with an arrow on each side and a dot for each. shots: [[file, what it shows, poster if it is a video], …] */
 export function Shots({ shots, noun, tall }) {
@@ -82,7 +80,7 @@ export function ProjectBody({ project }) {
         <div><dt>My part</dt><dd>{project.contribution || <em>To be added</em>}</dd></div>
         <div><dt>Built with</dt><dd>{project.technologies.length ? project.technologies.join(', ') : <em>To be added</em>}</dd></div>
       </dl>
-      <div className="row">{project.status && <span className="button button--empty">{project.status}</span>}{(project.play || !project.status) && <ProjectLink url={project.play} label={project.playLabel ?? 'Play'} />}{project.github && <ProjectLink url={project.github} label="Source code" />}</div>
+      {(project.status || project.play || project.github) && <div className="row">{project.status && <span className="button button--empty">{project.status}</span>}{project.play && <ProjectLink url={project.play} label={project.playLabel ?? 'Play'} />}{project.github && <ProjectLink url={project.github} label="Source code" />}</div>}
     </>
   );
 }

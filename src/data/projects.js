@@ -1,6 +1,6 @@
 // One entry per arcade machine, in machine order (left to right).
 //   Descriptions, roles and tools marked (portfolio) were carried over from your earlier simants-arcade site.
-//   play + playLabel: the main button. Empty = "coming soon", unless there is a `status`, which shows beside it.
+//   play + playLabel: the main button; empty = no button. status: a label beside it, e.g. 'Development in Progress'.
 //   contribution / technologies: leave empty and the panel says "to be added".
 //   screenshots: put files in public/images/projects/ and list them, e.g. ['/images/projects/broadcast-1.webp']
 //   video: an .mp4 path in public/, shown first and followed by the screenshots (poster: its picture until it plays), or a YouTube *embed* URL (https://www.youtube.com/embed/ID), shown alone
@@ -79,14 +79,14 @@ export const projects = [
     // From https://www.linkedin.com/posts/simant-pandit-634a13312_unity-unity3d-gamedevelopment-activity-7459339611845210113-kVo-  (the name is the Unity project's own)
     id: 'playable-piano',
     title: 'Playable Piano',
-    kind: 'Game mechanics system',
-    description: 'A first-person piano you can really play. You walk up to it, aim the crosshair at a key and press it: the key moves and its note sounds at once. MIDI support and autoplay are planned next.',
+    kind: 'Interactive gameplay mechanic',
+    description: 'A first-person piano you can really play. You walk up to it, aim the crosshair at a key and press it: the key moves and its note sounds at once.',
     contribution: 'The FPS character controller, crosshair interaction, key animations and real-time audio feedback for every key.',
     technologies: ['Unity', 'C#'],
     screenshots: [1, 2].map((n) => `/images/projects/playable-piano-${n}.webp`),
     video: '/video/playable-piano.mp4', poster: '/images/projects/playable-piano-video.webp',
     github: '',
-    play: 'https://www.linkedin.com/posts/simant-pandit-634a13312_unity-unity3d-gamedevelopment-activity-7459339611845210113-kVo-', playLabel: 'See it on LinkedIn',
+    play: '',
     color: '#4fe3c1',
   },
 ];
