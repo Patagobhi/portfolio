@@ -110,7 +110,11 @@ The entry camera looks north over the plaza: fountain in the centre, Skills left
 - **Rooms** are drawn only when their door is open, the visitor is inside, or the building has open windows. From inside a closed room the outdoors is not drawn.
 - **Occlusion culling**: buildings more than 42 m away are tested with WebGL 2 occlusion queries and skipped while something hides them. This is in addition to three.js frustum culling. See `src/scenes/visibility.js`.
 - Trees switch to light versions with distance, small plants drop out, and grass, plants, leaves and birds are instanced. Models load after the entry screen.
-- Textures are not GPU-compressed (KTX2). Colour lives in vertex colours, so the few textures in use are too small to benefit.
+- **Materials**: twelve painted materials for the world and its buildings (`tools/blender/34_world_surfaces.py`, `public/textures/world.webp`) and nine for the contact tower, each with colour, slopes and roughness. Which one a triangle wears is its material number (`tools/lib/kit.mjs`). Vertex colours tint them. On Low they are drawn without relief or reflections.
+- **Repeated pieces**: what a building has more than one of is stored once and drawn with `InstancedMesh` (`tools/lib/copies.mjs`, `src/scenes/copies.js`). The exporter stops if the file would draw more or fewer triangles than were modelled. The workshop furniture and the game cabinets are not shared: each is one of a kind.
+- **Depth first**: the building he is in or near first writes only its depth, so each pixel of it is shaded once (`src/scenes/first.js`).
+- **Edge smoothing** on Medium happens inside the last pass (`Smooth` in `src/scenes/PostFX.jsx`). High uses multisampling.
+- Textures are not GPU-compressed (KTX2).
 - In development, `__cost(position, target)` measures a view and `__cullTest()` compares pictures with culling on and off.
 
 ## 8. Character contact

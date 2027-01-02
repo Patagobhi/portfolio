@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, MeshBasicMaterial, ShaderMaterial, Vector3 } from 'three';
-import { glowMaterial, leafMaterial, shared, solidMaterial } from './materials.js';
+import { glowMaterial, kept, leafMaterial, shared, solidMaterial } from './materials.js';
+import { depthFirst } from './first.js';
 import { model } from './assets.js';
 import { ROOM, roomGLSL } from './room.js';
 import { textures } from './surface.js';
@@ -46,13 +47,14 @@ const picture = (id, small) => (painted[id] ??= workshopPicture(id, small));
 export const PICTURES = ['engine', 'code', 'ui', 'banner'].map((id) => (small) => picture(id, small).material.map);
 /** The panes come before the room: until it is in, they are all there is to see. */
 const panes = () => { if (!glass) { glass = { o: model('panes', 'room_pane'), m: new MeshBasicMaterial({ color: new Color(1.25, 0.62, 0.24), transparent: true, opacity: 0.05, depthWrite: false }) }; glass.o.removeFromParent(); glass.o.traverse((o) => { if (o.isMesh) o.material = glass.m; }); } return glass; };
+const surfaces = kept(() => ({ baked: solidMaterial({ room: 'map', light: [textures.roomLight.value, textures.roomSun.value] }), solid: solidMaterial({ room: 'vertex' }) }));
 /** Materials are made once; the room can leave the scene and come back. */
 function build(small) {
-  if (kit) return kit; const light = [textures.roomLight.value, textures.roomSun.value], pictures = [];
-  const M = { baked: solidMaterial({ room: 'map', light }), solid: solidMaterial({ room: 'vertex' }), leaf: leafMaterial({ sway: 0.35, indoor: true }), glow: glowMaterial({ boost: 1.5, near: true, cut: true }), lamp: glowMaterial({ boost: 1.7, near: true, cut: true }) };
+  if (kit) { const was = { ...kit.M }; Object.assign(kit.M, surfaces()); kit.root.traverse((o) => { for (const k of ['baked', 'solid']) if (o.material === was[k]) o.material = kit.M[k]; }); return kit; } const pictures = [];
+  const M = { ...surfaces(), leaf: leafMaterial({ sway: 0.35, indoor: true }), glow: glowMaterial({ boost: 1.5, near: true, cut: true }), lamp: glowMaterial({ boost: 1.7, near: true, cut: true }) };
   const root = model('workshop', 'room_baked').parent, head = model('workshop', 'robotHead');
   root.traverse((o) => { if (!o.isMesh) return; const n = o.material.name; if (n.startsWith('picture_')) { const p = picture(n.slice(8), small); o.material = p.material; o.renderOrder = 2; p.mesh = o; pictures.push(p); } else o.material = M[n] ?? M.solid; o.castShadow = false; o.receiveShadow = false; });
-  kit = { root, head, pictures, M }; if (import.meta.env.DEV) window.__workshop = kit; return kit;
+  depthFirst('studio', root); kit = { root, head, pictures, M }; if (import.meta.env.DEV) window.__workshop = kit; return kit;
 }
 
 export default function Workshop({ small }) {

@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, Group, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { assets } from './assets.js';
+import { depthFirst } from './first.js';
 import { shared } from './materials.js';
 import { tintOf, towerMaterial } from './towerMaterial.js';
 import { byId } from '../data/locations.js';
@@ -42,7 +43,7 @@ function build() {
       }
     }
   }
-  return { root, apps, orbits, letters };
+  return { root: depthFirst('tower', root), apps, orbits, letters };
 }
 
 export default function Tower() {

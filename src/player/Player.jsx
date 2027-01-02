@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { AnimationMixer, Color, LoopOnce, MeshBasicMaterial, ShaderMaterial } from 'three';
+import { ORDER } from '../scenes/order.js';
 import { assets } from '../scenes/assets.js';
 import { heroMaterial } from '../scenes/materials.js';
 import { player, view, input, world, fx } from '../systems/runtime.js';
@@ -55,7 +56,7 @@ export default function Player() {
 
   const { rig, mixer, act, body } = useMemo(() => {
     const rig = assets.character, glow = new MeshBasicMaterial({ color: new Color(0.16, 1.5, 1.9) }); let skin = null;
-    rig.traverse((o) => { if (o.isMesh) { const g = o.material.name === 'glow' || o.material.userData.glow; if (g) o.material = glow; else if (!o.material.userData.hero) { skin ??= heroMaterial(o.material); skin.userData.hero = true; o.material = skin; } glow.userData.glow = true; o.castShadow = true; o.receiveShadow = !g; o.frustumCulled = false; } });
+    rig.traverse((o) => { if (o.isMesh) { const g = o.material.name === 'glow' || o.material.userData.glow; if (g) o.material = glow; else if (!o.material.userData.hero) { skin ??= heroMaterial(o.material); skin.userData.hero = true; o.material = skin; } glow.userData.glow = true; o.castShadow = true; o.receiveShadow = !g; o.frustumCulled = false; o.renderOrder = ORDER.hero; } });
     const mixer = new AnimationMixer(rig), act = {};
     for (const c of assets.characterClips) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); act[c.name] = a; if (ONCE.has(c.name)) { a.setLoop(LoopOnce); a.clampWhenFinished = true; } }
     const body = new Body(rig); if (import.meta.env.DEV) window.__body = body;

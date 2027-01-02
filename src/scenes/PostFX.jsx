@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Color, HalfFloatType, Matrix4, NeutralToneMapping, NoToneMapping, Uniform, Vector3 } from 'three';
-import { Effect, EffectAttribute, EffectComposer, EffectPass, FXAAEffect, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
+import { Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { Glow, hdr } from './glow.js';
 import { Shafts } from './shafts.js';
 import { fx, player } from '../systems/runtime.js';
@@ -10,6 +10,32 @@ import { useStore } from '../systems/store.js';
 import { calm, settings } from '../systems/settings.js';
 import { ride } from '../wheel/ride.js';
 import { clamp, damp } from '../world/math.js';
+
+/**
+ * Smooths stair-stepped edges where there is no multisampling. It works the way FXAA does, but inside the last pass: no picture of its own to write and read again.
+ * It measures on brightness as it will look after tone mapping, leaves at once where there is no edge, and blends with the neighbour across the edge.
+ */
+class Smooth extends Effect {
+  constructor() {
+    super('Smooth', /* glsl */ `
+      vec3 squash(vec3 c) { return c / (1. + max(c.r, max(c.g, c.b))); }
+      float bright(vec3 c) { return sqrt(dot(squash(c), vec3(.299, .587, .114))); }
+      float at(vec2 p) { return bright(textureLod(inputBuffer, p, 0.).rgb); }
+      void mainImage(const in vec4 i, const in vec2 uv, out vec4 o) {
+        o = i; vec2 t = texelSize; float m = bright(i.rgb), n = at(uv + vec2(0., t.y)), s = at(uv - vec2(0., t.y)), e = at(uv + vec2(t.x, 0.)), w = at(uv - vec2(t.x, 0.));
+        float hi = max(m, max(max(n, s), max(e, w))), lo = min(m, min(min(n, s), min(e, w))), range = hi - lo; if (range < max(.035, hi * .125)) return;
+        float ne = at(uv + t), sw = at(uv - t), nw = at(uv + vec2(-t.x, t.y)), se = at(uv + vec2(t.x, -t.y));
+        bool flat_ = abs(nw + sw - 2. * w) + 2. * abs(n + s - 2. * m) + abs(ne + se - 2. * e) >= abs(nw + ne - 2. * n) + 2. * abs(w + e - 2. * m) + abs(sw + se - 2. * s);
+        float a = flat_ ? s : w, b = flat_ ? n : e, ga = abs(a - m), gb = abs(b - m), side = ga >= gb ? -1. : 1., mid = .5 * (m + (ga >= gb ? a : b)), stop = .25 * max(ga, gb);
+        vec2 across = flat_ ? vec2(0., t.y * side) : vec2(t.x * side, 0.), along = flat_ ? vec2(t.x, 0.) : vec2(0., t.y), p = uv + across * .5; // walk along the edge both ways until it ends
+        float da = 0., db = 0., ea = 0., eb = 0.; bool fa = false, fb = false;
+        for (int k = 0; k < 8; k++) { float q = k < 1 ? 1. : k < 5 ? 2. : 4.; if (!fa) { da += q; ea = at(p - along * da) - mid; fa = abs(ea) >= stop; } if (!fb) { db += q; eb = at(p + along * db) - mid; fb = abs(eb) >= stop; } if (fa && fb) break; }
+        float f = ((da < db ? ea : eb) < 0.) != (m < mid) ? .5 - min(da, db) / (da + db) : 0.;
+        float sub = clamp(abs((2. * (n + s + e + w) + ne + nw + se + sw) / 12. - m) / range, 0., 1.); sub = (3. - 2. * sub) * sub * sub; f = max(f, sub * sub * .75);
+        vec3 c = mix(squash(i.rgb), squash(textureLod(inputBuffer, uv + across, 0.).rgb), f); o.rgb = c / max(1e-3, 1. - max(c.r, max(c.g, c.b)));
+      }`, { attributes: EffectAttribute.CONVOLUTION });
+  }
+}
 
 /** Violet shadows, a touch of saturation, a vignette, and the portal flash used by Quick Travel. */
 class Grade extends Effect {
@@ -65,7 +91,7 @@ export default function PostFX({ msaa, ao, lens, fxaa }) {
     c.addPass(new RenderPass(scene, camera)); let glass = null, pass = null;
     if (lens) { glass = new Lens(); pass = new EffectPass(camera, glass); pass.enabled = false; c.addPass(pass); }
     const bloom = new Glow(gl), grade = new Grade(), shafts = new Shafts(camera);
-    const final = new EffectPass(camera, shafts, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade); c.addPass(final); if (fxaa) c.addPass(new EffectPass(camera, new FXAAEffect())); let plain = null; if (import.meta.env.DEV) { plain = new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })); plain.renderToScreen = true; plain.enabled = false; c.addPass(plain); const last = c.passes[c.passes.length - 2]; last.renderToScreen = true; }
+    const final = new EffectPass(camera, ...(fxaa ? [new Smooth()] : []), shafts, bloom, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade); c.addPass(final); let plain = null; if (import.meta.env.DEV) { plain = new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })); plain.renderToScreen = true; plain.enabled = false; c.addPass(plain); const last = c.passes[c.passes.length - 2]; last.renderToScreen = true; }
     return { c, final, plain, bloom, grade, shafts, shade: null, glass, pass, was: new Matrix4(), now: new Matrix4(), at: new Vector3(), blur: 0, dof: 0 };
   }, [gl, scene, camera, msaa, lens, fxaa]);
   useEffect(() => { // contact shading where things meet. The baked shading in the models does the broad work, so this stays small and light. Fetched only where it is used.

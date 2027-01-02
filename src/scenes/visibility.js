@@ -7,6 +7,7 @@ import { Box3, BoxGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 
 import { doors } from '../systems/doors.js';
 import { player } from '../systems/runtime.js';
 import { roomReady } from '../systems/later.js';
+import { drawDepth } from './first.js';
 
 const items = new Map(); let outdoors = null;
 export const cull = { hidden: [], indoors: false, queries: 0, off: false }; // read by the development tools
@@ -30,6 +31,7 @@ export function withAllStanding(fn) {
 }
 
 export const GLASS = { arcade: 34, studio: 26 }; // buildings with open windows: seen into from this many metres, and seen out of
+const NEXT = 9; // a building nearer to the camera than this is drawn depth first
 const SHADOW = 42; // a building nearer than this may be out of sight and still throw a shadow you can see
 class Probe {
   constructor(it, gl, mat) {
@@ -59,6 +61,7 @@ export default function Visibility() {
     for (const i of items.values()) { const d = i.door; if (i.inside) i.inside.visible = roomReady(i.room) && (cull.off || player.room === i.room || !!d && (Math.abs(d.angle) > 0.01 || cam(d) < -0.2 || Math.hypot(camera.position.x - d.x, camera.position.z - d.z) < (GLASS[d.id] ?? 0))); if (i.outer) i.outer.visible = !shut || i.room === player.room; if (i.outer && !i.outer.visible) cull.hidden.push(i.id); }
     const turning = was.angleTo(camera.quaternion) > 0.003; was.copy(camera.quaternion);
     for (const p of probes.current) { const h = p.step(camera.position, me, turning); if (shut) p.mesh.visible = false; else if (h && !cull.off) { p.it.outer.visible = false; cull.hidden.push(p.it.id); } }
+    drawDepth((id) => id === player.room || (!shut && probes.current.some((p) => p.it.id === id && p.it.outer.visible && p.box.distanceToPoint(camera.position) < NEXT)));
     for (const i of items.values()) if (i.step) { i.step(); if (i.step) i.inside.visible = i.outer.visible = true; }
   }, -0.5);
   /** How far the camera stands in front of a door; negative once it is behind the doorway, close enough to be indoors. */

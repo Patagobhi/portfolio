@@ -59,6 +59,6 @@ function make() {
 }
 const kept = {};
 /** One material per way of drawing (`kind`: single, many, tinted), so each can be prepared ahead of time. */
-export const towerMaterial = (kind, glow) => (kept[`${kind}-${glow}`] ??= glow ? glowMaterial({ boost: 1.5 }) : make());
+export const towerMaterial = (kind, glow) => (kept[`${kind}-${glow}-${look.pbr}`] ??= glow ? glowMaterial({ boost: 1.5 }) : make());
 /** Tints multiply the stored colours, which are square roots. */
 export const tintOf = (hex) => { const c = new Color(hex); return c.setRGB(Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b)); };

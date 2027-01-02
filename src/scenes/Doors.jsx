@@ -5,11 +5,11 @@ import { model } from './assets.js';
 import { moving } from './shadows.js';
 import { dress } from './Place.jsx';
 import { Vector4 } from 'three';
-import { glowMaterial, solidMaterial } from './materials.js';
+import { glowMaterial, kept, solidMaterial } from './materials.js';
 
-let own = null;
+const own = kept(() => ({ solid: solidMaterial({ fade: new Vector4(-2, -1, 1e5, 1e6) }), glow: glowMaterial({ near: true }) }));
 /** An open leaf swings through the place where the camera stands, so like the plants it dissolves between the camera and him. */
-const soft = (o) => { own ??= { solid: solidMaterial({ fade: new Vector4(-2, -1, 1e5, 1e6) }), glow: glowMaterial({ near: true }) }; o.traverse((m) => { if (m.isMesh) m.material = m.castShadow ? own.solid : own.glow; }); return o; };
+const soft = (o) => { o.traverse((m) => { if (m.isMesh) m.material = m.castShadow ? own().solid : own().glow; }); return o; };
 
 /** Two leaves per building. The collision system owns the angle; these meshes only copy it. */
 export default function Doors() {
