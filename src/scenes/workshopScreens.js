@@ -34,11 +34,11 @@ function code(g, t, W, H) {
   box(g, '#5b3fd6', 0, H - 22, W, 22); say(g, 'main', 14, H - 7, '#f0edff', 13); say(g, 'C#', W - 40, H - 7, '#f0edff', 13);
 }
 
-/** The board on the easel: what the skills panel lists, each bar as long as its list. */
+/** The board on the easel: what the skills panel lists, each bar longer the longer its list, by the square root so that one long list does not make the others look empty. */
 function systems(g, t, W, H) {
   box(g, '#131c36', 0, 0, W, H); const q = g.createRadialGradient(W * 0.7, H * 0.2, 10, W * 0.7, H * 0.2, W * 0.8); q.addColorStop(0, 'rgba(70,110,190,.35)'); q.addColorStop(1, 'rgba(20,28,54,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
   say(g, 'MY SYSTEMS', 44, 88, '#eaf4ff', 62, 700); box(g, '#3fd0e0', 44, 108, 110, 6, 3); const cols = ['#ff9a45', '#4fdcc0', '#b27bff', '#ffd072'], max = Math.max(...profile.skills.map((s) => s.items.length));
-  profile.skills.forEach((s, i) => { const y = 158 + i * 106, w = W - 188, k = s.items.length / max; say(g, s.title, 44, y + 16, '#dbe5fb', 36, 600); box(g, '#22305a', 44, y + 32, w, 32, 8); box(g, cols[i], 44, y + 32, w * k, 32, 8); box(g, 'rgba(255,255,255,.28)', 50 + ((t * 60 + i * 130) % Math.max(20, w * k - 50)), y + 37, 40, 6, 3); g.strokeStyle = cols[i]; g.lineWidth = 5; g.beginPath(); g.arc(W - 78, y + 42, 28, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.stroke(); g.textAlign = 'center'; say(g, s.items.length, W - 78, y + 52, '#eaf4ff', 30, 600); g.textAlign = 'left'; });
+  profile.skills.forEach((s, i) => { const y = 158 + i * 106, w = W - 188, k = Math.sqrt(s.items.length / max); say(g, s.title, 44, y + 16, '#dbe5fb', 36, 600); box(g, '#22305a', 44, y + 32, w, 32, 8); box(g, cols[i], 44, y + 32, w * k, 32, 8); box(g, 'rgba(255,255,255,.28)', 50 + ((t * 60 + i * 130) % Math.max(20, w * k - 50)), y + 37, 40, 6, 3); g.strokeStyle = cols[i]; g.lineWidth = 5; g.beginPath(); g.arc(W - 78, y + 42, 28, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.stroke(); g.textAlign = 'center'; say(g, s.items.length, W - 78, y + 52, '#eaf4ff', 30, 600); g.textAlign = 'left'; });
 }
 
 function banner(g, t, W, H) {

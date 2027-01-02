@@ -23,9 +23,9 @@ export const profile = {
 
   // Each group is one workstation inside the Skills building. The glowing tree at the back shows all of them.
   skills: [
-    { id: 'engine', title: 'Engine and code', items: ['Unity', 'C#', 'Git'] },
+    { id: 'engine', title: 'Engine and code', items: ['Unity', 'Unreal Engine', 'Roblox Studio', 'Godot', 'C', 'C#', 'Python', 'Lua', 'C++', 'HTML', 'JavaScript', 'Three.js', 'CSS', 'Git'] },
     { id: 'gameplay', title: 'Gameplay', items: ['Gameplay Programming', 'Game Mechanics', 'Game Systems', 'Physics'] },
-    { id: 'ai', title: 'AI', items: ['AI Implementation'] },
+    { id: 'ai', title: 'AI', items: ['AI Implementation', 'Machine Learning', 'Neural Networks', 'Reinforcement Learning'] },
     { id: 'craft', title: 'Art and interface', items: ['Blender', 'Animation', 'UI Systems'] },
   ],
 };
