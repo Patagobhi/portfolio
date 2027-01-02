@@ -19,16 +19,17 @@ export const projects = [
     color: '#ff5a3c',
   },
   {
+    // From https://gdgsc.itch.io/orb-of-valor
     id: 'orb-of-valor',
     title: 'Orb of Valor',
-    kind: '2.5D game',
-    description: 'A 2.5D action adventure made as a team project with the GameDev Guild Students Club.',
-    contribution: 'Gameplay programming.',
+    kind: '2.5D action platformer',
+    description: 'You play Moe, an archaeologist whose dig wakes a sleeping alien and a strange artifact. The artifact throws you from a land of dinosaurs to a medieval palace and on to a ruined future. Made by college students at the GameDev Guild Students Club.',
+    contribution: 'Gameplay programming, as one of four developers in a team of 21.',
     technologies: ['Unity', 'C#'],
-    screenshots: [],
+    screenshots: ['/images/projects/orb-of-valor-1.webp'],
     video: '',
     github: '',
-    play: '',
+    play: 'https://gdgsc.itch.io/orb-of-valor', playLabel: 'Download on itch.io',
     color: '#ffc14d',
   },
   {
