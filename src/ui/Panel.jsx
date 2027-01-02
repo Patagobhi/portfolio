@@ -72,3 +72,8 @@ export default function Panel({ backLabel = 'Back to the world' }) {
     </Dialog>
   );
 }
+
+const Picture = ({ type, art, children }) => <div className="scrim"><section className={`dialog panel panel--${type}`}><Corners /><div className="panel__body"><div className="panel__art">{art}</div><div className="panel__text">{children}</div></div></section></div>;
+const sample = { ...(projects.find((p) => p.screenshots.length) ?? projects[0]), video: '' }; // never a video: nobody has asked for it yet
+/** The two kinds of page as pictures, one with a screenshot and one with the portrait, for the rehearsal behind the loading screen. */
+export const PagePictures = () => <><Picture type="project" art={<Media project={sample} />}><h2><TwoTone text={sample.title} /></h2><ProjectBody project={sample} /></Picture><Picture type="about" art={<Portrait name={profile.name} />}><h2><TwoTone text={profile.name} all /></h2><About /></Picture></>;

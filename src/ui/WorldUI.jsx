@@ -10,8 +10,9 @@ import { checks, clock } from '../climb/run.js';
 import SoundToggle from '../components/SoundToggle.jsx';
 import { ArrowOut, MenuLines } from '../components/Icons.jsx';
 import Minimap from './Minimap.jsx';
+import { PagePictures } from './Panel.jsx';
 import TouchControls from './TouchControls.jsx';
-import { HelpMenu, Keys, MapMenu, PauseMenu, SettingsMenu, controlsFor } from './Menus.jsx';
+import { HelpMenu, Keys, MapMenu, MapPicture, PauseMenu, SettingsMenu, controlsFor } from './Menus.jsx';
 
 /** Names a place as you arrive, then gets out of the way. */
 function PlaceName() {
@@ -53,6 +54,18 @@ function Tutorial() {
   const seen = useStore((s) => s.hintsSeen), device = useStore((s) => s.device), key = useSettings((s) => s.scooterKey), [gone, setGone] = useState(false);
   useEffect(() => { if (!seen) return; const t = setTimeout(() => setGone(true), 7500); return () => clearTimeout(t); }, [seen]);
   return gone ? null : <div className={`tutorial${seen ? ' is-leaving' : ''}`} aria-label="Controls"><Keys list={controlsFor(device, key).slice(0, 7)} /></div>;
+}
+
+/**
+ * The browser prepares its own drawing the first time it meets a shape, which held up the opening flight and the first look at the map.
+ * So each kind of window is drawn once behind the loading screen: too faint to see, out of reach of pointer, keyboard and screen reader.
+ */
+export function Rehearsal() {
+  const [over, setOver] = useState(false); useEffect(() => { const t = setTimeout(() => setOver(true), 1100); return () => clearTimeout(t); }, []); // gone again before the world's own shaders are prepared
+  return over ? null : <div className="rehearsal" inert aria-hidden="true">
+    <div className="hud"><div className="hud-tools"><SoundToggle compact /><button className="chip-button"><MenuLines /></button></div><div className="fps">0.00 fps</div><div className="place-name is-on"><strong>{byId.plaza.place}</strong><span>{byId.plaza.blurb}</span></div><Minimap /><div className="tutorial"><Keys list={controlsFor('keys', useSettings.getState().scooterKey).slice(0, 7)} /></div><div className="prompt is-on"><kbd>E</kbd><span>{byId.plaza.place}</span></div></div>
+    <MapPicture /><PagePictures />
+  </div>;
 }
 
 const MENUS = { map: MapMenu, pause: PauseMenu, settings: SettingsMenu, help: HelpMenu };

@@ -16,6 +16,7 @@ import WorldBoundary from './ui/WorldBoundary.jsx';
 const WorldCanvas = lazy(() => import('./scenes/WorldCanvas.jsx'));
 const Browse = lazy(() => import('./ui/Browse.jsx'));
 const WorldUI = lazy(() => import('./ui/WorldUI.jsx'));
+const Rehearsal = lazy(() => import('./ui/WorldUI.jsx').then((m) => ({ default: m.Rehearsal })));
 const Panel = lazy(() => import('./ui/Panel.jsx'));
 const LOOK = import.meta.env.DEV && new URLSearchParams(location.search).has('look');
 
@@ -76,6 +77,7 @@ export default function App() {
       {phase === 'browse' && <Suspense fallback={null}><Browse /></Suspense>}
       {entry && <EntryScreen onRevealed={onRevealed} leaving={phase === 'world'} />}
       {phase === 'entering' && <Loading show={mounted} />}
+      {phase === 'entering' && mounted && <Suspense fallback={null}><Rehearsal /></Suspense>}
       {phase === 'world' && !ready && !LOOK && <Loading show again />}
       {panel && phase !== 'browse' && <Suspense fallback={null}><Panel /></Suspense>}
     </>

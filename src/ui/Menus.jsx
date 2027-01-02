@@ -8,6 +8,7 @@ import { locations, sections } from '../data/locations.js';
 import { useMusic } from '../systems/audio.js';
 import { houses, line, roads, shoreAt, yard } from './chart.js';
 import { Arrow, Glyph, Prev } from '../components/Icons.jsx';
+import { Corners } from '../components/Shapes.jsx';
 import { Dialog } from './Panel.jsx';
 
 const show = (menu) => useStore.getState().set({ menu });
@@ -86,12 +87,10 @@ export function HelpMenu() {
 
 const HALF = 68, pct = (v) => `${((v + HALF) / (HALF * 2)) * 100}%`;
 const ROADS = roads.map((r) => line(r)).join(''), SHORE = [4.5, 1.6, 0, -7].map((grow) => line(Array.from({ length: 140 }, (_, i) => shoreAt(i, 140, grow)), true));
-/** Quick travel: the minimap, opened out into a chart of the island. Choosing a place takes you there. */
-export function MapMenu() {
-  const here = useStore((s) => s.location), [hot, setHot] = useState(null);
-  const bind = (l) => ({ onClick: () => travelTo(l.id), onPointerEnter: () => setHot(l.id), onPointerLeave: () => setHot(null), onFocus: () => setHot(l.id), onBlur: () => setHot(null), 'aria-current': here === l.id || undefined });
+/** What the chart shows: the list on the left, the island with its pins on the right. */
+function Chart({ here, hot, bind }) {
   return (
-    <Dialog label="Quick travel" className="map" quiet onClose={() => show(null)}>
+    <>
       <div className="map__side">
         <h2>Quick <em>travel</em></h2>
         <ul>{locations.map((l) => <li key={l.id}><button className={hot === l.id ? 'is-hot' : ''} style={{ '--c': l.color }} {...bind(l)}><i><Glyph name={l.icon} size={20} /></i><span>{l.place}<small>{here === l.id ? 'You are here' : l.name}</small></span></button></li>)}</ul>
@@ -106,6 +105,18 @@ export function MapMenu() {
         </svg>
         {locations.map((l) => <button key={l.id} className={`map__pin${hot === l.id ? ' is-hot' : ''}`} style={{ left: pct(l.x), top: pct(l.z), '--c': l.color }} {...bind(l)}><i><Glyph name={l.icon} size={24} /></i><b>{l.place}</b></button>)}
       </div>
+    </>
+  );
+}
+/** Quick travel: the minimap, opened out into a chart of the island. Choosing a place takes you there. */
+export function MapMenu() {
+  const here = useStore((s) => s.location), [hot, setHot] = useState(null);
+  const bind = (l) => ({ onClick: () => travelTo(l.id), onPointerEnter: () => setHot(l.id), onPointerLeave: () => setHot(null), onFocus: () => setHot(l.id), onBlur: () => setHot(null), 'aria-current': here === l.id || undefined });
+  return (
+    <Dialog label="Quick travel" className="map" quiet onClose={() => show(null)}>
+      <Chart here={here} hot={hot} bind={bind} />
     </Dialog>
   );
 }
+/** The open map as a picture, for the rehearsal behind the loading screen. */
+export const MapPicture = () => <div className="scrim"><section className="dialog map"><Corners quiet /><Chart bind={() => ({})} /></section></div>;
