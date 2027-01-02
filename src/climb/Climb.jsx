@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, BoxGeometry, Color, Group, InstancedMesh, MeshBasicMaterial, Object3D } from 'three';
 import { model } from '../scenes/assets.js';
-import { dress, Signs } from '../scenes/Place.jsx';
+import { dress, Signs, whole } from '../scenes/Place.jsx';
 import { moving } from '../scenes/shadows.js';
 import { places } from '../world/generated/index.js';
 import { byId } from '../data/locations.js';
@@ -109,6 +109,6 @@ function Referee() {
 }
 
 export default function Climb() {
-  const still = useMemo(() => dress(model('climb', 'climb')), []);
+  const still = useMemo(() => whole('climb', 'climb'), []);
   return <><group position={[L.x, L.y, L.z]} rotation-y={L.yaw}><primitive object={still} /><Signs list={places.climb.signs} /></group><Gears /><group userData={moving}><Movers /><Arms /></group><Shards /><Flags /><Goal /><Companion /><Referee /></>;
 }

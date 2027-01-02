@@ -9,9 +9,11 @@ import { WORLD_HALF } from '../world/terrain.js';
 import GroundWorker from '../world/ground.worker.js?worker&inline'; // travels with this code: as a file of its own it queued behind all the models, and the ground was only started once they were in
 
 export const assets = {};
-const index = new Map();
+const index = new Map(), repeated = new Map();
 /** Look a model up by file and node name. Indexed at load, so it still works after the object joins the live scene. */
 export const model = (file, name) => { const o = index.get(`${file}/${name}`); if (!o) throw new Error(`Model ${file}/${name} is missing`); return o; };
+/** The pieces that stand in several places within a node of a model. See copies.js. */
+export const copiesOf = (file, name) => (repeated.get(file) ?? []).filter((o) => o.userData.of === name);
 let pending = null, modelsIn = null;
 
 function buildGround(onProgress) {
@@ -36,7 +38,7 @@ function buildGround(onProgress) {
   });
 }
 
-const keep = (f) => (g) => { assets[f] = g.scene; g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); return g; };
+const keep = (f) => (g) => { assets[f] = g.scene; repeated.set(f, g.scene.children.filter((o) => o.userData.copies)); g.scene.traverse((o) => { if (o.name && !index.has(`${f}/${o.name}`)) index.set(`${f}/${o.name}`, o); }); return g; };
 /** Fetch and decode everything the world needs. Progress is real: bytes in, plus ground building. */
 export function loadAssets(onProgress = () => {}) {
   if (pending) return pending;

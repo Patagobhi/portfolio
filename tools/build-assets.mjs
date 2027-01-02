@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Matrix3, Matrix4, Vector3 } from 'three';
+import { withCopies } from './lib/copies.mjs';
 import { io, writeGLB } from './lib/export.mjs';
 import { byId } from '../src/data/locations.js';
 import * as yard from './models/places.mjs';
@@ -50,10 +51,10 @@ const jobs = {
   // character.glb is owned by Blender (rig + animations): see tools/blender/
 };
 for (const id of ['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'climb', 'wheel']) jobs[id] = async () => {
-  const made = P[id](), kit = made.kit ?? made; await wear(id, kit);
+  const made = withCopies(P[id]), kit = made.kit ?? made; await wear(id, kit);
   const room = kit.anchors.room, c = Math.cos(room?.yaw ?? 0), s = Math.sin(room?.yaw ?? 0);
   const split = room && !made.within && ((x, y, z) => { const dx = x - room.p[0], dz = z - room.p[2], u = dx * c - dz * s, v = dx * s + dz * c; return y > room.p[1] - 0.06 && y < room.p[1] + room.h + 0.05 && (room.round ? Math.hypot(u, v) < room.hw + 0.02 : Math.abs(u) < room.hw + 0.02 && Math.abs(v) < room.hd + 0.02); });
-  await writeGLB(`${OUT}/${id}.glb`, { [id]: { kit, split }, ...(made.parts ?? {}) }); if (made.within) await writeGLB(`${OUT}/${id}-in.glb`, made.within.parts());
+  await writeGLB(`${OUT}/${id}.glb`, { [id]: { kit, split }, ...(made.parts ?? {}) }, { share: true }); if (made.within) await writeGLB(`${OUT}/${id}-in.glb`, made.within.parts());
   return toWorld(kit, byId[id === 'climb' ? 'lab' : id]);
 };
 

@@ -1,6 +1,6 @@
 // A small modelling kit. Everything a building is made of starts as a bent, chamfered, slightly wrong-sized plank.
 import { Matrix4, Vector3, Color, Euler, Quaternion } from 'three';
-import { rng, noise3, fbm3, lerp, clamp } from '../../src/world/math.js';
+import { noise3, fbm3, lerp, clamp } from '../../src/world/math.js';
 import { pal } from '../../src/world/palette.js';
 
 /** Material numbers, in sixteenths. Which painted surface each one wears: LAYER in src/scenes/materials.js. */
@@ -10,8 +10,21 @@ const METALS = new Set([pal.brass, pal.iron, '#c9813f', '#e8a23c', '#2c2b45']);
 const V = (x, y, z) => new Vector3(x, y, z);
 const _c = new Color(), _hsl = {}, S1 = { mat: MAT.smooth, bow: 0, seg: 1, wobble: 0.01 };
 
+/** The generator of src/world/math.js, the same numbers for the same seed, but it can be wound back: at() tells where it is, at(there) returns to it. */
+function rng(seed = 1) {
+  let s = seed >>> 0;
+  const next = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  next.at = (v) => (v === undefined ? s : (s = v)); next.range = (a, b) => a + (b - a) * next(); next.sign = () => (next() < 0.5 ? -1 : 1); next.pick = (arr) => arr[Math.floor(next() * arr.length)]; return next;
+}
+const hash = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+/** What makes one piece different from another, apart from its colour. */
+const sign = (v) => JSON.stringify(v, (_, e) => (typeof e === 'function' || (typeof e === 'string' && e[0] === '#') || (Array.isArray(e) && typeof e[0] === 'string' && e[0][0] === '#') ? undefined : e));
+
 export class Kit {
+  /** Which pieces are made from a dice of their own, so that two of the same kind come out alike: null (none), 'all', or a set of keys for each kit in the order they were started. See copies.mjs. */
+  static plan = null; static made = 0;
   constructor(seed = 1) {
+    this.no = Kit.made++; this.marks = []; this.path = [{ key: '', n: 0 }];
     this.r = rng(seed);
     this.solid = { p: [], n: [], u: [], c: [], m: [] };
     this.glow = { p: [], n: [], u: [], c: [], m: [] };
@@ -27,9 +40,26 @@ export class Kit {
   at(x, y, z, fn, { ry = 0, rx = 0, rz = 0, s = 1 } = {}) {
     const q = new Quaternion().setFromEuler(new Euler(rx, ry, rz, 'YXZ'));
     this.stack.push(this.m.clone().multiply(new Matrix4().compose(V(x, y, z), q, V(s, s, s))));
-    fn(this);
+    this.piece(`at ${fn}`, this.m.clone(), () => fn(this));
     this.stack.pop();
     return this;
+  }
+  /**
+   * Runs the script of one piece and notes which triangles it made and in which frame. Where the plan says so, the piece is made with a dice of its own.
+   * Everything around it stays as it was: the dice of the kit moves on exactly as far, and a piece whose lamps, colliders or signs would move with the new dice keeps its old shape.
+   */
+  piece(id, frame, fn) {
+    const top = this.path[this.path.length - 1], key = `${top.key}.${top.n++}`, plan = Kit.plan, redo = plan && !this.own && !this.quiet && (plan === 'all' || !!plan.get(this.no)?.has(key)), G = [this.solid, this.glow], size = () => G.map((g) => g.m.length), cut = (n) => G.forEach((g, i) => { for (const k of ['p', 'n', 'c']) g[k].length = n[i] * 3; g.u.length = n[i] * 2; g.m.length = n[i]; });
+    const run = () => { this.path.push({ key, n: 0 }); try { return fn(); } finally { this.path.pop(); } }, from = size(); let out;
+    if (!redo) out = run();
+    else {
+      const side = ['lights', 'colliders', 'signs', 'anchors'], r = this.r, was = r.at(), marks = this.marks.length, own = Object.fromEntries(side.map((k) => [k, this[k]])), fresh = () => { for (const k of side) this[k] = k === 'anchors' ? {} : []; }, tell = () => JSON.stringify(side.map((k) => this[k]), (_, v) => (typeof v === 'number' ? Math.round(v * 500) : v));
+      fresh(); this.quiet = true; run(); this.quiet = false; const first = Object.fromEntries(side.map((k) => [k, this[k]])), said = tell(), then = r.at(); cut(from); this.marks.length = marks;
+      fresh(); this.r = rng(hash(id)); out = run(); const same = tell() === said; this.r = r;
+      if (!same) { cut(from); this.marks.length = marks; fresh(); r.at(was); out = run(); for (const k of side) first[k] = this[k]; } else r.at(then);
+      for (const k of side) { this[k] = own[k]; if (k === 'anchors') Object.assign(own[k], first[k]); else own[k].push(...first[k]); }
+    }
+    const to = size(); if (!this.quiet && !this.own) this.marks.push({ key, at: frame, solid: [from[0], to[0]], glow: [from[1], to[1]] }); return out;
   }
 
   color(c, jitter = 0.05) {
@@ -415,6 +445,10 @@ export class Kit {
     this.colliders.push({ t: 'b', x: p.x, z: p.z, hw: w / 2, hd: d / 2, a: Math.atan2(-e.z, e.x), y0: p.y - (y ? 0 : 0.5), y1: p.y + h });
   }
 }
+
+// What a building has several of: where the piece stands within its arguments, and what is left of them
+const at3 = (x, y, z, ...o) => [[x, y, z], o], flat = (...o) => [[0, 0, 0], o], PIECES = { lantern: at3, cushion: at3, window: (x, y, ...o) => [[x, y, 0], o], lampPost: (x, z, { dir, ...o } = {}) => [[x, 0, z], o], stoneWall: flat, plankWall: flat, roofSlope: flat };
+for (const [name, split] of Object.entries(PIECES)) { const make = Kit.prototype[name]; Kit.prototype[name] = function (...a) { const [p, rest] = split(...a); return this.piece(`${name} ${sign(rest)}`, this.m.clone().multiply(new Matrix4().makeTranslation(...p)), () => make.apply(this, a)); }; }
 
 const icoCache = {};
 function icosphere(d) {

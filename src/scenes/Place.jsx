@@ -4,6 +4,7 @@ import { Group, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three';
 import { solidMaterial, glowMaterial } from './materials.js';
 import { signMaterial, screenMaterial } from './screens.js';
 import { model } from './assets.js';
+import { copies } from './copies.js';
 import { byId } from '../data/locations.js';
 import { roomAt } from '../systems/rooms.js';
 import { LATER, useRooms } from '../systems/later.js';
@@ -12,14 +13,19 @@ import Tower from './Tower.jsx';
 import Workshop, { WorkshopPanes } from './Workshop.jsx';
 import { places, machines } from '../world/generated/index.js';
 
-let solid, room, glow;
-export const mats = () => { solid ??= solidMaterial(); room ??= solidMaterial({ indoor: true }); glow ??= glowMaterial(); return { solid, room, glow }; };
+let all;
+export const mats = () => (all ??= { solid: solidMaterial(), room: solidMaterial({ indoor: true }), many: solidMaterial({ copies: true }), roomMany: solidMaterial({ indoor: true, copies: true }), glow: glowMaterial() });
 
 /** Give a loaded model our materials. indoor: it stands in a room. */
 export function dress(object, { cast = true, indoor = false } = {}) {
   const m = mats();
   object.traverse((o) => { if (o.isMesh) { const isGlow = o.material.name === 'glow' || o.material === m.glow; o.material = isGlow ? m.glow : indoor ? m.room : m.solid; o.castShadow = cast && !isGlow; o.receiveShadow = !isGlow; } });
   return object;
+}
+
+/** A node of a model together with the pieces it has several of. */
+export function whole(file, name, o = {}) {
+  const m = mats(), g = new Group(); g.add(dress(model(file, name), o)); g.add(copies(file, name, { solid: o.indoor ? m.roomMany : m.many, glow: m.glow }, o)); return g;
 }
 
 /** Painted signs and live screens attached to a model. */
@@ -45,8 +51,8 @@ export function Signs({ list }) {
 
 export default function Place({ id, small }) {
   const l = byId[id], c = Math.cos(l.yaw), s = Math.sin(l.yaw), inside = useRef(), outer = useRef(), indoor = !!places[id].anchors.room, state = useRooms((r) => r[id]), here = !(id in LATER) || state === 'in' || state === 'ready', own = id === 'studio'; // the shell of the studio has its walls inside; what comes late is the furniture
-  const { object, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: dress(model(id, id)), out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
-  const room = useMemo(() => (indoor && (here || own) && id !== 'tower' ? dress(model(own ? id : LATER[id] ?? id, `${id}In`), { indoor: true }) : null), [id, indoor, here, own]);
+  const { object, out, within } = useMemo(() => { const hit = (q) => indoor && roomAt(l.x + q.m[12] * c + q.m[14] * s, l.z - q.m[12] * s + q.m[14] * c, l.y + q.m[13] - 0.5) === id; return { object: whole(id, id), out: places[id].signs.filter((q) => !hit(q)), within: places[id].signs.filter(hit) }; }, [id, indoor, l, c, s]);
+  const room = useMemo(() => (indoor && (here || own) && id !== 'tower' ? whole(own ? id : LATER[id] ?? id, `${id}In`, { indoor: true }) : null), [id, indoor, here, own]);
   useEffect(() => watch(id, outer.current, inside.current), [id]);
   return (
     <group name={`place-${id}`} ref={outer} position={[l.x, l.y, l.z]} rotation-y={l.yaw}>

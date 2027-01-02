@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { InstancedMesh, MeshBasicMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
 import { model } from '../scenes/assets.js';
-import { dress } from '../scenes/Place.jsx';
+import { dress, whole } from '../scenes/Place.jsx';
 import { moving } from '../scenes/shadows.js';
 import { shared } from '../scenes/materials.js';
 import { WHEEL } from '../data/wheel.js';
@@ -19,7 +19,7 @@ function bulbs() {
   for (let i = 0; i < M * 2; i++) { const a = ((i % M) / M) * TAU + TAU / M / 2, z = i < M ? 1 : -1; o.position.set(Math.cos(a) * R, Math.sin(a) * R, z * (rim + 0.12)); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); } return mesh;
 }
 export default function Wheel() {
-  const place = useRef(), rotor = useRef(), cabins = useRef([]), parts = useMemo(() => ({ rotor: dress(model('wheel', 'rotor')), cabins: Array.from({ length: N }, (_, i) => dress(i < 5 ? model('wheel', `cabin${i}`) : model('wheel', `cabin${i % 5}`).clone())), bulbs: bulbs() }), []);
+  const place = useRef(), rotor = useRef(), cabins = useRef([]), parts = useMemo(() => ({ rotor: whole('wheel', 'rotor'), cabins: Array.from({ length: N }, (_, i) => dress(i < 5 ? model('wheel', `cabin${i}`) : model('wheel', `cabin${i % 5}`).clone())), bulbs: bulbs() }), []);
   const s = useMemo(() => ({ sway: Array(N).fill(0), sv: Array(N).fill(0), v: 0, seat: new Vector3(), hands: [new Vector3(), new Vector3()] }), []);
   useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 0.05), t = clock.elapsedTime; turn(dt); const acc = dt ? (ride.v - s.v) / dt : 0; s.v = ride.v; rotor.current.rotation.z = ride.angle;

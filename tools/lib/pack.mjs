@@ -42,18 +42,19 @@ const FINE = /(character|entry)\.glb$/, FAR = /(islands|mountains|flora|flowers)
 /** Parts with a file of their own: the rooms nobody can see from outside come after the rest (src/scenes/later.js), and the panes that hide the workshop until then come before it. */
 const APART = { hall: ['hallIn', 'hall-in'], workshop: ['room_pane', 'panes'] };
 const apart = (file) => { const [, dir, id] = file.replace(/\\/g, '/').match(/^(.*?)([^/]+)\.glb$/); return APART[id] && { node: APART[id][0], file: `${dir}${APART[id][1]}.glb` }; };
+const theirs = (part, n) => n.getName() === part.node || n.getName().startsWith(`${part.node}_copies`); // a room takes the pieces that stand in it along
 const top = (doc) => doc.getRoot().listScenes()[0].listChildren(), fell = (n) => { for (const c of n.listChildren()) fell(c); n.dispose(); };
 /** A model with the part that was split off back in its place. */
 export async function whole(io, file) {
-  const doc = await open(io, file), part = apart(file); if (!part || top(doc).some((n) => n.getName() === part.node)) return doc;
+  const doc = await open(io, file), part = apart(file); if (!part || top(doc).some((n) => theirs(part, n))) return doc;
   mergeDocuments(doc, await open(io, part.file)); const [scene, more] = doc.getRoot().listScenes(); for (const n of more.listChildren()) scene.addChild(n); more.dispose();
   doc.setLogger(new Logger(Logger.Verbosity.ERROR)); return doc.transform(unpartition(), dedup({ propertyTypes: [PropertyType.MATERIAL], keepUniqueNames: true })); // one block of data, and one `solid` instead of two
 }
 export async function pack(io, file) {
   const part = apart(file), all = part && await open(io, file);
-  if (part && top(all).some((n) => n.getName() === part.node)) {
+  if (part && top(all).some((n) => theirs(part, n))) {
     const was = statSync(file).size, made = []; all.setLogger(new Logger(Logger.Verbosity.ERROR));
-    for (const [f, own] of [[file, false], [part.file, true]]) { const d = cloneDocument(all); for (const n of top(d)) if ((n.getName() === part.node) !== own) fell(n); await d.transform(prune({ keepAttributes: true, keepLeaves: true })); await io.write(f, d); made.push(await packed(io, f)); }
+    for (const [f, own] of [[file, false], [part.file, true]]) { const d = cloneDocument(all); for (const n of top(d)) if (theirs(part, n) !== own) fell(n); await d.transform(prune({ keepAttributes: true, keepLeaves: true })); await io.write(f, d); made.push(await packed(io, f)); }
     return [was, made[0][1] + made[1][1]];
   }
   return packed(io, file);
