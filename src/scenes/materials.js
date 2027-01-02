@@ -74,7 +74,7 @@ const parsF = `varying vec4 vBaked; varying vec2 vDet; varying vec3 vWN; varying
   }
   vec3 skyIn(vec3 d) { float w = pow(max(dot(d, vec3(${GLOW.x.toFixed(3)}, ${GLOW.y.toFixed(3)}, ${GLOW.z.toFixed(3)})), 0.), 6.); return mix(mix(vec3(.10, .09, .20), vec3(.42, .25, .55), smoothstep(-.25, .15, d.y)), vec3(.16, .13, .42), smoothstep(.1, .8, d.y)) + w * vec3(1.5, .72, .34); }\n`;
 // The slope picture leans the surface. The frame comes from how the picture lies on the screen, so no tangents have to be stored.
-const reliefF = `
+export const reliefF = `
         if (relief > 0.) {
           vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 u0 = dFdx(vDet), u1 = dFdy(vDet);
           vec3 N0 = normal, c1 = cross(q1, N0), c0 = cross(N0, q0), T = c1 * u0.x + c0 * u1.x, B_ = c1 * u0.y + c0 * u1.y; float dt = max(dot(T, T), dot(B_, B_)), sc = dt == 0. ? 0. : inversesqrt(dt);

@@ -1,12 +1,12 @@
 // The tiling materials (stone, wood, bark, slate, cloth, paint, metal, earth) as one texture array: rg = slope, b = colour, a = roughness.
-import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RedFormat, RGBAFormat, Texture } from 'three';
+import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RedFormat, RGBAFormat, RGFormat, Texture } from 'three';
 import { asset } from '../systems/asset.js';
-import { pictures, roomPictures } from '../systems/files.js';
+import { pictures, roomPictures, towerPictures } from '../systems/files.js';
 
 const LAYERS = 8;
 const picture = async (url) => { const r = await fetch(asset(url)); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
 
-export const textures = { surfaces: { value: null }, leaf: { value: null }, flower: { value: null }, roomLight: { value: null }, roomSun: { value: null }, clouds: { value: null }, sea: { value: null }, banks: { value: null }, ridge: { value: null } };
+export const textures = { surfaces: { value: null }, leaf: { value: null }, flower: { value: null }, roomLight: { value: null }, roomSun: { value: null }, towerSkin: { value: null }, towerLean: { value: null }, clouds: { value: null }, sea: { value: null }, banks: { value: null }, ridge: { value: null } };
 /** A sheet of grey tiles, kept as a single channel: a quarter of the memory. */
 const sheet = async (url, repeat) => { const t = new Texture(await picture(url)); t.format = RedFormat; t.colorSpace = NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = LinearFilter; if (repeat) t.wrapS = RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 /** A light picture: stored as written by Blender, never mipmapped, because its patches lie close together. */
@@ -22,6 +22,17 @@ export async function surfaceArray(small) {
 }
 /** The light in the workshop, which arrives with the room itself. */
 export async function loadRoomLight(small) { const p = roomPictures(small); [textures.roomLight.value, textures.roomSun.value] = await Promise.all([lightPicture(p['workshop-light']), lightPicture(p['workshop-sun'])]); }
+/** The materials of the contact tower, which arrive with it: colour and roughness in one array, slopes in the other. Unpacked in small pieces, so frames get through in between. */
+export async function loadTowerSurfaces(small) {
+  const s = await picture(towerPictures(small).tower), T = s.width / 4, L = s.height / T, H = T / 4, c = new OffscreenCanvasOr(s.width, H), g = c.getContext('2d', { willReadFrequently: true }), skin = new Uint8Array(T * T * 4 * L), lean = new Uint8Array(T * T * 2 * L);
+  for (let b = 0; b < L * 4; b++) {
+    g.drawImage(s, 0, -b * H); const d = g.getImageData(0, 0, s.width, H).data, base = b * H * T;
+    for (let y = 0; y < H; y++) for (let x = 0; x < T; x++) { const o = base + y * T + x, i = (y * s.width + x) * 4; skin[o * 4] = d[i]; skin[o * 4 + 1] = d[i + 1]; skin[o * 4 + 2] = d[i + 2]; lean[o * 2] = d[i + T * 4]; lean[o * 2 + 1] = d[i + T * 8]; skin[o * 4 + 3] = d[i + T * 12]; }
+    await new Promise((r) => setTimeout(r));
+  }
+  s.close(); const made = (data, format) => { const t = new DataArrayTexture(data, T, T, L); t.format = format; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = small ? 2 : 6; t.unpackAlignment = 1; t.colorSpace = NoColorSpace; t.needsUpdate = true; return t; };
+  textures.towerSkin.value = made(skin, RGBAFormat); textures.towerLean.value = made(lean, RGFormat);
+}
 let last = null;
 /** Asked for on the click and again by the world: the second time they are already on their way. A changed size replaces them. */
 export function loadTextures(small) {

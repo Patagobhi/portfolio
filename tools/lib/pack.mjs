@@ -40,7 +40,7 @@ export async function open(io, file) {
 /** What a model is seen from decides how exact it must be: some are held up to the camera, the landscape never is. */
 const FINE = /(character|entry)\.glb$/, FAR = /(islands|mountains|flora|flowers)\.glb$/;
 /** Parts with a file of their own: the rooms nobody can see from outside come after the rest (src/scenes/later.js), and the panes that hide the workshop until then come before it. */
-const APART = { hall: ['hallIn', 'hall-in'], tower: ['towerIn', 'tower-in'], workshop: ['room_pane', 'panes'] };
+const APART = { hall: ['hallIn', 'hall-in'], workshop: ['room_pane', 'panes'] };
 const apart = (file) => { const [, dir, id] = file.replace(/\\/g, '/').match(/^(.*?)([^/]+)\.glb$/); return APART[id] && { node: APART[id][0], file: `${dir}${APART[id][1]}.glb` }; };
 const top = (doc) => doc.getRoot().listScenes()[0].listChildren(), fell = (n) => { for (const c of n.listChildren()) fell(c); n.dispose(); };
 /** A model with the part that was split off back in its place. */

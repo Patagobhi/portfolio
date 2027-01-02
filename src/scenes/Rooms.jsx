@@ -16,7 +16,7 @@ export default function Rooms() {
     if (!running) return; let live = true, queue = Promise.resolve();
     const bring = async (id) => { performance.mark(`w:${id}`);
       while (live && fx.intro < 1) await frame();
-      if (id === 'studio') for (const make of [...PICTURES, () => textures.roomLight.value, () => textures.roomSun.value]) { await frame(); if (live) gl.initTexture(make(useStore.getState().quality === 'low')); }
+      for (const make of { studio: [...PICTURES, () => textures.roomLight.value, () => textures.roomSun.value], tower: [() => textures.towerSkin.value, () => textures.towerLean.value] }[id] ?? []) { await frame(); if (live) gl.initTexture(make(useStore.getState().quality === 'low')); }
       if (!live) return; useRooms.setState({ [id]: 'in' }); await frame(); await frame(); if (!live) return;
       const looks = new Map(); insideOf(id).traverse((o) => { if (o.material) looks.set(o.material, o); });
       for (const o of looks.values()) { const was = gl.getRenderTarget(); gl.setRenderTarget(post.buffer); gl.compile(o, camera, scene); gl.setRenderTarget(was); await frame(); if (!live) return; }

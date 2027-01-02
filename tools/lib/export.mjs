@@ -14,7 +14,7 @@ export const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTex
 export const packUV = (uv) => Uint16Array.from(uv, (v) => Math.round(clamp((v + 16) / 64) * 65535));
 const b8 = (v) => Math.round(clamp(v) * 255);
 
-/** parts: { name: { kit, bake?: opts|false, at?: [x,y,z], split?: (x,y,z) => boolean } }. Triangles wholly inside `split` go to a node called `<name>In`, so rooms can be skipped while nobody can see them. */
+/** parts: { name: { kit, bake?: opts|false, baked?: light that was baked elsewhere, at?: [x,y,z], extras?: notes kept with the node, split?: (x,y,z) => boolean } }. Triangles wholly inside `split` go to a node called `<name>In`, so rooms can be skipped while nobody can see them. */
 export async function writeGLB(file, parts, { extras } = {}) {
   const doc = new Document().setLogger(new Logger(Logger.Verbosity.ERROR)), buf = doc.createBuffer(), scene = doc.createScene();
   const mats = { solid: doc.createMaterial('solid'), glow: doc.createMaterial('glow') };
@@ -25,7 +25,7 @@ export async function writeGLB(file, parts, { extras } = {}) {
       const g = part.kit[kind], n = g.p.length / 3;
       if (!n) continue;
       tris += n / 3;
-      const baked = kind === 'solid' && part.bake !== false ? bake(g, [...part.kit.lights, ...(part.lights ?? [])], part.bake) : null;
+      const baked = kind === 'solid' && part.baked ? part.baked : kind === 'solid' && part.bake !== false ? bake(g, [...part.kit.lights, ...(part.lights ?? [])], part.bake) : null;
       const col = new Uint8Array(n * 4), lt = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) {
         // colours are stored gamma-encoded: 8 bits are too few for dark linear values
@@ -44,7 +44,7 @@ export async function writeGLB(file, parts, { extras } = {}) {
       mesh.addPrimitive(prim);
       }
     }
-    halves.forEach((h, i) => scene.addChild(doc.createNode(h).setTranslation(part.at ?? [0, 0, 0]).setMesh(meshes[i])));
+    halves.forEach((h, i) => scene.addChild(doc.createNode(h).setTranslation(part.at ?? [0, 0, 0]).setExtras(part.extras ?? {}).setMesh(meshes[i])));
   }
   if (extras) scene.setExtras(extras);
   await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));

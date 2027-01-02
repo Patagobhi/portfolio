@@ -4,7 +4,7 @@ import { asset } from '../systems/asset.js';
 import { FILES as files } from '../systems/files.js';
 import { later, LATER, useRooms } from '../systems/later.js';
 import { planes } from '../systems/planes.js';
-import { loadRoomLight } from './surface.js';
+import { loadRoomLight, loadTowerSurfaces } from './surface.js';
 import { WORLD_HALF } from '../world/terrain.js';
 import GroundWorker from '../world/ground.worker.js?worker&inline'; // travels with this code: as a file of its own it queued behind all the models, and the ground was only started once they were in
 
@@ -52,10 +52,10 @@ export function loadAssets(onProgress = () => {}) {
 }
 
 const coming = {};
-/** One late room: its model, and for the workshop the pictures of its light. */
+/** One late room: its model, for the workshop the pictures of its light, and for the tower those of its materials. */
 function loadRoom(id, small) {
   const say = (state) => useRooms.setState({ [id]: state }); if (useRooms.getState()[id] === 'lost') say('coming');
-  return coming[id] ??= Promise.all([new GLTFLoader().register((p) => planes(p, true)).loadAsync(asset(`/models/${LATER[id]}.glb`)), id === 'studio' && loadRoomLight(small)]).then(([g]) => { keep(LATER[id])(g); say('here'); }).catch((e) => { console.warn(`The inside of ${id} did not arrive`, e); coming[id] = null; say('lost'); });
+  return coming[id] ??= Promise.all([new GLTFLoader().register((p) => planes(p, true)).loadAsync(asset(`/models/${LATER[id]}.glb`)), id === 'studio' && loadRoomLight(small), id === 'tower' && loadTowerSurfaces(small)]).then(([g]) => { keep(LATER[id])(g); say('here'); }).catch((e) => { console.warn(`The inside of ${id} did not arrive`, e); coming[id] = null; say('lost'); });
 }
 /** The rooms nobody can see into from outside, once everything else is down the line. */
 export async function loadRooms(small) { later.fetch = (id) => loadRoom(id, small); await modelsIn; for (const id of Object.keys(LATER)) await loadRoom(id, small); performance.mark('w:rooms'); }
