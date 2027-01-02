@@ -64,7 +64,7 @@ export function ProjectBody({ project }) {
         <div><dt>My part</dt><dd>{project.contribution || <em>To be added</em>}</dd></div>
         <div><dt>Built with</dt><dd>{project.technologies.length ? project.technologies.join(', ') : <em>To be added</em>}</dd></div>
       </dl>
-      <div className="row"><ProjectLink url={project.play} label={project.playLabel ?? 'Play'} />{project.github && <ProjectLink url={project.github} label="Source code" />}</div>
+      <div className="row">{project.status && !project.play ? <span className="button button--empty">{project.status}</span> : <ProjectLink url={project.play} label={project.playLabel ?? 'Play'} />}{project.github && <ProjectLink url={project.github} label="Source code" />}</div>
     </>
   );
 }

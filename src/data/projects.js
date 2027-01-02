@@ -1,6 +1,6 @@
 // One entry per arcade machine, in machine order (left to right).
 //   Descriptions, roles and tools marked (portfolio) were carried over from your earlier simants-arcade site.
-//   play + playLabel: the Play button. Empty = "coming soon".
+//   play + playLabel: the Play button. Empty = "coming soon", or the text in `status` if there is one.
 //   contribution / technologies: leave empty and the panel says "to be added".
 //   screenshots: put files in public/images/projects/ and list them, e.g. ['/images/projects/broadcast-1.webp']
 //   video: a YouTube *embed* URL (https://www.youtube.com/embed/ID) or an .mp4 path in public/
@@ -9,13 +9,13 @@ export const projects = [
     id: 'broadcast-404',
     title: 'Broadcast 404',
     kind: 'First-person horror',
-    description: 'A PS1-inspired first-person horror game set inside a mysterious radio station.',
+    description: 'A PS1-inspired first-person horror game set inside a mysterious radio station. A standalone project.',
     contribution: 'Solo developer: gameplay programming, enemy AI, dialogue system, objective system and UI programming.',
     technologies: ['Unity', 'C#', 'Blender', 'FMOD'],
     screenshots: [],
     video: '',
     github: '',
-    play: '',
+    play: '', status: 'Still in development',
     color: '#ff5a3c',
   },
   {
