@@ -15,6 +15,7 @@ function room(k, { W, D, H, door, t = 0.4 }) {
   k.collideBox(0, D / 2, door.w, t, H + 1.5 - door.h, door.h); k.collideBox(0, 0, W, D, 1.5, H);
   k.anchor('room', 0, 0, 0, { hw: W / 2 - 0.05, hd: D / 2 - 0.05, h: H }); k.anchor('door', 0, 0, D / 2, { w: door.w, h: door.h });
 }
+const PANE = 0.096; // the round pane of a plank door stands in front of the furthest plank (0.08) on both faces, so no board cuts into the circle
 /** One half of a double door: hinge at the origin, reaching along +x. Both faces are finished. */
 function leaf(w, h, fn) { const k = new Kit(77); fn(k, w, h); return { kit: k, bake: { ground: false, cell: 0.09 } }; }
 const handle = (k, w, y = 1.05, c = pal.brass) => { for (const s of [-1, 1]) { k.beam([w - 0.16, y - 0.24, s * 0.12], [w - 0.16, y + 0.24, s * 0.12], 0.045, 0.045, { ...S, c, round: 8 }); for (const e of [-0.2, 0.2]) k.beam([w - 0.16, y + e, s * 0.03], [w - 0.16, y + e, s * 0.13], 0.035, 0.035, { ...S, c }); } };
@@ -86,7 +87,7 @@ export function studio() {
     q.at(-3.1, 0, 2.4, (c) => { for (const a of [0, 1, 2, 3]) c.at(0, U + 1.6, 0, (f) => f.at(0, 0, 0.42, (g) => g.stoneWall(0.95, 5.0, { d: 0.26, course: 0.42, back: false })), { ry: (a * Math.PI) / 2 }); c.block(0, U + 6.55, 0, 1.3, 0.2, 1.3, { c: pal.stoneWarm, mat: MAT.stone }); for (const x of [-0.2, 0.22]) c.lathe(x, U + 6.7, 0, [[0.16, 0], [0.13, 0.42], [0.17, 0.46]], { n: 8, c: '#c76a4e' }); });
   });
   k.lampPost(-5.4, 6.6, { dir: 0.4 }); k.lampPost(5.6, 6.6, { dir: -0.4 }); planter(k, 3.3, D / 2 + 1.05, 1.7); planter(k, -3.3, D / 2 + 1.05, 1.7); barrel(k, 5.9, 3.4, 0.9);
-  const lf = leaf(door.w / 2 - 0.015, door.h - 0.04, (d, w, h) => { d.at(w / 2, 0.02, 0, (p) => p.plankWall(w, h, { c: ['#2a8d8a', '#247a80', '#2f979a'], pw: 0.21, d: 0.1 })); d.beam([w / 2, 0.02, 0], [w / 2, h, 0], w - 0.03, 0.06, { ...S, c: '#1d5f66', up: [0, 0, 1] }); for (const s of [-1, 1]) for (const y of [0.35, 1.35, 2.3]) d.beam([0.02, y, s * 0.07], [w - 0.06, y, s * 0.07], 0.05, 0.13, { ...S, c: pal.iron }); for (const s of [-1, 1]) { d.torus(w * 0.5, 1.86, s * 0.06, 0.2, 0.035, { c: pal.brass, axis: 'z', n: 18, k: 5 }); } d.beam([w * 0.5, 1.86, -0.065], [w * 0.5, 1.86, 0.065], 0.36, 0.36, { ...G(pal.emberHot), round: 14 }); handle(d, w); });
+  const lf = leaf(door.w / 2 - 0.015, door.h - 0.04, (d, w, h) => { d.at(w / 2, 0.02, 0, (p) => p.plankWall(w, h, { c: ['#2a8d8a', '#247a80', '#2f979a'], pw: 0.21, d: 0.1 })); d.beam([w / 2, 0.02, 0], [w / 2, h, 0], w - 0.03, 0.06, { ...S, c: '#1d5f66', up: [0, 0, 1] }); for (const s of [-1, 1]) for (const y of [0.35, 1.35, 2.3]) d.beam([0.02, y, s * 0.07], [w - 0.06, y, s * 0.07], 0.05, 0.13, { ...S, c: pal.iron }); for (const s of [-1, 1]) { d.torus(w * 0.5, 1.86, s * 0.085, 0.2, 0.035, { c: pal.brass, axis: 'z', n: 18, k: 5 }); } d.beam([w * 0.5, 1.86, -PANE], [w * 0.5, 1.86, PANE], 0.36, 0.36, { ...G(pal.emberHot), round: 14 }); handle(d, w); });
   return { kit: k, parts: { leaf: lf } };
 }
 
@@ -221,7 +222,7 @@ export function tower() {
     });
   });
   k.block(0, -0.1, CZ + R + 1.15, 3, 0.2, 0.8, { c: pal.stoneWarm, mat: MAT.stone }); k.lampPost(-3.6, 6.9, { dir: 2.6 }); k.lampPost(3.6, 6.9, { dir: -2.6 }); bunting(k, [-3.6, 2.6, 6.9], [-2.4, 4.3, 4.6], 0.3, 7); bunting(k, [3.6, 2.6, 6.9], [2.4, 4.3, 4.6], 0.3, 7);
-  const lf = leaf(door.w / 2 - 0.015, door.h - 0.04, (d, w, h) => { d.at(w / 2, 0.02, 0, (p) => p.plankWall(w, h, { c: ['#b2493c', '#a13f39', '#bd5442'], pw: 0.22, d: 0.1 })); d.beam([w / 2, 0.02, 0], [w / 2, h, 0], w - 0.03, 0.06, { ...S, c: '#7d2f33', up: [0, 0, 1] }); for (const s of [-1, 1]) { for (const y of [0.3, 2.35]) d.beam([0.03, y, s * 0.07], [w - 0.05, y, s * 0.07], 0.05, 0.14, { ...S, c: pal.brass }); d.torus(w * 0.5, 1.72, s * 0.055, 0.29, 0.05, { c: pal.brass, axis: 'z', n: 24, k: 6 }); } d.beam([w * 0.5, 1.72, -0.062], [w * 0.5, 1.72, 0.062], 0.55, 0.55, { ...G('#a9f5ea'), round: 20 }); handle(d, w, 1.05); });
+  const lf = leaf(door.w / 2 - 0.015, door.h - 0.04, (d, w, h) => { d.at(w / 2, 0.02, 0, (p) => p.plankWall(w, h, { c: ['#b2493c', '#a13f39', '#bd5442'], pw: 0.22, d: 0.1 })); d.beam([w / 2, 0.02, 0], [w / 2, h, 0], w - 0.03, 0.06, { ...S, c: '#7d2f33', up: [0, 0, 1] }); for (const s of [-1, 1]) { for (const y of [0.3, 2.35]) d.beam([0.03, y, s * 0.07], [w - 0.05, y, s * 0.07], 0.05, 0.14, { ...S, c: pal.brass }); d.torus(w * 0.5, 1.72, s * 0.08, 0.29, 0.05, { c: pal.brass, axis: 'z', n: 24, k: 6 }); } d.beam([w * 0.5, 1.72, -PANE], [w * 0.5, 1.72, PANE], 0.55, 0.55, { ...G('#a9f5ea'), round: 20 }); handle(d, w, 1.05); });
   return { kit: k, parts: { leaf: lf } };
 }
 
