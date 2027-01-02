@@ -65,6 +65,7 @@ export async function writeGLB(file, parts, { extras, share = false } = {}) {
     halves.forEach((h, i) => scene.addChild(doc.createNode(h).setTranslation(part.at ?? [0, 0, 0]).setExtras(part.extras ?? {}).setMesh(meshes[i])));
     const off = groups.map((c) => writeCopies(doc, buf, scene, mats, part.kit, lit, c, name, part.split)).filter(Boolean); if (groups.length) console.log(`  ${name}: ${groups.length} pieces stand in ${groups.reduce((a, c) => a + c.marks.length, 0)} places; their light is off by ${off.map((e) => e.map((v) => v.toFixed(3)).join('/')).join(' ')}`);
   }
+  const drawn = scene.listChildren().reduce((a, n) => a + n.getMesh().listPrimitives().reduce((b, p) => b + p.getAttribute('POSITION').getCount() / 3, 0) * (n.getExtras().copies?.at.length ?? 1), 0); if (drawn !== tris) throw new Error(`${file}: ${tris} triangles were modelled, ${drawn} would be drawn`);
   if (extras) scene.setExtras(extras);
   await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
   await io.write(file, doc); await pack(io, file);

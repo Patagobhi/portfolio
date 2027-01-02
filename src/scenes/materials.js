@@ -38,6 +38,8 @@ export function makeDetail() {
 
 /** What the device can afford: 'pbr' (physically based, high and medium) or 'plain' (diffuse only, low). Set once before the world is built. */
 export const look = { pbr: true };
+/** Makes something once, and again when the graphics setting asks for the other kind of material. */
+export const kept = (make) => { let it, pbr; return () => { if (!it || pbr !== look.pbr) { pbr = look.pbr; it = make(); } return it; }; };
 
 const IGN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))';
 // ---- pieces of shader shared by everything that grows ----------------------------------------------------------------------------
@@ -85,15 +87,16 @@ export const reliefF = (at = 'vDet') => `
  * The surface used by all architecture, props, rocks and bark.
  * Vertex colour: rgb = sqrt(albedo), a = ambient occlusion. _light: rgb = sqrt(lamp / 4), a = material number (see LAYER). uv: metres, packed.
  * copies: one of several (copies.js): iLight = its lamp light and openness, as factors, iLean = the side that light comes from.
+ * paint: drawn several times, each in a colour of its own: iPaint, a factor for the parts that are marked in _sway.
  * rock: what is stone is a cliff, not masonry. indoor: smooth things mirror a lit room, not the sky.
  * room: 'map' (light from the two pictures in `light`, on their own uv set) or 'vertex' (light in _light: a also holds the sunlight). See room.js.
  */
-export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = null, fill = 0, fade = null, lying = false, rock = false, indoor = false, copies = false, room = null, light = null } = {}) {
+export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = null, fill = 0, fade = null, lying = false, rock = false, indoor = false, copies = false, paint = false, room = null, light = null } = {}) {
   const pbr = look.pbr, grow = !!fade, opts = { vertexColors: true, side: doubleSide ? DoubleSide : FrontSide };
   const m = pbr ? new MeshStandardMaterial({ ...opts, roughness: 1, metalness: 0 }) : new MeshLambertMaterial(opts);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: shared.uTime, uLamp: shared.uLamp, uDetail: shared.uDetail, uSkin: textures.skin, uLean: textures.lean, uRim: { value: rim }, uFocus: shared.uFocus, uRoom: shared.uRoom, uFade: { value: fade }, uPlayer: shared.uPlayer, uBaked: { value: light?.[0] }, uSunny: { value: light?.[1] } });
-    s.vertexShader = (copies ? 'attribute vec4 iLight; attribute vec3 iLean;\n' : '') + (grow ? 'uniform vec4 uFade; varying vec2 vPart;\n' : '') + (room === 'map' ? 'attribute vec2 uv1; varying vec2 vLm;\n' : '') + parsV + s.vertexShader
+    s.vertexShader = (copies ? 'attribute vec4 iLight; attribute vec3 iLean;\n' : '') + (paint ? 'attribute vec3 iPaint; attribute float _sway;\n' : '') + (grow ? 'uniform vec4 uFade; varying vec2 vPart;\n' : '') + (room === 'map' ? 'attribute vec2 uv1; varying vec2 vLm;\n' : '') + parsV + s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${grow ? rootV(sway) : ''}${room === 'map' ? 'vLm = uv1;' : ''}
         vBaked = _light; vTile = tileOf(${room ? 'floor(_light.a * 17. + .03)' : rock ? 'max(1., floor(_light.a * 16. + .5))' : 'floor(_light.a * 16. + .5)'}, uv * 64. - 16., color.rgb);`)
@@ -102,7 +105,7 @@ export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = 
         #ifdef USE_INSTANCING
           wp0 = instanceMatrix * wp0; wn0 = mat3(instanceMatrix) * wn0;
         #endif${copies ? `
-        vBaked.rgb *= sqrt(max(iLight.rgb * max(0., 1. + dot(iLean, normalize(wn0))), 0.)); vColor.a = min(1., vColor.a * iLight.a);` : ''}
+        vBaked.rgb *= sqrt(max(iLight.rgb * max(0., 1. + dot(iLean, normalize(wn0))), 0.)); vColor.a = min(1., vColor.a * iLight.a);` : ''}${paint ? '\n        vColor.rgb *= mix(vec3(1.), iPaint, _sway);' : ''}
         vWP = (modelMatrix * wp0).xyz; vWN = normalize(mat3(modelMatrix) * wn0);`);
     s.fragmentShader = (grow ? 'varying vec2 vPart; uniform float uFocus;\n' : '') + (room ? `varying vec2 vLm; uniform sampler2D uBaked; uniform sampler2D uSunny; uniform vec3 uPlayer;${roomGLSL}` : '') + parsF + s.fragmentShader
       .replace('#include <color_fragment>', `${grow ? partF(!lying, .14, .36) : ''}
@@ -135,7 +138,7 @@ export function solidMaterial({ sway = 0, doubleSide = false, rim = 0.5, tint = 
         ${room ? 'outgoingLight += fr * uRim * lm * .35;' : ''} outgoingLight += float(${room ? '0.' : '1.'}) * fr * ao * uRim * mix(vec3(.10, .12, .34), vec3(.62, .26, .16), smoothstep(-.4, .8, dot(wn, vec3(-.55, .35, -.6)))) * (.35 + diffuseColor.rgb);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `solid-${pbr}-${grow}-${lying}-${sway}-${rim}-${fill}-${rock}-${indoor}-${copies}-${room}`;
+  m.customProgramCacheKey = () => `solid-${pbr}-${grow}-${lying}-${sway}-${rim}-${fill}-${rock}-${indoor}-${copies}-${paint}-${room}`;
   if (tint) m.color = new Color(tint);
   return m;
 }

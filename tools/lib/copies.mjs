@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 
 import { Kit } from './kit.mjs';
 
-const LEAST = 3, WORTH = 1500, MOST = 8, UNLIKE = 0.17; // copies, triangles saved, groups per part, and how far (0..1) the light of a copy may be off
+const LEAST = 2, WORTH = 1500, MOST = 8, UNLIKE = 0.17; // copies, triangles saved, groups per part, and how far (0..1) the light of a copy may be off
 const v = new Vector3(), n = new Vector3(), q = new Quaternion();
 const range = (g, [a, b], k) => g.slice(a * k, b * k);
 
@@ -30,7 +30,8 @@ export function findCopies(kit) {
         let sum = 0, top = 0; const tint = t.map((e, i) => e / s.t[i]), shine = u.map((e, i) => e / s.u[i]), off = (x, y, k) => { let o = 0; for (let i = 0; i < x.length; i++) o += Math.abs(x[i] - y[i] * k[i % 3]); return o / Math.max(1, x.length); }; for (const [x, y] of [[a.p, s.a.p], [b.p, s.b.p]]) for (let i = 0; i < x.length; i += 3) { const d = (x[i] - y[i]) ** 2 + (x[i + 1] - y[i + 1]) ** 2 + (x[i + 2] - y[i + 2]) ** 2; sum += d; top = Math.max(top, d); }
         const rms = Math.sqrt((sum * 3) / (a.p.length + b.p.length)); if (rms > Math.min(0.03, Math.max(0.004, s.size * 0.02)) || top > 0.02) continue;
         if (off(c, s.c, tint.map(Math.sqrt)) > 0.1 || off(d, s.d, shine.map(Math.sqrt)) > 0.06) continue;
-        s.marks.push(m); s.tint.push(tint); s.shine.push(shine); put = true; break;
+        put = true; if (s.marks.some((o) => o.solid[0] === m.solid[0] && o.glow[0] === m.glow[0])) break; // the same triangles under two marks: a piece that is all its frame holds
+        s.marks.push(m); s.tint.push(tint); s.shine.push(shine); break;
       }
       if (!put) { let size = 0; for (const x of [a.p, b.p]) for (const e of x) size = Math.max(size, Math.abs(e)); sets.push({ a, b, c, d, t, u, size, marks: [m], tint: [[1, 1, 1]], shine: [[1, 1, 1]] }); }
     }
