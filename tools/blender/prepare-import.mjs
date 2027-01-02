@@ -12,14 +12,21 @@ import { clamp, lerp, noise3, smooth } from '../../src/world/math.js';
 import { pal } from '../../src/world/palette.js';
 import { steps, moves, place, YAW } from '../../src/data/climb.js';
 import { WHEEL } from '../../src/data/wheel.js';
-import { Color } from 'three';
+import { Color, Euler, Quaternion } from 'three';
 
 const places = Object.fromEntries(['plaza', 'studio', 'arcade', 'lab', 'hall', 'tower', 'climb', 'wheel'].map((id) => [id, JSON.parse(readFileSync(`src/world/generated/${id}.json`))]));
 const OUT = 'blender-projects/_import';
 mkdirSync(OUT, { recursive: true });
-for (const f of readdirSync('public/models').filter((n) => n.endsWith('.glb') && !['character.glb', 'hall-in.glb', 'tower-in.glb', 'panes.glb'].includes(n))) {
+for (const f of readdirSync('public/models').filter((n) => n.endsWith('.glb') && !['character.glb', 'hall-in.glb', 'panes.glb'].includes(n))) {
   const doc = await whole(io, `public/models/${f}`);
   await doc.transform(dequantize({ pattern: /^(POSITION|NORMAL)$/ }));
+  const scene = doc.getRoot().listScenes()[0];
+  for (const n of scene.listChildren()) { // the website draws these many times from one model: here every copy is an object, all of them sharing its mesh
+    const { at } = n.getExtras(); if (!at) continue;
+    const again = (o, name) => { const k = doc.createNode(name).setMesh(o.getMesh()).setMatrix(o.getMatrix()); o.listChildren().forEach((c, j) => k.addChild(again(c, `${name}_${j}`))); return k; };
+    at.forEach((a, i) => { const name = `${n.getName()}_${i}`; scene.addChild(doc.createNode(name).setTranslation(a.slice(0, 3)).setRotation(new Quaternion().setFromEuler(new Euler(a[3], a[4], a[5], 'YXZ')).toArray()).setScale([a[6], a[7] ?? a[6], a[8] ?? a[6]]).addChild(again(n, `${name}_mesh`))); });
+    n.dispose();
+  }
   for (const e of doc.getRoot().listExtensionsUsed()) if (/meshopt/i.test(e.extensionName)) e.dispose();
   await io.write(`${OUT}/${f}`, doc);
 }

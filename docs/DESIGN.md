@@ -59,6 +59,8 @@ The sky shader and the text draw first without Three.js; the entry objects and t
 
 **Rooms nobody can see into come last** (`src/systems/later.js`, `src/scenes/Rooms.jsx`): the workshop with its light pictures and the insides of the hall and the tower are fetched once the rest is in. Until then the workshop's windows are closed warm panes, and a door that is asked to open waits and opens by itself. A room is brought in over many frames: pictures, shaders, then its models drawn behind their own walls.
 
+**The inside of the contact tower** (`tools/models/tower-inside.mjs`, `src/scenes/Tower.jsx`, `src/scenes/towerMaterial.js`) is built from modules: a wall bay, a pillar, a floor segment, a porthole, a lantern, a letter and so on, each modelled once and drawn with `InstancedMesh` wherever its node lists a place in `extras.at`. The light is baked for the whole room at once. Nine materials (brick, oak, glazed tile, brass, iron, leather, wool, marble, painted wood) come from `tools/blender/33_tower_surfaces.py`, which paints colour, height and roughness; `node tools/pack-textures.mjs tower` packs them into `public/textures/tower.webp` and a half-size `tower-s.webp` for phones. They load with the room. Six app icons hover over the pedestals, one for each link in `src/data/links.js`.
+
 ## 4. How the world is made
 
 No Tripo and no paid modelling service. Buildings, plants and props are modelled as code and built offline by `npm run assets`:
