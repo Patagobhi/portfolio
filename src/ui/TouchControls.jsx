@@ -23,7 +23,7 @@ export default function TouchControls() {
   useEffect(() => { steer('touch', { run: run && !busy }); }, [run, busy]);
   return (
     <div className={`touch${busy ? ' is-dim' : ''}`} inert={busy}>
-      <p className={`touch__hint${seen ? ' is-leaving' : ''}`}>Stick to move. Drag anywhere else to look around.</p>
+      {!prompt && <p className={`touch__hint${seen ? ' is-leaving' : ''}`}>Stick to move. Drag anywhere else to look around.</p>}
       <Stick />
       <div className="touch__keys">
         <Key name="act" label={prompt?.label ?? 'Interact'} onPress={() => press('interact')} disabled={!prompt}><Hand /></Key>
