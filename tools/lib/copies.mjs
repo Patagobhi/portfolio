@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 
 import { Kit } from './kit.mjs';
 
-const LEAST = 2, WORTH = 1500, MOST = 8, UNLIKE = 0.17; // copies, triangles saved, groups per part, and how far (0..1) the light of a copy may be off
+const LEAST = 2, WORTH = 2500, MOST = 8, UNLIKE = 0.17; // copies, triangles saved (fewer are not worth a draw call), groups per part, and how far (0..1) the light of a copy may be off
 const v = new Vector3(), n = new Vector3(), q = new Quaternion();
 const range = (g, [a, b], k) => g.slice(a * k, b * k);
 
