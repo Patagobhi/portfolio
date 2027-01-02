@@ -6,6 +6,7 @@ import { groundGLSL } from './groundGLSL.js';
 import { shared } from './materials.js';
 import { assets } from './assets.js';
 import { textures } from './surface.js';
+import { ORDER } from './order.js';
 
 const v = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 
@@ -39,5 +40,5 @@ export default function Ground() {
     };
     return m;
   }, []);
-  return <mesh name="ground" geometry={assets.ground.geometry} material={material} receiveShadow />;
+  return <mesh name="ground" geometry={assets.ground.geometry} material={material} renderOrder={ORDER.ground} receiveShadow />;
 }

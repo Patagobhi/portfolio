@@ -5,6 +5,7 @@ import { solidMaterial, glowMaterial, leafMaterial, flowerMaterial } from './mat
 import { textures } from './surface.js';
 import { assets, flatten, model } from './assets.js';
 import { SHADOW_ONLY } from './shadows.js';
+import { ORDER } from './order.js';
 import { groundNormal } from '../world/terrain.js';
 
 // How far each small plant is drawn. It dissolves over the last stretch instead of blinking out.
@@ -23,7 +24,7 @@ export default function Flora({ lod, view = 1, a2c = false, shadow = 0 }) {
   const group = useMemo(() => {
     const g = new Group(), glow = glowMaterial({ boost: 1.5 }), sets = [], q = new Quaternion(), turn = new Quaternion(), cache = new Map();
     const mat = (kind, fade, still, lying) => { const k = `${kind}${fade}${still}${lying}`; if (!cache.has(k)) { const f = new Vector4(...fade); cache.set(k, kind === 'flower' ? flowerMaterial({ fade: f, a2c }) : kind === 'leaf' ? leafMaterial({ sway: 1, fade: f, a2c }) : solidMaterial({ sway: still ? 0 : 1, doubleSide: false, rim: still ? 0.4 : 0.3, fade: f, lying })); } return cache.get(k); };
-    const pool = (name, n, fade, still, flat) => { const list = []; plant(name).traverse((o) => { if (!o.isMesh) return; const m = new InstancedMesh(flatten(o), flat ? flat(o.material.name) : o.material.name === 'glow' ? glow : mat(o.material.name, fade, still, /slab/.test(name)), n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = !flat; g.add(m); list.push(m); }); return list; };
+    const pool = (name, n, fade, still, flat) => { const list = []; plant(name).traverse((o) => { if (!o.isMesh) return; const m = new InstancedMesh(flatten(o), flat ? flat(o.material.name) : o.material.name === 'glow' ? glow : mat(o.material.name, fade, still, /slab/.test(name)), n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = !flat; m.renderOrder = ORDER.plants; g.add(m); list.push(m); }); return list; };
     const shade = { solid: new MeshBasicMaterial(), leaf: new MeshBasicMaterial({ map: textures.leaf.value, alphaTest: 0.45, side: DoubleSide }) };
     for (const [type, data] of Object.entries(assets.ground.instances)) {
       const n = data.length / 5, mats = [], at = new Float32Array(n * 2), ball = [], still = /rock|slab/.test(type), bloom = FLOWER.test(type), levels = [type, `${type}Mid`, `${type}Far`].filter(has), reach = (REACH[type] ?? 1e5) * view;

@@ -7,6 +7,7 @@ import { player } from '../systems/runtime.js';
 import { groundGLSL } from './groundGLSL.js';
 import { shared } from './materials.js';
 import { assets } from './assets.js';
+import { ORDER } from './order.js';
 
 const v = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 
@@ -68,5 +69,5 @@ export default function Grass({ count, patch }) {
     uCenter.value.copy(camera.position).addScaledVector(dir, patch * 0.4);
     shared.uPlayer.value = [player.x, player.y, player.z];
   });
-  return <mesh name="grass" geometry={geometry} material={material} frustumCulled={false} receiveShadow />;
+  return <mesh name="grass" geometry={geometry} material={material} frustumCulled={false} renderOrder={ORDER.grass} receiveShadow />;
 }

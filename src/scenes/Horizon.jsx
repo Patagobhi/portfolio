@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import { ORDER, turn } from './order.js';
 import { assets, flatten, model } from './assets.js';
 import { glowMaterial, leafMaterial, shared, solidMaterial } from './materials.js';
 import { disc, grain, skyPack, tiles } from './Sky.jsx';
@@ -25,7 +26,7 @@ export function Range() {
           gl_FragColor = vec4(c * (1. + grain(gl_FragCoord.xy) * .018), 1.);
         }`,
     });
-    const o = assets.mountains; o.traverse((m) => { if (m.isMesh) { m.material = mat; m.castShadow = m.receiveShadow = false; } }); return o;
+    const o = assets.mountains; o.traverse((m) => { if (m.isMesh) { m.material = mat; m.castShadow = m.receiveShadow = false; } }); return turn(o, ORDER.range);
   }, []);
   return <primitive name="range" object={object} />;
 }
@@ -51,10 +52,10 @@ export function Isles({ low }) {
         }`,
     });
     const mats = { solid: solidMaterial(), leaf: leafMaterial({ sway: 0.35 }), glow: glowMaterial(), fall };
-    const wear = (o) => { o.traverse((m) => { if (m.isMesh) { m.material = mats[m.material.name] ?? mats.solid; m.castShadow = false; m.receiveShadow = o.name.startsWith('keel'); m.raycast = () => {}; } }); return o; }, part = (n) => wear(model('islands', n)), has = (n) => { try { return model('islands', n); } catch { return null; } };
+    const wear = (o) => { o.traverse((m) => { if (m.isMesh) { m.material = mats[m.material.name] ?? mats.solid; m.castShadow = false; m.receiveShadow = o.name.startsWith('keel'); m.raycast = () => {}; } }); return turn(o, ORDER.isles); }, part = (n) => wear(model('islands', n)), has = (n) => { try { return model('islands', n); } catch { return null; } };
     const isles = ISLES.map(([n]) => ['_solid', '_leaf', '_glow', '_fall', '_hub'].map((k) => n + k).filter(has).map(part)), m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), list = low ? ROCKS.filter((_, i) => i % 2) : ROCKS;
     sails.current = has('isletD_hub');
-    const rocks = ['_solid', '_leaf'].map((k) => { const o = part(`isletE${k}`), i = new InstancedMesh(flatten(o), o.material, list.length); list.forEach(([a, d, y, s], n) => { const r = (a * Math.PI) / 180; i.setMatrixAt(n, m.compose(new Vector3(Math.sin(r) * d, y, -Math.cos(r) * d), q.setFromAxisAngle(up, n * 2.4), new Vector3(s, s * (1 + (n % 3) * 0.12), s))); }); i.raycast = () => {}; i.computeBoundingSphere(); return i; });
+    const rocks = ['_solid', '_leaf'].map((k) => { const o = part(`isletE${k}`), i = new InstancedMesh(flatten(o), o.material, list.length); list.forEach(([a, d, y, s], n) => { const r = (a * Math.PI) / 180; i.setMatrixAt(n, m.compose(new Vector3(Math.sin(r) * d, y, -Math.cos(r) * d), q.setFromAxisAngle(up, n * 2.4), new Vector3(s, s * (1 + (n % 3) * 0.12), s))); }); i.renderOrder = ORDER.isles; i.raycast = () => {}; i.computeBoundingSphere(); return i; });
     return { keel: ['keel_solid', 'keel_leaf'].map(part), isles, rocks, fall, mats };
   }, [low]);
   useEffect(() => () => { rocks.forEach((r) => { r.geometry.dispose(); r.dispose(); }); Object.values(mats).forEach((m) => m.dispose()); }, [rocks, mats]);

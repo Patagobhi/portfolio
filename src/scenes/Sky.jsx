@@ -5,6 +5,7 @@ import { DISC, fullSkyGLSL, skyGLSL } from './atmosphere.js';
 import { shared } from './materials.js';
 import { textures } from './surface.js';
 import { rng } from '../world/math.js';
+import { ORDER } from './order.js';
 
 // Every cloud here was computed as a real volume (tools/sky). The browser only mixes light into the finished pictures, so the sky costs the same on every machine.
 export const tiles = (name, of, n) => /* glsl */ `uniform sampler2D ${name}; float ${of}(float k, vec2 p) { return texture2D(${name}, vec2(p.x, (k + clamp(p.y, .002, .998)) / ${n}.)).r; }`;
@@ -27,7 +28,7 @@ function Dome() {
       }`,
   }), []);
   useFrame(() => ref.current.position.copy(camera.position));
-  return <mesh name="dome" ref={ref} material={mat} frustumCulled={false} renderOrder={-10}><sphereGeometry args={[700, 40, 24]} /></mesh>;
+  return <mesh name="dome" ref={ref} material={mat} frustumCulled={false} renderOrder={ORDER.sky}><sphereGeometry args={[700, 40, 24]} /></mesh>;
 }
 
 /** The world floats on this: a relief of billows with its own light and shade, close rings fine, far rings coarse. */
