@@ -1,5 +1,5 @@
 /* What goes inside the cards. The picture is on the left and standing on its blobs, the words are on the right. */
-.panel__body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); align-items: center; gap: clamp(24px, 4.5vw, 64px); flex: 1; min-height: 0; overflow: hidden auto; padding: 8px 16px; margin: -8px -16px; scrollbar-width: thin; scrollbar-color: #b9c4ee transparent; }
+.panel__body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); align-items: center; gap: clamp(24px, 4.5vw, 64px); flex: 1; min-height: 0; overflow: hidden auto; --out: 32px; padding: 8px var(--out); margin: -8px calc(var(--out) * -1); /* it clips what it scrolls, so it reaches out far enough for the shadows */ scrollbar-width: thin; scrollbar-color: #b9c4ee transparent; }
 .panel__art { min-width: 0; }
 .panel__text { min-width: 0; animation: words .5s .06s var(--ease) both; }
 @keyframes words { from { opacity: 0; transform: translateY(12px); } }
@@ -64,7 +64,7 @@
 .tests { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; margin-bottom: 20px; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-2); } .tests b { display: block; font-weight: 600; font-size: 1rem; color: var(--cobalt); }
 
 @media (max-width: 760px) {
-  .panel__body { grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: 8px; }
+  .panel__body { --out: 24px; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: 8px; }
   .panel__art { width: min(100%, 264px); margin: 0 auto; } .panel__art:has(.framed) { width: min(100%, 300px); } .panel--about .panel__art { width: min(100%, 288px); } .panel--climb .panel__art, .panel--contact .panel__art { width: 168px; }
   .where { display: grid; } .where a { justify-self: start; } .where a + span::before { content: none; }
   .panel--skills .corner--tl, .panel--reel .corner--tl { display: none; }
