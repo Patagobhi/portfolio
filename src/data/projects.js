@@ -6,17 +6,17 @@
 //   video: an .mp4 path in public/, shown first and followed by the screenshots (poster: its picture until it plays), or a YouTube *embed* URL (https://www.youtube.com/embed/ID), shown alone
 export const projects = [
   {
-    // From its two LinkedIn devlogs: update 1 (activity-7477718543346618368) and update 2 (activity-7480206255999864832, the video)
+    // From its two LinkedIn devlogs: update 1 (activity-7477718543346618368) and update 2 (activity-7480206255999864832)
     id: 'broadcast-404',
     title: 'Broadcast 404',
     kind: 'First-person psychological horror',
     description: 'A PS1-inspired psychological horror game set in KFAM 404, a late-night radio station. It is 11 PM and you are the only one on shift. Read the manager’s note, switch on the console, start the broadcast and answer the phone. Then the transmission dies, and you have to find out why.',
     contribution: 'Solo developer: gameplay programming, enemy AI, dialogue system, objective system and UI programming.',
     technologies: ['Unity', 'C#', 'Blender', 'FMOD'],
-    screenshots: [1, 2, 3, 4, 5, 6].map((n) => `/images/projects/broadcast-404-${n}.webp`),
-    video: '/video/broadcast-404.mp4', poster: '/images/projects/broadcast-404-video.webp',
+    screenshots: [1, 2, 3, 4].map((n) => `/images/projects/broadcast-404-${n}.webp`),
+    video: '',
     github: '',
-    play: 'https://www.linkedin.com/posts/simant-pandit-634a13312_broadcast404-sologamedev-gamedevelopment-activity-7480206255999864832-LAcd', playLabel: 'Read the devlog', status: 'Development in Progress',
+    play: '', status: 'Development in Progress',
     color: '#ff5a3c',
   },
   {
