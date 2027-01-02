@@ -32,6 +32,21 @@ const label = (g, t, y, c, s = 15, f = SERIF) => { g.font = `700 ${s}px ${f}`; g
 const sky = (g, a, b, h = H) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H); };
 const title = (id) => projects.find((p) => p.id === id)?.title ?? '';
 
+/** A small picture, one letter per pixel. */
+const INK = { w: '#ffffff', d: '#2b2430', k: '#14121c', t: '#3f9c76', c: '#62ffcf', G: '#3dff3d', h: '#6b3a2c', f: '#ffeab8', F: '#ffbf78', g: '#6ac23a', e: '#3b7a35', b: '#3a6a9c', s: '#6a7bff' };
+const pic = (g, rows, x, y) => rows.forEach((row, j) => [...row].forEach((ch, i) => INK[ch] && bar(g, INK[ch], x + i, y + j, 1, 1)));
+// Clueless: the boy, two of the masks and a level, drawn after the game's own pixel art.
+const BOY = ['.hhhhhhhhhh.', 'hhffffffffhh', 'hffffffffffF', 'fffdffffdffF', 'fffdffffdffF', 'ffffffffffFF', '.ffffddffFF.', '..ffffffff..', '.ggwttttwge.', 'gggwttttwgge', 'gggwttttwgge', '.ggwttttwge.', '...bb..bb...', '...ss..ss...'];
+const MASKS = { skull: ['.wwwwwwww.', 'wwwwwwwwww', 'wwwwwwwwww', 'wddwwwwddw', 'wddwddwddw', 'wwwwddwwww', '.wwwwwwww.', '..wdwwdw..'], goggles: ['....kkk.....', 'cttttttttttt', 'kkkktttkkkkt', 'kGwkkkkkGwkk', 'kkkktttkkkkt', 'cttttttttttt'] };
+const STEPS = [[0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [4, 4], [5, 4], [6, 4], [7, 4], [7, 3], [7, 2], [8, 2], [9, 2], [9, 1]];
+let level; // painted once, then copied
+function clueLevel() {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; bar(g, '#73771d', 0, 0, W, H);
+  for (let i = 0; i < 70; i++) bar(g, i % 2 ? '#858a2a' : '#63681a', (i * 53) % W, 18 + ((i * 37) % 76), 3, 1); g.strokeStyle = 'rgba(30,34,8,.28)'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= W; x += 16) { g.moveTo(x + 0.5, 20); g.lineTo(x + 0.5, 100); } for (let y = 20; y <= 100; y += 16) { g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); } g.stroke();
+  const wall = (x, y, w) => { bar(g, '#33296b', x, y, w, 20); for (let i = 0; i * 8 < w; i++) for (let j = 0; j < 3; j++) { const q = x + i * 8 + (j % 2) * 3; bar(g, j < 2 ? '#f0dca0' : '#4c3f9c', q, y + 1 + j * 6, 7, 5); bar(g, j < 2 ? (i + j) % 3 ? '#cf9ccb' : '#deb2d8' : '#5d50b4', q, y + 1 + j * 6, 6, 4); } for (let i = 0; i < w; i += 3) bar(g, '#7be04a', x + i, y + 19 - (i % 2), 1, 2); };
+  wall(0, 0, W); wall(0, 32, 52); wall(80, 32, 30); return c;
+}
+
 const art = {
   welcome(g, t) {
     sky(g, '#0a2e44', '#0d4a55'); for (let y = 0; y < H; y += 8) bar(g, 'rgba(95,224,196,.06)', 0, y, W, 1);
@@ -63,8 +78,12 @@ const art = {
     else if (v === 1) { bar(g, '#0b2f52', 0, 0, W, H); for (let i = 0; i < 6; i++) { const x = (i * 41 + t * 34) % 190 - 15; bar(g, ['#45e6ee', '#ffc46b', '#ff7a5a'][i % 3], x, 20 + ((i * 17) % 50) + Math.sin(t * 3 + i) * 6, 13, 13); } bar(g, '#e8fbff', 80 + Math.sin(t * 1.7) * 52, 86, 24, 5); label(g, '×3', 74, '#c9fbff', 30); }
     else { sky(g, '#3a1a6b', '#e0508f'); const p = Math.floor(t * 6) % 10; for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) bar(g, (i + j + p) % 5 ? 'rgba(255,240,220,.16)' : '#b7ff5a', 8 + i * 15, 14 + j * 15, 11, 11); label(g, 'Maxxers', 92, '#fff0dc', 27); }
   },
-  'modi-surf'(g, t) {
-    sky(g, '#ff9a5e', '#ffe08a', 60); g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(112, 38, 15, 0, 7); g.fill(); const wave = (c, y, a, f, s) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 3) g.lineTo(x, y + Math.sin(x * f + t * s) * a); g.lineTo(W, H); g.fill(); }; wave('#2fb8c9', 58, 6, 0.045, 1.4); const x = 56 + Math.sin(t * 0.8) * 24, y = 66 + Math.sin(x * 0.06 + t * 2) * 8; g.save(); g.translate(x, y); g.rotate(Math.cos(x * 0.06 + t * 2) * 0.3); bar(g, '#ff5a4a', -15, 0, 30, 4); bar(g, '#2a1a4a', -4, -12, 7, 12); bar(g, '#c98a62', -3, -18, 6, 6); bar(g, '#c98a62', -11, -11, 18, 3); g.restore(); wave('#1583a8', 74, 7, 0.06, 2); wave('#0d5f88', 90, 4, 0.08, 2.6); label(g, title('modi-surf'), 108, '#fff6da', 22);
+  clueless(g, t) { // he walks the grid: a new mask goes on, the old one stays where he stood
+    g.drawImage(level ??= clueLevel(), 0, 0); const T = 16, s = Math.min(t % 6.5, 4.6) * 2.5, i = Math.min(STEPS.length - 2, Math.floor(s)), k = Math.min(1, (s - i) * 1.6), [c0, r0] = STEPS[i], [c1, r1] = STEPS[i + 1], at = (c, r) => [c * T, r * T + 20];
+    const worn = s < 3 ? null : s < 7 ? 'skull' : 'goggles', put = (id, c, r) => pic(g, MASKS[id], at(c, r)[0] + 2, at(c, r)[1] + 3 + Math.sin(t * 4) * 1.2);
+    bar(g, `rgba(255,255,255,${0.75 + 0.25 * Math.sin(t * 5)})`, ...at(9, 1), 13, 13); if (s < 3) put('skull', 3, 3); if (s < 7) put('goggles', 6, 4); else put('skull', 6, 4);
+    const x = (c0 + (c1 - c0) * k) * T + 2, y = at(0, r0 + (r1 - r0) * k)[1] - 4 - (k < 1 ? Math.sin(k * 3.14) * 2 : 0); pic(g, BOY, x, y); if (worn) pic(g, MASKS[worn], x + (worn === 'skull' ? 1 : 0), y + 1);
+    bar(g, 'rgba(12,10,20,.78)', 0, 91, W, 25); label(g, title('clueless'), 109, '#ff9a2e', 21);
   },
 };
 
