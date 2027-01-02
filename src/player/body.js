@@ -8,7 +8,8 @@ import { scooter } from '../systems/scooter.js';
 import { clamp, damp } from '../world/math.js';
 
 const UP = new Vector3(0, 1, 0), GRIP = [0.215, 0.965, 0.253];
-const wrist = (m) => { const h = new Vector3(-0.1 * m, -0.42, 0.9).normalize(); return new Vector3(GRIP[0] * m, GRIP[1] + 0.022, GRIP[2]).addScaledVector(h, -0.105); }; // where the clip holds the wrists when the bars are straight
+/** Where the wrist is when the palm lies on a bar of radius r that runs across, the hand pointing along `way`. m: 1 left, -1 right. The clips are made with the same numbers (tools/blender/12_hero_rig.py). */
+export const wrist = (bar, r, way, m) => { const h = new Vector3(way[0] * m, way[1], way[2]).normalize(); return new Vector3(bar[0] * m, bar[1], bar[2]).addScaledVector(h, -0.072).addScaledVector(new Vector3(-m, 0, 0).cross(h).normalize(), m * (0.024 + r)); };
 const bars = (steer, out) => out.makeRotationFromEuler(new Euler(-0.14, 0, 0)).multiply(new Matrix4().makeRotationY(steer)).setPosition(0, 0.2, 0.36);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -16,7 +17,7 @@ export class Body {
   constructor(rig) {
     this.rig = rig; this.b = {}; rig.traverse((o) => { if (o.isBone) this.b[o.name.replace(/\W/g, '')] = o; });
     this.feet = ['L', 'R'].map((s) => ({ s, off: 0, pitch: 0, roll: 0, h: 0 })); this.drop = 0; this.on = 0; this.head = { yaw: 0, pitch: 0 }; this.acc = 0; this.bob = 0; this.wink = 2; this.bv = 0; this.vy = 0; this.sp = 0;
-    this.rest = bars(0, new Matrix4()).invert(); this.hold = [1, -1].map((m) => wrist(m).applyMatrix4(this.rest)); this.grip = 0; this.hands = 0;
+    this.rest = bars(0, new Matrix4()).invert(); this.hold = [1, -1].map((m) => wrist(GRIP, 0.022, [-0.1, -0.42, 0.9], m).applyMatrix4(this.rest)); this.lap = 0; this.grip = 0; this.hands = 0;
     this.v = new Vector3(); this.t = new Vector3(); this.pole = new Vector3(); this.q = new Quaternion(); this.q2 = new Quaternion(); this.m = new Matrix4(); this.f = new Vector3(); this.r = new Vector3();
   }
   update({ root, lean, dt, spin, still }) {
@@ -60,7 +61,7 @@ export class Body {
       ['L', 'R'].forEach((s, i) => { t.copy(this.hold[i]).applyMatrix4(m).applyMatrix4(lean.matrixWorld); reach(b[`arm${s}`], b[`fore${s}`], b[`hand${s}`], t, this.grip, null, twist); });
     }
     if (this.hands > 0.01 && player.climb) { const c = player.climb; for (const [s, k] of [['L', 1], ['R', -1]]) { t.set(c.ex, c.y1 + 0.05, c.ez).addScaledVector(r, 0.20 * k).addScaledVector(f, 0.05); this.pole.copy(r).multiplyScalar(k).addScaledVector(UP, -0.6).addScaledVector(f, -0.3).normalize(); reach(b[`arm${s}`], b[`fore${s}`], b[`hand${s}`], t, this.hands, this.pole); } }
-    if (player.seat?.hands) for (const [s, i] of [['L', 0], ['R', 1]]) reach(b[`arm${s}`], b[`fore${s}`], b[`hand${s}`], t.copy(player.seat.hands[i]), 0.95);
+    this.lap = damp(this.lap, player.seat?.hands ? 1 : 0, 9, dt); if (player.seat?.hands) ['L', 'R'].forEach((s, i) => reach(b[`arm${s}`], b[`fore${s}`], b[`hand${s}`], t.copy(player.seat.hands[i]), this.lap));
     if (player.reach) { const p = player.reach; p.t += dt; const w = clamp(p.t / 0.28) * clamp((0.66 - p.t) / 0.24); boneAt(b.armR, v); t.set(p.x, p.y, p.z).sub(v); const d = t.length(); t.multiplyScalar(Math.min(0.42, d - 0.05) / d).add(v); if (t.clone().sub(v).dot(f) > 0) reach(b.armR, b.foreR, b.handR, t, w * 0.9); }
 
     // ---- eyes: a blink every few seconds, now and then a double one ----

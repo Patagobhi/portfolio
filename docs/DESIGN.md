@@ -76,6 +76,8 @@ one or two draw calls per building.
 (`14_ROOM_ARCHITECTURE` to `17_ROOM_PROPS`), plants, mountains and islands, the gameplay-reel cinema, and the controller and treasures of the entry screen (scene `ENTRY_Objects`).
 The scripts in `tools/blender/` rebuild each part, and `70_assemble.py` puts them all together.
 The controller on the title screen is edited in its own file, `blender-projects/controller.blend`, built by `07_controller.py`.
+The live character (`public/models/character.glb`) comes from `12_hero_rig.py`: 21 bones, three of them in each hand, so the fingers close around what he holds. The `.blend` still has the earlier rig without fingers.
+The lap bar on the wheel and the clip of him sitting share their numbers through `WHEEL.bar` in `src/data/wheel.js`: change one and make the other again.
 The scooter and the game cabinets start in `tools/models/` and are finished in Blender by `09_props.py`.
 Building shells are edited in `tools/models/`, not in Blender: the `.blend` imports them for layout, lighting and renders.
 
