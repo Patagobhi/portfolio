@@ -1,21 +1,22 @@
 // One entry per arcade machine, in machine order (left to right).
 //   Descriptions, roles and tools marked (portfolio) were carried over from your earlier simants-arcade site.
-//   play + playLabel: the Play button. Empty = "coming soon", or the text in `status` if there is one.
+//   play + playLabel: the main button. Empty = "coming soon", unless there is a `status`, which shows beside it.
 //   contribution / technologies: leave empty and the panel says "to be added".
 //   screenshots: put files in public/images/projects/ and list them, e.g. ['/images/projects/broadcast-1.webp']
-//   video: a YouTube *embed* URL (https://www.youtube.com/embed/ID) or an .mp4 path in public/
+//   video: an .mp4 path in public/, shown first and followed by the screenshots (poster: its picture until it plays), or a YouTube *embed* URL (https://www.youtube.com/embed/ID), shown alone
 export const projects = [
   {
+    // From its two LinkedIn devlogs: update 1 (activity-7477718543346618368) and update 2 (activity-7480206255999864832, the video)
     id: 'broadcast-404',
     title: 'Broadcast 404',
-    kind: 'First-person horror',
-    description: 'A PS1-inspired first-person horror game set inside a mysterious radio station. A standalone project.',
+    kind: 'First-person psychological horror',
+    description: 'A PS1-inspired psychological horror game set in KFAM 404, a late-night radio station. It is 11 PM and you are the only one on shift. Read the manager’s note, switch on the console, start the broadcast and answer the phone. Then the transmission dies, and you have to find out why.',
     contribution: 'Solo developer: gameplay programming, enemy AI, dialogue system, objective system and UI programming.',
     technologies: ['Unity', 'C#', 'Blender', 'FMOD'],
-    screenshots: [],
-    video: '',
+    screenshots: [1, 2, 3, 4, 5, 6].map((n) => `/images/projects/broadcast-404-${n}.webp`),
+    video: '/video/broadcast-404.mp4', poster: '/images/projects/broadcast-404-video.webp',
     github: '',
-    play: '', status: 'Still in development',
+    play: 'https://www.linkedin.com/posts/simant-pandit-634a13312_broadcast404-sologamedev-gamedevelopment-activity-7480206255999864832-LAcd', playLabel: 'Read the devlog', status: 'Development in Progress',
     color: '#ff5a3c',
   },
   {
@@ -73,5 +74,19 @@ export const projects = [
     github: '',
     play: 'https://drive.google.com/file/d/1m6ZJFhMEZePsuG9MMUeigmkwwo2QLEfp/view?usp=sharing', playLabel: 'Download for Android',
     color: '#3aa0ff',
+  },
+  {
+    // From https://www.linkedin.com/posts/simant-pandit-634a13312_unity-unity3d-gamedevelopment-activity-7459339611845210113-kVo-  (the name is the Unity project's own)
+    id: 'playable-piano',
+    title: 'Playable Piano',
+    kind: 'Game mechanics system',
+    description: 'A first-person piano you can really play. You walk up to it, aim the crosshair at a key and press it: the key moves and its note sounds at once. MIDI support and autoplay are planned next.',
+    contribution: 'The FPS character controller, crosshair interaction, key animations and real-time audio feedback for every key.',
+    technologies: ['Unity', 'C#'],
+    screenshots: [1, 2].map((n) => `/images/projects/playable-piano-${n}.webp`),
+    video: '/video/playable-piano.mp4', poster: '/images/projects/playable-piano-video.webp',
+    github: '',
+    play: 'https://www.linkedin.com/posts/simant-pandit-634a13312_unity-unity3d-gamedevelopment-activity-7459339611845210113-kVo-', playLabel: 'See it on LinkedIn',
+    color: '#4fe3c1',
   },
 ];

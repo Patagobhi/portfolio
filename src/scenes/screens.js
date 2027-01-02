@@ -101,6 +101,9 @@ const ARENAS = [
 ];
 function arena(a) { if (!a.picture) { a.picture = document.createElement('canvas'); a.picture.width = W; a.picture.height = H; a.floor(a.picture.getContext('2d')); } return a.picture; }
 
+// Playable Piano: the keys the crosshair visits, a run of my own up and down the white keys.
+const TUNE = [2, 4, 6, 9, 6, 4, 3, 5, 7, 10, 7, 5, 1, 4, 6, 8, 11, 8, 6, 4, 5, 7, 9, 13];
+
 const art = {
   welcome(g, t) {
     sky(g, '#0a2e44', '#0d4a55'); for (let y = 0; y < H; y += 8) bar(g, 'rgba(95,224,196,.06)', 0, y, W, 1);
@@ -146,6 +149,22 @@ const art = {
     pic(g, LEHENGA.HERO, hx - 10, hy - 11 + Math.sin(t * 9), ink); if (!p) for (let i = 0; i < 4; i++) bar(g, '#ffd86a', hx + 14 + ((t * 90 + i * 17) % 68), hy + 5 + i % 2, 4, 1);
     for (let i = 0; i < 5; i++) pic(g, LEHENGA.HEART, 5 + i * 9, 4, i < 5 - n ? ink : { h: '#5b5660' }); bar(g, 'rgba(8,10,30,.86)', 0, 91, W, 25); label(g, title('lehenga-me-ak47'), 109, '#ffd91a', 17);
   },
+  'playable-piano'(g, t) { // the crosshair goes from key to key; each one sinks, lights up and sends its note off
+    sky(g, '#9db4c8', '#dfe6ea', 40); for (let j = 0; j < 4; j++) for (let i = -9; i < 10; i++) { const y0 = 22 + j * j * 4, y1 = 22 + (j + 1) ** 2 * 4, q = (x, y) => [80 + x * (6 + (y - 22) * 0.55), y]; g.fillStyle = (i + j) % 2 ? '#c9c6c2' : '#a3a5ad'; g.beginPath(); g.moveTo(...q(i, y0)); g.lineTo(...q(i + 1, y0)); g.lineTo(...q(i + 1, y1)); g.lineTo(...q(i, y1)); g.fill(); }
+    bar(g, '#0d0d14', 6, 16, 148, 46); bar(g, '#1d1f2c', 10, 20, 140, 2); bar(g, '#2b2f42', 6, 44, 148, 1); bar(g, '#090910', 0, 44, 8, 47); bar(g, '#090910', 152, 44, 8, 47); bar(g, '#14141d', 0, 86, W, 6); bar(g, '#f6fbff', 104, 19, 12, 1);
+    const k = Math.floor(t / 0.4), s = (t / 0.4) % 1, now = TUNE[k % 24], next = TUNE[(k + 1) % 24], x = (n) => 8 + n * 9 + 4;
+    for (let n = 0; n < 16; n++) { const on = n === now && s < 0.7; bar(g, on ? '#4fe3c1' : '#f3eeea', 8 + n * 9, 50 + (on ? 3 : 0), 8, 34); bar(g, on ? '#249a80' : '#aca6ae', 8 + n * 9, 84 + (on ? 2 : 0), 8, 3); } for (let n = 0; n < 15; n++) if (![2, 6].includes(n % 7)) { bar(g, '#12121b', 14 + n * 9, 49, 5, 20); bar(g, '#3a3d52', 15 + n * 9, 50, 1, 17); }
+    for (let i = 0; i < 5; i++) { const a = s + i, n = TUNE[(((k - i) % 24) + 24) % 24]; if (k < i) break; g.globalAlpha = Math.max(0, 1 - a / 5); const px = x(n) + Math.sin(a * 2 + n) * 3, py = 44 - a * 8; bar(g, '#4fe3c1', px - 3, py, 4, 3); bar(g, '#4fe3c1', px, py - 7, 1, 8); bar(g, '#4fe3c1', px, py - 7, 4, 2); } g.globalAlpha = 1;
+    const e = s < 0.6 ? 0 : (s - 0.6) / 0.4, cx = x(now) + (x(next) - x(now)) * e, cy = 77 - Math.sin(e * 3.14) * 3; for (const [w, h, d] of [[1, 3, 3], [3, 1, 3]]) for (const q of [-1, 1]) bar(g, '#ff3d5a', cx + (w === 3 ? q * d : 0) - (w >> 1), cy + (h === 3 ? q * d : 0) - (h >> 1), w, h); bar(g, '#ff3d5a', cx, cy, 1, 1);
+    bar(g, 'rgba(8,10,20,.88)', 0, 92, W, 24); label(g, title('playable-piano'), 109, '#4fe3c1', 20);
+  },
+};
+
+// The arcade's television: every machine's animation from its start, for as long as one round of it takes, and the three minigames of Aura Maxxers one by one.
+const ROUND = { 'broadcast-404': 9, 'orb-of-valor': 12, clueless: 6.5, 'lehenga-me-ak47': 12, 'playable-piano': 9.6 }, CHANNELS = projects.flatMap(({ id }) => (id === 'aura-maxxers' ? [[id, 5, 0], [id, 5.2, 1], [id, 4, 2]] : art[id] ? [[id, ROUND[id] ?? 8, 0]] : [])), LOOP = CHANNELS.reduce((s, c) => s + c[1], 0);
+art.tv = (g, t) => {
+  let u = t % LOOP, n = 0; while (u >= CHANNELS[n][1]) u -= CHANNELS[n++][1]; const [id, , v] = CHANNELS[n]; art[id](g, u, v);
+  if (u < 0.35) for (let i = 0; i < 260; i++) bar(g, ['#0b0d1c', '#8f97b8', '#e8ecff'][i % 3], Math.random() * W - 8, Math.random() * H, 6 + Math.random() * 22, 2); // static while the channel changes
 };
 
 /** For canvases that are painted again and again: kept in ordinary memory. From the graphics card each new picture would be read back first, which cost up to 50 ms a time. */

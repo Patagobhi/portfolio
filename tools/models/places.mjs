@@ -2,6 +2,7 @@
 import { Kit, MAT, V } from '../lib/kit.mjs';
 import { pal } from '../../src/world/palette.js';
 import { lerp } from '../../src/world/math.js';
+import { raise } from '../lib/outline.mjs';
 
 import { stoneDisc, barrel, crate } from './props.mjs';
 import { INK, HERO, SKELETON, ZOMBIE, BULL, GOBLIN, HEART } from '../../src/data/lehenga.js';
@@ -99,6 +100,28 @@ export function machines() {
       k.at(e * x, 0.12 + h + 0.235, z - 0.03, (q) => voxels(q, who, 0.043, map), { ry: -e * 0.24 }); k.light(e * x, 0.5 + h, z + 0.5, '#ffe2b8', 0.7, 1.6);
     }
     for (const e of [-1, 1]) { k.lathe(e * 0.66, 0.12, 0.4, [[0.05, 0], [0.045, 0.16], [0.001, 0.165]], { n: 10, c: '#8c7fb8', mat: MAT.smooth }); k.sphere(e * 0.66, 0.325, 0.4, 0.028, { c: '#ffb648', glow: true, rings: 5, n: 8, sy: 1.7 }); k.light(e * 0.66, 0.38, 0.5, '#ffab4a', 0.8, 1.5); }
+  });
+  mk('playable-piano', 6, (k) => { // the black grand of the project, stood on end so that its strings show: real keys, three pedals, and the crosshair on the key that sounds
+    const black = '#14141d', gold = '#d9a53c', mint = '#4fe3c1', at = (list) => list.map(([x, y]) => [12 + x, 12 - y]), cut = (q, list, depth, o) => raise(q, [at(list)], { size: 24, depth, c: black, bevel: 0.014, ...o });
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 7; i++) k.block(-1.05 + i * 0.35, 0, -0.56 + j * 0.35, 0.345, 0.08, 0.345, S({ c: (i + j) % 2 ? '#8d93a6' : '#d9d5d2', chamfer: 0.04 })); // the test scene's floor
+    k.block(0, 0.08, -0.4, 1.86, 0.9, 0.5, S({ c: black, chamfer: 0.04 })); coin(k, 0.43, -0.14, mint);
+    const top = (x, d = 0) => { const u = Math.min(1, Math.max(0, (x + 0.72) / 1.5)); return 3.12 - d - 1.02 * u * u * (3 - 2 * u); }, side = (w, d, y) => { const l = [[-w, y]]; for (let i = 0; i <= 20; i++) { const x = -w + (i / 20) * 2 * w; l.push([x, top(x, d)]); } l.push([w, y]); return l; }, edge = side(1, 0, 0.98);
+    k.at(0, 0, -0.42, (q) => { cut(q, edge, 0.14, {}); q.at(0, 0, 0, (b) => cut(b, edge.map(([x, y]) => [-x, y]).reverse(), 0.1, {}), { ry: Math.PI }); cut(q, side(0.88, 0.13, 1.1), 0.165, { c: gold, bevel: 0.01 });
+      for (let i = 0; i < 24; i++) { const x = -0.8 + i * 0.07, y = top(x, 0.24); q.beam([x, 1.2, 0.185], [x, y, 0.185], 0.009, 0.009, i % 6 === 2 ? { c: mint, glow: true, bow: 0, seg: 1, wobble: 0, jitter: 0 } : S({ c: '#f4ead2' })); q.sphere(x, y + 0.03, 0.19, 0.016, { c: '#fff3d6', rings: 4, n: 7 }); }
+      for (let i = 1; i < edge.length - 2; i++) for (const z of [0.15, -0.11]) q.beam([...edge[i], z], [...edge[i + 1], z], 0.03, 0.03, { c: mint, glow: true, round: 6, bow: 0, seg: 1, wobble: 0, jitter: 0 }); });
+    k.beam([0, 1.56, 0.0], [0, 1.56, 0.12], 1.1, 0.82, S({ c: black, chamfer: 0.12 })); k.beam([0, 1.56, 0.1], [0, 1.56, 0.126], 1.0, 0.74, S({ c: gold, chamfer: 0.08 })); k.sign(0, 1.56, 0.134, 0.94, 0.68, { type: 'screen', id: 'playable-piano' }); k.light(0, 1.56, 0.9, '#c9fff2', 1.3, 4);
+    // the keyboard between its two scrolled arms
+    k.block(0, 0.64, 0.24, 2.0, 0.11, 0.82, S({ c: black, chamfer: 0.1 })); k.beam([-0.94, 0.99, 0.2], [0.94, 0.99, 0.2], 0.06, 0.3, S({ c: black, chamfer: 0.06 })); k.beam([-0.94, 0.755, 0.245], [0.94, 0.755, 0.245], 0.025, 0.02, S({ c: '#b3283a' })); k.sign(0, 1.0, 0.236, 1.5, 0.19, { type: 'text', text: 'PLAYABLE PIANO', style: 'neon', color: mint });
+    for (const e of [-1, 1]) for (const f of [-1, 1]) k.at(e * 0.985, 0, 0, (q) => cut(q, [[0.1, 0.66], [0.6, 0.66], [0.65, 0.7], [0.66, 0.79], [0.62, 0.86], [0.54, 0.885], [0.44, 0.89], [0.36, 0.93], [0.31, 1.0], [0.29, 1.1], [0.25, 1.16], [0.1, 1.16]].map(([z, y]) => [-f * z, y]), 0.05, { bevel: 0.01 }), { ry: (f * Math.PI) / 2 });
+    const down = [4, 9, 13, 17]; for (let i = 0; i < 21; i++) { const x = -0.87 + i * 0.087, on = down.includes(i); k.block(x, on ? 0.735 : 0.755, 0.435, 0.081, 0.05, 0.37, on ? { c: mint, glow: true, bow: 0, seg: 1, wobble: 0, jitter: 0, chamfer: 0.08 } : S({ c: '#f5f0ea', chamfer: 0.08, jitter: 0.01 })); if (i < 20 && ![2, 6].includes(i % 7)) k.block(x + 0.0435, 0.8, 0.35, 0.046, 0.04, 0.22, S({ c: '#101018', chamfer: 0.2 })); }
+    k.light(0, 1.0, 0.75, '#e8fff8', 0.9, 2);
+    k.at(0.261, 0.87, 0.7, (q) => { const o = { c: '#ff3d5a', glow: true, bow: 0, seg: 1, wobble: 0, jitter: 0 }; q.torus(0, 0, 0, 0.066, 0.007, { ...o, axis: 'z', n: 22, k: 5 }); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.beam([x * 0.035, y * 0.035, 0], [x * 0.1, y * 0.1, 0], 0.012, 0.012, x ? o : { ...o, up: [0, 0, 1] }); }, { rx: -0.45 });
+    for (const e of [-1, 1]) { k.lathe(e * 0.88, 0.08, 0.5, [[0.045, 0], [0.045, 0.05], [0.03, 0.07], [0.05, 0.2], [0.075, 0.42], [0.06, 0.48], [0.085, 0.5], [0.085, 0.57]], { n: 14, mat: MAT.smooth, jitter: 0, colors: [gold, gold, black, black, black, gold, black] }); }
+    k.at(0, 0.08, 0.02, (q) => { for (const x of [-0.13, 0.13]) q.beam([x, 0.06, 0], [x * 0.7, 0.58, 0.06], 0.03, 0.03, S({ c: black })); q.beam([-0.19, 0.09, 0.02], [0.19, 0.09, 0.02], 0.12, 0.1, S({ c: black })); for (const x of [-0.11, 0, 0.11]) { q.beam([x, 0.07, 0.06], [x, 0.045, 0.24], 0.045, 0.018, S({ c: gold })); q.sphere(x, 0.046, 0.25, 0.032, { c: gold, sy: 0.4, rings: 5, n: 10 }); } });
+    // notes on their way up
+    const note = (x, y, z, s, c, two) => k.at(x, y, z, (q) => voxels(q, two ? ['..aaaaaaa', '..aaaaaaa', '..a.....a', '..a.....a', '..a.....a', 'aaa...aaa', 'aaa...aaa'] : ['..aa..', '..aaa.', '..a.aa', '..a..a', '..a...', 'aaa...', 'aaa...'], s, { a: [c, 0.045, 1] }), { rz: -0.14 });
+    note(0.34, 2.9, -0.2, 0.04, '#ffd66b', true); note(0.8, 2.52, -0.16, 0.036, mint); note(0.02, 3.3, -0.24, 0.032, '#ff8fb0'); k.light(0.35, 2.5, 0.35, '#ffe2b0', 1.5, 2.8); k.light(-0.6, 2.4, 0.35, '#ffe2b0', 1.2, 2.4);
+    k.at(-0.35, 1.95, -0.53, (q) => voxels(q, ['..aa..', '..aaa.', '..a.aa', '..a..a', '..a...', 'aaa...', 'aaa...'], 0.1, { a: [mint, 0.04, 1] }), { ry: Math.PI }); k.light(-0.3, 2.0, -1.2, '#a8ffe9', 1.6, 3); // its back, seen through the window
   });
   return out;
 }

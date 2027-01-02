@@ -46,6 +46,7 @@
 .panel--contact { --m: var(--rasp); --p: var(--sun-2); } .panel--contact .art__ink { stroke: var(--cobalt); } .panel--contact .art__ink circle { fill: var(--cobalt); }
 .panel--climb { --p: var(--mist); }
 .panel--climb .bean--a, .panel--contact .bean--a, .panel--reel :is(.bean--a, .dot) { display: none; } /* the words reach that far on these */
+:is(.panel--project, .panel--achievement) .bean--a { right: 2.4%; top: 46%; } :is(.panel--project, .panel--achievement) .dot--c { right: 3.6%; bottom: 36%; } /* in the margin, clear of the words and the buttons */
 .panel--skills .corners, .panel--reel .corners { --c1: var(--cobalt); --c2: var(--sun); } .panel--skills .corner--tl .corner__line, .panel--reel .corner--tl .corner__line { stroke: var(--sun); } .panel--skills .corner--tr .corner__line, .panel--reel .corner--tr .corner__line { stroke: var(--rasp); }
 
 /* Skills: four pebbles, the workstation you opened in full colour */

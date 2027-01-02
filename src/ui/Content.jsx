@@ -43,13 +43,13 @@ function ProjectLink({ url, label }) {
   return url ? <a className="button" href={url} {...external(url)}>{label} <ArrowOut /></a> : <span className="button button--empty">{label}: link coming soon</span>;
 }
 
-/** Pictures in a frame, with an arrow on each side and a dot for each. shots: [[file, what it shows], …] */
+/** Pictures in a frame, with an arrow on each side and a dot for each. shots: [[file, what it shows, poster if it is a video], …] */
 export function Shots({ shots, noun, tall }) {
   const [i, setI] = useState(0), many = shots.length > 1, step = (d) => setI((i + d + shots.length) % shots.length);
   return (
     <>
       <div className="shots">
-        <Framed tall={tall}><img src={asset(shots[i][0])} alt={shots[i][1]} /></Framed>
+        <Framed tall={tall}>{shots[i][2] ? <video key={shots[i][0]} src={asset(shots[i][0])} poster={asset(shots[i][2])} aria-label={shots[i][1]} controls playsInline preload="none" /> : <img src={asset(shots[i][0])} alt={shots[i][1]} />}</Framed>
         {many && <><button className="round shots__step" onClick={() => step(-1)} aria-label={`Previous ${noun.toLowerCase()}`}><Prev /></button><button className="round shots__step shots__step--next" onClick={() => step(1)} aria-label={`Next ${noun.toLowerCase()}`}><Next /></button></>}
       </div>
       {many && <div className="media__dots">{shots.map(([s], n) => <button key={s} aria-label={`${noun} ${n + 1}`} aria-current={n === i} onClick={() => setI(n)} />)}</div>}
@@ -57,11 +57,11 @@ export function Shots({ shots, noun, tall }) {
   );
 }
 
-/** The picture of a project: its video if there is one, else its screenshots, else a frame that says they are on the way. */
-export function Media({ project }) {
-  if (project.video) return <Framed>{/\.(mp4|webm)$/.test(project.video) ? <video src={asset(project.video)} controls preload="none" /> : <iframe src={project.video} title={`${project.title} gameplay video`} loading="lazy" allowFullScreen />}</Framed>;
-  if (!project.screenshots.length) return <Framed><p className="framed__empty">Screenshots coming soon</p></Framed>;
-  return <Shots noun="Screenshot" shots={project.screenshots.map((s, n) => [s, `${project.title} screenshot ${n + 1}`])} />;
+/** The pictures of a project: its video, then its screenshots, or a frame that says they are on the way. */
+export function Media({ project: { title, video, poster, screenshots } }) {
+  if (video && !poster) return <Framed><iframe src={video} title={`${title} gameplay video`} loading="lazy" allowFullScreen /></Framed>;
+  if (!video && !screenshots.length) return <Framed><p className="framed__empty">Screenshots coming soon</p></Framed>;
+  return <Shots noun="Screenshot" shots={[...(video ? [[video, `${title} gameplay video`, poster]] : []), ...screenshots.map((s, n) => [s, `${title} screenshot ${n + 1}`])]} />;
 }
 
 export function AchievementBody({ item: { summary, detail, link } }) {
@@ -82,7 +82,7 @@ export function ProjectBody({ project }) {
         <div><dt>My part</dt><dd>{project.contribution || <em>To be added</em>}</dd></div>
         <div><dt>Built with</dt><dd>{project.technologies.length ? project.technologies.join(', ') : <em>To be added</em>}</dd></div>
       </dl>
-      <div className="row">{project.status && !project.play ? <span className="button button--empty">{project.status}</span> : <ProjectLink url={project.play} label={project.playLabel ?? 'Play'} />}{project.github && <ProjectLink url={project.github} label="Source code" />}</div>
+      <div className="row">{project.status && <span className="button button--empty">{project.status}</span>}{(project.play || !project.status) && <ProjectLink url={project.play} label={project.playLabel ?? 'Play'} />}{project.github && <ProjectLink url={project.github} label="Source code" />}</div>
     </>
   );
 }
