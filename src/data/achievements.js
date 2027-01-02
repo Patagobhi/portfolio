@@ -1,7 +1,7 @@
 // Objects in the Achievement Hall. Only supplied facts are stated; add more in `detail`.
 // Optional: `photos` [[file, what it shows], …] from public/images/achievements/ (landscape 16:9; add `tall: true` for an upright one), and `link` [address, button text].
 export const achievements = [
-  { id: 'gamedev-guild', title: 'GameDev Guild Students Club', kind: 'Leadership', summary: 'Chair, University School of Automation & Robotics', detail: '' },
+  { id: 'gamedev-guild', title: 'GameDev Guild Students Club', kind: 'Leadership', summary: 'Chair of GDGSC for the academic year 2026–27, at the University School of Automation & Robotics.', detail: 'I lead a community of students who want to make games. We have conducted events, including our two-day game jam GameForge ’26, and held workshops. I also help students understand game development, from shaping a first idea to finishing a playable build and sharing it with others.' },
   { id: 'gameforge', title: 'GameForge ’26', kind: 'Event', summary: 'Organised GDGSC’s two-day game jam at Elysian 2026, featuring the theme “Loop” and surprise twist “Decay”.',
     detail: 'Led event planning, participant coordination, logistics and on-ground execution, bringing together aspiring game developers to create and showcase innovative games within a limited development window.',
     photos: [
