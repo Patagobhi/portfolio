@@ -53,7 +53,7 @@ It then plays at the open-air cinema. Nothing loads until someone presses play. 
 | Achievements | `src/data/achievements.js` |
 | Places, map colours and names | `src/data/locations.js` |
 
-Put project screenshots in `public/images/projects/`.
+Put project screenshots in `public/images/projects/` and photos of achievements in `public/images/achievements/`.
 
 ## Music
 

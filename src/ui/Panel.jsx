@@ -8,7 +8,7 @@ import { achievements } from '../data/achievements.js';
 import { byId, REEL_SPOT } from '../data/locations.js';
 import { Close, Next, Prev } from '../components/Icons.jsx';
 import { Corners, Emblem } from '../components/Shapes.jsx';
-import { About, ClimbBody, LinkList, Media, ProjectBody, Skills } from './Content.jsx';
+import { About, AchievementBody, ClimbBody, LinkList, Media, ProjectBody, Shots, Skills } from './Content.jsx';
 import { Portrait } from '../components/Shapes.jsx';
 import { run } from '../climb/run.js';
 import Reel from './Reel.jsx';
@@ -56,7 +56,7 @@ export default function Panel({ backLabel = 'Back to the world' }) {
   if (type === 'about') { title = profile.name; sub = profile.role; body = <About />; art = <Portrait name={profile.name} />; hello = true; }
   if (type === 'skills') { title = 'What I work with'; body = <Skills focus={id} />; art = null; }
   if (type === 'project') { title = item.title; sub = item.kind; body = <ProjectBody project={item} />; art = <Media project={item} />; }
-  if (type === 'achievement') { title = item.title; sub = item.kind; body = <><p className="lead">{item.summary}</p>{item.detail && <p>{item.detail}</p>}</>; }
+  if (type === 'achievement') { title = item.title; sub = item.kind; body = <AchievementBody item={item} />; if (item.photos) art = <Shots noun="Photo" shots={item.photos} tall={item.tall} />; }
   if (type === 'climb') { title = run.last ? 'You made it to the top' : 'Sky Climb'; body = <ClimbBody />; }
   if (type === 'contact') { title = 'Say hello'; body = <LinkList />; }
   if (type === 'reel') { title = 'Gameplay Reel'; body = <Reel />; art = null; }

@@ -54,7 +54,7 @@ export function Portrait({ name }) {
 }
 
 /** A picture or a player in a rounded frame, standing on the blobs. */
-export const Framed = ({ children }) => <div className="framed"><Ground><Doodles /><path className="art__bean" d="M372 452C370 440 384 430 400 430 412 430 414 444 404 454 394 464 374 468 372 452Z" /></Ground><div className="framed__window">{children}</div></div>;
+export const Framed = ({ tall, children }) => <div className="framed"><Ground><Doodles /><path className="art__bean" d="M372 452C370 440 384 430 400 430 412 430 414 444 404 454 394 464 374 468 372 452Z" /></Ground><div className={`framed__window${tall ? ' is-tall' : ''}`}>{children}</div></div>;
 
 /** One large sign of the section, for the cards that have no picture of their own. */
 export const Emblem = ({ icon }) => <div className="emblem"><Ground><Doodles /></Ground><i><Glyph name={icon} size={24} /></i></div>;

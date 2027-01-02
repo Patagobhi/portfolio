@@ -37,7 +37,7 @@ export const projects = [
     id: 'aura-maxxers',
     title: 'Aura Maxxers',
     kind: 'Roblox minigame hub',
-    description: 'A minigame hub about online safety, positive connections and digital wellbeing. It has three games: Tyred Up (collaboration), Elemental Duels (positive connection) and Anti Scammer (avoiding online scams). You earn Aura Points and help build a better online community. Made for the Games 4 Change x Roblox Game Jam at IIT Delhi.',
+    description: 'A minigame hub about online safety, positive connections and digital wellbeing. It has three games: Tyred Up (collaboration), Elemental Duels (positive connection) and Anti Scammer (avoiding online scams). You earn Aura Points and help build a better online community. Made for the Games for Change India x Roblox Game Jam at IIT Delhi.',
     contribution: 'Gameplay programming in Elemental Duels.',
     technologies: ['Roblox Studio', 'Lua'],
     screenshots: ['/images/projects/aura-maxxers-2.webp', '/images/projects/aura-maxxers-3.webp'],

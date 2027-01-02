@@ -43,15 +43,30 @@ function ProjectLink({ url, label }) {
   return url ? <a className="button" href={url} {...external(url)}>{label} <ArrowOut /></a> : <span className="button button--empty">{label}: link coming soon</span>;
 }
 
-/** The picture of a project: its video if there is one, else its screenshots, else a frame that says they are on the way. */
-export function Media({ project }) {
-  const [i, setI] = useState(0), shots = project.screenshots.map(asset);
-  if (project.video) return <Framed>{/\.(mp4|webm)$/.test(project.video) ? <video src={asset(project.video)} controls preload="none" /> : <iframe src={project.video} title={`${project.title} gameplay video`} loading="lazy" allowFullScreen />}</Framed>;
-  if (!shots.length) return <Framed><p className="framed__empty">Screenshots coming soon</p></Framed>;
+/** Pictures in a frame, with a dot for each. shots: [[file, what it shows], …] */
+export function Shots({ shots, noun, tall }) {
+  const [i, setI] = useState(0);
   return (
     <>
-      <Framed><img src={shots[i]} alt={`${project.title} screenshot ${i + 1}`} /></Framed>
-      {shots.length > 1 && <div className="media__dots">{shots.map((s, n) => <button key={s} aria-label={`Screenshot ${n + 1}`} aria-current={n === i} onClick={() => setI(n)} />)}</div>}
+      <Framed tall={tall}><img src={asset(shots[i][0])} alt={shots[i][1]} /></Framed>
+      {shots.length > 1 && <div className="media__dots">{shots.map(([s], n) => <button key={s} aria-label={`${noun} ${n + 1}`} aria-current={n === i} onClick={() => setI(n)} />)}</div>}
+    </>
+  );
+}
+
+/** The picture of a project: its video if there is one, else its screenshots, else a frame that says they are on the way. */
+export function Media({ project }) {
+  if (project.video) return <Framed>{/\.(mp4|webm)$/.test(project.video) ? <video src={asset(project.video)} controls preload="none" /> : <iframe src={project.video} title={`${project.title} gameplay video`} loading="lazy" allowFullScreen />}</Framed>;
+  if (!project.screenshots.length) return <Framed><p className="framed__empty">Screenshots coming soon</p></Framed>;
+  return <Shots noun="Screenshot" shots={project.screenshots.map((s, n) => [s, `${project.title} screenshot ${n + 1}`])} />;
+}
+
+export function AchievementBody({ item: { summary, detail, link } }) {
+  return (
+    <>
+      <p className="lead">{summary}</p>
+      {detail && <p>{detail}</p>}
+      {link && <div className="row"><a className="button" href={asset(link[0])} target="_blank" rel="noreferrer">{link[1]} <ArrowOut /></a></div>}
     </>
   );
 }
