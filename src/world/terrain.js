@@ -66,6 +66,7 @@ export function pathMask(x, z) {
   return m;
 }
 
+const TOWER = locations.find((l) => l.id === 'tower'); // it stands so close to the cliff that the raised edge would come up through its floor: the edge starts outside its walls
 export function groundHeight(x, z) {
   let h = 1.0 * noise3(x * 0.045 + 3, z * 0.045, 1) + 0.55 * noise3(x * 0.11, z * 0.11 + 9, 5) + 0.35;
   // land rises toward the north so the tower crowns the skyline
@@ -83,7 +84,7 @@ export function groundHeight(x, z) {
   const r = Math.hypot(x, z);
   if (r > 50) {
     const c = coast(Math.atan2(z, x));
-    h += smooth(c - 9, c - 3, r) * 0.5 - smooth(c - 2.4, c + 0.4, r) * 1.7;
+    h += smooth(c - 9, c - 3, r) * 0.5 * smooth(5.9, 6.6, Math.hypot(x - TOWER.x, z - TOWER.z + 1.8)) - smooth(c - 2.4, c + 0.4, r) * 1.7;
   }
   return h;
 }
