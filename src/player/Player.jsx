@@ -130,7 +130,7 @@ export default function Player() {
     s.still = free && !store.prompt && v < 0.1 && player.grounded && !scooter.riding && !player.seat && !shuffle ? s.still + dt : 0; if (s.still > 6) { s.still = -9; s.look = 5.3; act.Look.reset().play(); } if (v > 0.1 || !player.grounded) s.look = Math.min(s.look, 0.15); s.look = Math.max(0, s.look - dt);
     if (player.reach?.fresh) { player.reach.fresh = false; s.use = 0.8; act.Interact.reset().play(); } if (s.use <= 0) player.reach = null; else if (player.reach) player.yaw = dampAngle(player.yaw, Math.atan2(player.reach.x - player.x, player.reach.z - player.z), 10, dt);
     const want = Object.fromEntries(CLIPS.map((n) => [n, 0])), g = (1 - air) * (1 - land), stop = clamp(s.stop * 1.6), use = clamp(s.use * 5), idle = (1 - move) * g;
-    if (player.seat) want.Sit = 1; else if (player.climb) want.Climb = 1; else if (scooter.riding) { want.Ride = 1 - s.kick; want.Push = s.kick; } else {
+    if (player.seat) want[player.seat.sit ? 'Sit' : 'Jump'] = 1; else if (player.climb) want.Climb = 1; else if (scooter.riding) { want.Ride = 1 - s.kick; want.Push = s.kick; } else {
       want.Jump = air * (player.vy > -2 ? 1 : 0); want.Fall = air - want.Jump; want.Land = land * (1 - air); want.Stop = stop * g; want.Interact = use * idle; const rest = 1 - Math.max(stop, use * (1 - move));
       want.Look = clamp(s.look * 3) * idle * rest; want.Idle = idle * rest * (1 - shuffle) * (1 - clamp(s.look * 3)); want.Walk = (move * (1 - jog) * g + shuffle * idle) * rest; want.Jog = move * jog * (1 - run) * g * rest; want.Run = move * run * g * rest;
     }
@@ -149,7 +149,7 @@ export default function Player() {
     else if (scooter.follow && player.grounded) { scooter.follow = false; park(player.x - Math.cos(player.yaw) * 1.7, player.z + Math.sin(player.yaw) * 1.7); } // close by, but not in the way of the door
     // he leans into a turn: hard on wheels, a little on foot
     s.turn = damp(s.turn ?? 0, player.grounded ? clamp(-spin * player.speed * 0.0062, -0.2, 0.2) : 0, 9, dt);
-    lean.current.rotation.z = damp(lean.current.rotation.z, scooter.riding ? scooter.lean : s.turn, 12, dt);
+    lean.current.rotation.z = player.seat ? player.seat.roll : damp(lean.current.rotation.z, scooter.riding ? scooter.lean : s.turn, 12, dt);
     body.update({ root: root.current, lean: lean.current, dt, spin, still: idle * (1 - shuffle) });
     if (free && !player.climb && !player.seat) scan();
     if ((s.place += dt) > 0.3) { s.place = 0; let id = null; for (const l of locations) if (Math.hypot(player.x - l.x, player.z - l.z) < l.radius + 1.5) id = l.id; if (id && id !== store.location) store.set({ location: id }); }

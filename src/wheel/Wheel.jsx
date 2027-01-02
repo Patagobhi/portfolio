@@ -9,9 +9,10 @@ import { shared, solidMaterial } from '../scenes/materials.js';
 import { WHEEL } from '../data/wheel.js';
 import { byId } from '../data/locations.js';
 import { player } from '../systems/runtime.js';
+import { wrist } from '../player/body.js';
 import { carry, ride, turn } from './ride.js';
 
-const { n: N, R, hub, rim, floor } = WHEEL, L = byId.wheel, TAU = Math.PI * 2;
+const { n: N, R, hub, rim, floor, seat, bar } = WHEEL, L = byId.wheel, TAU = Math.PI * 2;
 /** Bulbs on both rims. The chase runs in the shader, so it costs one draw call and no CPU. */
 function bulbs() {
   const M = 40, m = new MeshBasicMaterial({ color: '#ffffff' }), o = new Object3D(), mesh = new InstancedMesh(new SphereGeometry(0.075, 8, 6), m, M * 2);
@@ -30,14 +31,14 @@ function cabins() {
 }
 export default function Wheel() {
   const place = useRef(), rotor = useRef(), parts = useMemo(() => ({ rotor: whole('wheel', 'rotor'), cabins: cabins(), hang: Array.from({ length: N }, () => new Matrix4()), bulbs: bulbs() }), []);
-  const s = useMemo(() => ({ sway: Array(N).fill(0), sv: Array(N).fill(0), v: 0, at: new Matrix4(), seat: new Vector3(), hands: [new Vector3(), new Vector3()] }), []);
+  const s = useMemo(() => ({ sway: Array(N).fill(0), sv: Array(N).fill(0), v: 0, at: new Matrix4(), seat: new Vector3(), hands: [new Vector3(), new Vector3()], hold: [1, -1].map((m) => wrist([bar.x, floor + bar.y, bar.z], bar.r, [-0.06, -0.36, 0.93], m)) }), []);
   useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 0.05), t = clock.elapsedTime; turn(dt); const acc = dt ? (ride.v - s.v) / dt : 0; s.v = ride.v; rotor.current.rotation.z = ride.angle;
     parts.hang.forEach((m, i) => { // a pendulum: the pivot's acceleration and the breeze push it, gravity brings it back
       const a = ride.angle + (i / N) * TAU; s.sv[i] += (-s.sway[i] * 9 - s.sv[i] * 1.5 + acc * Math.sin(a) * R * 0.55 + Math.sin(t * 0.9 + i * 1.7) * 0.07 + (ride.mode === 'board' && i === ride.cabin && ride.t < 0.9 && ride.t > 0.5 ? 0.9 : 0)) * dt; s.sway[i] += s.sv[i] * dt; m.makeRotationZ(s.sway[i]).setPosition(Math.cos(a) * R, hub + Math.sin(a) * R, 0); for (const c of parts.cabins) c.setMatrixAt(i, m);
     });
     for (const c of parts.cabins) c.instanceMatrix.needsUpdate = true;
-    if (ride.mode !== 'idle' && ride.mode !== 'call') { place.current.updateWorldMatrix(true, false); const g = s.at.multiplyMatrices(place.current.matrixWorld, parts.hang[ride.cabin]); s.seat.set(0, floor + 0.06, -0.08).applyMatrix4(g); s.hands[0].set(0.21, floor + 0.85, 0.26).applyMatrix4(g); s.hands[1].set(-0.21, floor + 0.85, 0.26).applyMatrix4(g); carry(dt, s.seat, s.hands); }
+    if (ride.mode !== 'idle' && ride.mode !== 'call') { place.current.updateWorldMatrix(true, false); const g = s.at.multiplyMatrices(place.current.matrixWorld, parts.hang[ride.cabin]); s.seat.set(0, floor, seat).applyMatrix4(g); s.hold.forEach((v, i) => s.hands[i].copy(v).applyMatrix4(g)); carry(dt, s.seat, s.hands, s.sway[ride.cabin]); }
     const far = Math.hypot(player.x - L.x, player.z - L.z) > 75; parts.bulbs.visible = !far;
   }, -3);
   return (
