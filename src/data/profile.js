@@ -9,14 +9,14 @@ export const profile = {
   copyright: '© 2026 Simant Pandit',
 
   // The paragraph on the About card.
-  bio: 'I’m a B.Tech student at the University School of Artificial Intelligence, Robotics and Digital Technologies, GGSIPU, New Delhi (2024–2028). I’m passionate about building interactive experiences, creating gameplay systems, and bringing game ideas to life in Unity and C#.',
+  bio: 'I’m a B.Tech student at the University School of Artificial Intelligence, Robotics and Digital Technologies, GGSIPU EDC, New Delhi (2024–2028). I’m passionate about building interactive experiences, creating gameplay systems, and bringing game ideas to life in Unity and C#.',
   city: 'New Delhi, India',
   about: 'I’m passionate about building interactive experiences, creating gameplay systems, and bringing game ideas to life.',
   more: 'I’m a B.Tech student who works in Unity and C#. I’m interested in gameplay programming, game mechanics, interactive systems and game development, and in making games that are immersive and memorable.',
 
   education: {
     school: 'University School of Artificial Intelligence, Robotics and Digital Technologies',
-    place: 'GGSIPU, New Delhi',
+    place: 'GGSIPU EDC, New Delhi',
     degree: 'B.Tech',
     years: '2024–2028',
   },
