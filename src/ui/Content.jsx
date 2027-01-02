@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { asset } from '../systems/asset.js';
 import { profile } from '../data/profile.js';
 import { links } from '../data/links.js';
-import { ArrowOut, Brand } from '../components/Icons.jsx';
+import { ArrowOut, Brand, Next, Prev } from '../components/Icons.jsx';
 import { Framed } from '../components/Shapes.jsx';
 
 const external = (url) => (/^https?:/.test(url) ? { target: '_blank', rel: 'noreferrer' } : {});
@@ -43,13 +43,16 @@ function ProjectLink({ url, label }) {
   return url ? <a className="button" href={url} {...external(url)}>{label} <ArrowOut /></a> : <span className="button button--empty">{label}: link coming soon</span>;
 }
 
-/** Pictures in a frame, with a dot for each. shots: [[file, what it shows], …] */
+/** Pictures in a frame, with an arrow on each side and a dot for each. shots: [[file, what it shows], …] */
 export function Shots({ shots, noun, tall }) {
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(0), many = shots.length > 1, step = (d) => setI((i + d + shots.length) % shots.length);
   return (
     <>
-      <Framed tall={tall}><img src={asset(shots[i][0])} alt={shots[i][1]} /></Framed>
-      {shots.length > 1 && <div className="media__dots">{shots.map(([s], n) => <button key={s} aria-label={`${noun} ${n + 1}`} aria-current={n === i} onClick={() => setI(n)} />)}</div>}
+      <div className="shots">
+        <Framed tall={tall}><img src={asset(shots[i][0])} alt={shots[i][1]} /></Framed>
+        {many && <><button className="round shots__step" onClick={() => step(-1)} aria-label={`Previous ${noun.toLowerCase()}`}><Prev /></button><button className="round shots__step shots__step--next" onClick={() => step(1)} aria-label={`Next ${noun.toLowerCase()}`}><Next /></button></>}
+      </div>
+      {many && <div className="media__dots">{shots.map(([s], n) => <button key={s} aria-label={`${noun} ${n + 1}`} aria-current={n === i} onClick={() => setI(n)} />)}</div>}
     </>
   );
 }
