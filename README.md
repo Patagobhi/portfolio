@@ -65,7 +65,8 @@ Put project screenshots in `public/images/projects/`.
 ## Tuning
 
 - Hover on the title screen: `HOVER` in `src/data/entry.js` (`distance` is how close the pointer must be, in pixels).
-- Low, Medium and High graphics: `tiers` in `src/systems/quality.js`. Auto picks one from the device; resolution then follows the frame rate.
+- Low, Medium and High graphics: `tiers` in `src/systems/quality.js`. Auto picks one from the device; resolution then follows the frame rate and how evenly frames arrive (`Governor` in `src/scenes/WorldCanvas.jsx`).
+- Near things are drawn before far ones: `src/scenes/order.js`. Give anything large and distant a late turn there.
 
 ## 3D assets
 

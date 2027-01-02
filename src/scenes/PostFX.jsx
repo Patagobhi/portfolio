@@ -58,7 +58,7 @@ class Composer extends EffectComposer {
 }
 
 export default function PostFX({ msaa, ao, lens, fxaa }) {
-  const { gl, scene, camera, size } = useThree();
+  const { gl, scene, camera, size, viewport: { dpr } } = useThree();
   const fxs = useMemo(() => {
     gl.toneMapping = NoToneMapping;
     const c = new Composer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
@@ -74,7 +74,7 @@ export default function PostFX({ msaa, ao, lens, fxaa }) {
     }).catch(() => { /* the world is complete without it */ });
     return () => { live = false; if (fxs.shade) { fxs.c.removePass(fxs.shade); fxs.shade.dispose?.(); fxs.shade = null; } };
   }, [ao, fxs, scene, camera]);
-  useEffect(() => { fxs.c.setSize(size.width, size.height); }, [fxs, size]);
+  useEffect(() => { fxs.c.setSize(size.width, size.height); }, [fxs, size, dpr]); // the resolution too: the world is drawn into these buffers, so only they make a slow computer faster
   useLayoutEffect(() => { post.buffer = fxs.c.inputBuffer; post.frame = () => { const off = fxs.c.passes.filter((p) => !p.enabled && p !== fxs.plain); off.forEach((p) => { p.enabled = true; }); try { fxs.c.render(0); } finally { off.forEach((p) => { p.enabled = false; }); } }; return () => { post.buffer = post.frame = post.whole = null; fxs.c.dispose(); }; }, [fxs]);
   const still = useRef(0);
   useFrame((_, dt) => {

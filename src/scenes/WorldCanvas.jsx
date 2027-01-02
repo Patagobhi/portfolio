@@ -60,18 +60,25 @@ function Ready({ onReady }) {
   useEffect(() => { let live = true; (async () => { performance.mark('w:compile'); await compile(gl, scene, camera); performance.mark('w:compiled'); if (!live) return; warm(gl, scene, camera); performance.mark('w:warm'); setFrameloop('always'); requestAnimationFrame(() => requestAnimationFrame(onReady)); })(); return () => { live = false; }; }, [gl, scene, camera, setFrameloop, onReady]);
   return null;
 }
-/** Watches real frame times and trades resolution for smoothness when a machine struggles. */
+/**
+ * Watches real frame times and trades resolution for smoothness. Two reasons to give way: a low frame rate, and frames that keep missing the beat of the screen.
+ * The second is what is felt as a stutter on a fast screen, where the frame rate alone still looks fine.
+ */
 function Governor({ max, name }) {
-  const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ t: 0, n: 0, dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90, slow: 0, good: 0, wait: 4 }), [max]);
+  const setDpr = useThree((s) => s.setDpr), q = useMemo(() => ({ list: [], dpr: Math.min(max, window.devicePixelRatio || 1), skip: 90, slow: 0, uneven: 0, good: 0, wait: 5, beat: 1, before: null, steady: false }), [max]);
   useFrame((_, dt) => {
     if (q.skip-- > 0 || dt > 0.25 || (import.meta.env.DEV && window.__hold)) return;
-    q.t += dt; if (++q.n < 60) return;
-    const fps = q.n / q.t; q.t = q.n = 0;
+    q.list.push(dt); if (q.list.length < 60) return;
+    const list = q.list.sort((a, b) => a - b), time = list.reduce((a, b) => a + b, 0), fps = 60 / time; q.list = [];
+    q.beat = Math.max(1 / 240, Math.min(q.beat, list[12])); const late = list.filter((t) => t > q.beat * 1.5).length / 60;
     if (fps < 26 && q.dpr <= 0.61 && name !== 'low' && settings().quality === 'auto' && ++q.slow === 4) { settings().change({ fit: name === 'high' ? 'medium' : 'low' }); useStore.getState().set({ toast: { text: 'Lighter graphics will be used next time. You can change this in Settings' } }); }
+    if (q.before !== null) { q.steady = late > q.before * 0.7; q.before = null; } // fewer pixels did not help, so the pixels were not the reason: keep them
+    q.uneven = late > 0.1 && !q.steady ? q.uneven + time : 0;
     // Every change rebuilds the screen buffers, which costs a stutter: go up only after a long good spell, and wait longer after each drop.
-    q.good = fps > 57 ? q.good + 1 : 0;
-    const top = Math.min(max, window.devicePixelRatio || 1), next = fps < 48 ? Math.max(0.6, q.dpr * 0.86) : q.good >= q.wait ? Math.min(top, q.dpr * 1.12) : q.dpr;
-    if (Math.abs(next - q.dpr) > 0.02) { if (next < q.dpr) q.wait = Math.min(30, q.wait * 2); q.good = 0; q.dpr = next; setDpr(next); q.skip = 30; }
+    q.good = fps > 57 && late < 0.03 ? q.good + time : 0;
+    const top = Math.min(max, window.devicePixelRatio || 1), soft = top * 0.85, even = q.uneven > 2.5 && q.dpr > soft + 0.02; // for an even beat the picture may lose a little sharpness, never more
+    const next = fps < 48 ? Math.max(0.6, q.dpr * 0.86) : even ? Math.max(soft, q.dpr * 0.9) : q.good >= q.wait ? Math.min(top, q.dpr * 1.12) : q.dpr;
+    if (Math.abs(next - q.dpr) > 0.02) { if (next < q.dpr) { q.wait = Math.min(120, q.wait * 2); if (even && fps >= 48) q.before = late; } q.good = q.uneven = 0; q.dpr = next; setDpr(next); q.skip = 30; }
   });
   return null;
 }
